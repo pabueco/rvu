@@ -348,6 +348,8 @@ export interface App {
   markRunRead(runId: string): Promise<void>
   /** Whether the run panel is on screen for the PR on screen. */
   runPanelShown(): boolean
+  /** The runs it lists for the PR on screen, newest first, and the one whose terminal it shows. */
+  runPanel(): { runs: string[]; shown: string | null }
   /** The button in the PR's bar, or `Mod+J`: opens the panel, also with no runs. */
   openRunPanel(): Promise<void>
   /** The panel's hide button. */
@@ -1542,6 +1544,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     runPanelShown: () => actionRuns.panelVisible.value,
+    runPanel() {
+      const runs = actionRuns.currentPrRuns.value.map(run => run.id)
+      return { runs, shown: runs.find(id => id === actionRuns.selectedRunId.value) ?? null }
+    },
     async openRunPanel() {
       await actionRuns.openPanel()
       await settle()

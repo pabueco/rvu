@@ -267,12 +267,14 @@ async function load() {
   await onRunEnded(ended => void onEnded(ended))
   await onRunState(onState)
   runs.value = await store.listRuns()
+  // Panels open with only what's news. Picked before reconciling, so a run that quitting cut off still shows once:
+  // that's the way back to its session.
+  const stale = staleRuns(runs.value)
   const live = await runsList()
   const reconciled = reconcile(runs.value, live, nowIso())
   apply(reconciled)
   adoptStates(live)
-  // Panels open with only what's news.
-  await save([...reconciled, ...staleRuns(runs.value).map(run => ({ ...run, dismissed: true }))])
+  await save([...reconciled, ...stale.map(run => ({ ...run, dismissed: true }))])
 
   const pruned = runsToPrune(runs.value)
   await store.deleteRuns(pruned)

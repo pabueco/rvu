@@ -18,7 +18,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -102,8 +102,17 @@ enum RunIo {
     Piped,
 }
 
+/// What asked a run to stop.
+#[derive(Debug, PartialEq)]
+enum StoppedBy {
+    Cancel,
+    Quit,
+}
+
 struct Run {
     pid: Option<u32>,
+    /// The first to ask, if anything did.
+    stopped_by: OnceLock<StoppedBy>,
     output: Mutex<Output>,
     io: RunIo,
 }
@@ -142,6 +151,7 @@ impl Run {
     fn new(pid: Option<u32>, io: RunIo) -> Arc<Self> {
         Arc::new(Self {
             pid,
+            stopped_by: OnceLock::new(),
             output: Mutex::new(Output {
                 backlog: VecDeque::new(),
                 channel: None,
@@ -204,7 +214,8 @@ impl Runs {
     }
 
     /// Waits on its own thread for the run to end and its output to drain, then keeps
-    /// how it ended, writes its log and tells `on_end`.
+    /// how it ended, writes its log and tells `on_end`, unless quitting stopped it: that's
+    /// no outcome, and the webview finds the run cut off at the next start.
     fn finish_when_ended(
         &self,
         run_id: String,
@@ -229,7 +240,9 @@ impl Runs {
                 let _ = std::fs::create_dir_all(dir);
             }
             let _ = std::fs::write(&log_path, backlog);
-            on_end(ended);
+            if run.stopped_by.get() != Some(&StoppedBy::Quit) {
+                on_end(ended);
+            }
         });
     }
 
@@ -411,6 +424,7 @@ impl Runs {
         if !run.is_running() {
             return;
         }
+        let _ = run.stopped_by.set(StoppedBy::Cancel);
 
         // The PTY's child is a session leader, and a piped one leads its own group, so
         // either way its pid is also its group's.
@@ -433,6 +447,7 @@ impl Runs {
     }
 
     /// Stops every run, for quitting: all asked at once, then killed together after the grace period.
+    /// `on_end` hears only of those cancelled before.
     pub fn cancel_all(&self) {
         let running: Vec<Arc<Run>> = self
             .runs()
@@ -440,6 +455,9 @@ impl Runs {
             .filter(|run| run.is_running())
             .cloned()
             .collect();
+        for run in &running {
+            let _ = run.stopped_by.set(StoppedBy::Quit);
+        }
 
         let signal_all = |signal| {
             for pid in running
@@ -852,18 +870,40 @@ mod tests {
     }
 
     #[test]
-    fn cancel_all_stops_every_run() {
+    fn cancel_all_stops_every_run_and_says_nothing_of_their_ends() {
         let dir = temp_dir("cancel-all");
         let runs = Runs::new(dir.join("logs"));
-        let first = start(&runs, spec("one", "sleep 100", &dir, &[]));
-        let second = start(&runs, spec("two", "trap '' TERM; sleep 100", &dir, &[]));
+        let terminal = start(&runs, spec("one", "trap '' TERM; sleep 100", &dir, &[]));
+        let piped = start_piped(&runs, piped("two", "sleep 100", &dir, &[], ""));
         thread::sleep(Duration::from_millis(200));
         assert_eq!(runs.running_count(), 2);
 
         runs.cancel_all();
-        first.recv_timeout(Duration::from_secs(10)).unwrap();
-        second.recv_timeout(Duration::from_secs(10)).unwrap();
+
+        // Disconnected, not timed out: the run is over, and its `on_end` went unused.
+        for ended in [terminal, piped] {
+            assert_eq!(
+                ended.recv_timeout(Duration::from_secs(10)),
+                Err(mpsc::RecvTimeoutError::Disconnected)
+            );
+        }
         assert_eq!(runs.running_count(), 0);
+    }
+
+    #[test]
+    fn cancel_all_still_tells_the_end_of_a_run_cancelled_before() {
+        let dir = temp_dir("cancel-before-all");
+        let runs = Runs::new(dir.join("logs"));
+        let ended = start(&runs, spec("one", "trap '' TERM; sleep 100", &dir, &[]));
+        thread::sleep(Duration::from_millis(200));
+
+        thread::scope(|scope| {
+            scope.spawn(|| runs.cancel("one"));
+            thread::sleep(Duration::from_millis(200));
+            runs.cancel_all();
+        });
+
+        assert!(ended.recv_timeout(Duration::from_secs(10)).is_ok());
     }
 
     #[test]

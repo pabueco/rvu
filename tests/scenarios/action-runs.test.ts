@@ -338,17 +338,21 @@ describe('continuing an ended session', () => {
     terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID" "$RVU_MCP_CONFIG"',
   }
 
-  /** A run of the prompt that got a note and an item, ended, with an agent that can continue it. */
-  async function openEnded(action = address) {
+  /** A run of the prompt that got a note and an item, with an agent that can continue it. */
+  async function openSession(action = address) {
     const opened = await openCommentedApp()
-    const { app, world } = opened
-    await app.defineAgents([continuable])
-    await app.defineActions([action])
-    const first = await start(app, action.id, { note: 'Be quick' })
-    world.runs.end(first.id, 0)
-    await app.settle()
-    await app.passTime(1000)
-    return { ...opened, first }
+    await opened.app.defineAgents([continuable])
+    await opened.app.defineActions([action])
+    return { ...opened, first: await start(opened.app, action.id, { note: 'Be quick' }) }
+  }
+
+  /** The same, ended. */
+  async function openEnded(action = address) {
+    const opened = await openSession(action)
+    opened.world.runs.end(opened.first.id, 0)
+    await opened.app.settle()
+    await opened.app.passTime(1000)
+    return opened
   }
 
   it('goes on where it ran, as the same action with its note and items', async () => {
@@ -408,6 +412,35 @@ describe('continuing an ended session', () => {
     await Promise.all([app.continueRun(first.id), app.continueRun(first.id)])
 
     expect(app.runs()).toHaveLength(2)
+  })
+
+  it('goes on after quitting rvu, from its panel, which lists it until the next start', async () => {
+    const { app, world, first } = await openSession()
+    world.runs.report(first.id, 'state=idle')
+    await app.settle()
+
+    world.runs.quit()
+    await app.settle()
+    const again = await app.restart()
+    await again.openPr(1)
+
+    expect(again.runs()).toMatchObject([{ status: 'interrupted', unread: false }])
+    expect(again.runPanel().runs).toEqual([first.id])
+    expect(world.notifications).toEqual([])
+
+    await again.passTime(1000)
+    await again.continueRun(first.id)
+    expect(world.runs.started[1]).toMatchObject({
+      command: continuable.terminalContinueCommand,
+      env: { RVU_SESSION_ID: first.agent!.sessionId },
+    })
+
+    const continued = again.runs()[0]!
+    world.runs.quit()
+    await again.settle()
+    const last = await again.restart()
+    await last.openPr(1)
+    expect(last.runPanel().runs).toEqual([continued.id])
   })
 
   it('copy session command has every variable filled in', async () => {
@@ -685,15 +718,16 @@ describe('dismissing runs', () => {
 })
 
 describe('after a restart', () => {
-  it('a run the host no longer knows is marked cut off', async () => {
+  it('a run that quitting stopped is marked cut off, which is no news', async () => {
     const { app, world } = await openApp()
     const run = await start(app, 'test')
-    // The host went down with the app.
-    world.runs.live = []
+    world.runs.quit()
+    await app.settle()
 
     const restarted = await app.restart()
 
     expect(restarted.runs()).toEqual([expect.objectContaining({ id: run.id, status: 'interrupted', unread: false })])
+    expect(world.notifications).toEqual([])
   })
 
   it('a session still going has the state it last said', async () => {

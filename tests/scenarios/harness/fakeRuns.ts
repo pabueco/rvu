@@ -8,7 +8,7 @@ import type { RunEnded, RunSpec, RunStateCode } from '~/platform/runs'
  */
 export class FakeRuns {
   started: RunSpec[] = []
-  /** What `runsList` returns. Empty it to play a host that was restarted too. */
+  /** What `runsList` returns. */
   live: LiveRun[] = []
   /** The ids kept each time the app pruned. */
   pruned: string[][] = []
@@ -42,6 +42,14 @@ export class FakeRuns {
   report(runId: string, code: string) {
     this.live = this.live.map(run => (run.runId === runId ? { ...run, state: code } : run))
     this.stateListener?.({ runId, code })
+  }
+
+  /**
+   * Quitting or updating rvu stops every run while the app still listens, then ends the host. The app hears nothing
+   * of these ends, as `cancel_all` in `runs.rs` has it.
+   */
+  quit() {
+    this.live = []
   }
 
   /** The app is gone, so run endings reach nobody until the next one listens. */
