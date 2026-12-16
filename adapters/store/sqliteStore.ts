@@ -2,6 +2,7 @@ import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
 import { storedConversation, type Conversation } from '../../core/agents/conversation'
 import type { Finding } from '../../core/agents/findings'
+import type { Item, Report } from '../../core/agents/reports'
 import type { Review } from '../../core/agents/review'
 import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
@@ -14,6 +15,18 @@ import type { Store, SyncMeta } from '../../core/sync/interfaces'
 import type { Db, SqlValue, Statement } from './db'
 
 const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null : String(v))
+
+/** What belongs to a PR and goes with it. */
+const PR_TABLES = [
+  'file_seen',
+  'seen_head',
+  'agent_conversation',
+  'agent_review',
+  'agent_finding',
+  'agent_report',
+  'agent_item',
+  'agent_used_key',
+]
 
 type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items'>
 
@@ -82,14 +95,10 @@ export class SqliteStore implements Store {
       { sql: 'DELETE FROM pr_snapshot WHERE repo = ?', params: [repo] },
       { sql: 'DELETE FROM sync_meta WHERE repo = ?', params: [repo] },
       { sql: 'DELETE FROM setting WHERE key = ?', params: [`stackNames:${repo}`] },
-      { sql: 'DELETE FROM file_seen WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
-      { sql: 'DELETE FROM seen_head WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
-      {
-        sql: 'DELETE FROM agent_conversation WHERE substr(pr_key, 1, ?) = ?',
+      ...PR_TABLES.map(table => ({
+        sql: `DELETE FROM ${table} WHERE substr(pr_key, 1, ?) = ?`,
         params: [repo.length + 1, `${repo}#`],
-      },
-      { sql: 'DELETE FROM agent_review WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
-      { sql: 'DELETE FROM agent_finding WHERE substr(pr_key, 1, ?) = ?', params: [repo.length + 1, `${repo}#`] },
+      })),
     ])
   }
 
@@ -123,11 +132,7 @@ export class SqliteStore implements Store {
                     WHERE status = 'closed' AND updated_at < ?
                       AND pr_key NOT IN (SELECT pr_key FROM draft)`
     await this.db.batch([
-      { sql: `DELETE FROM file_seen WHERE pr_key IN (${pruned})`, params: [before] },
-      { sql: `DELETE FROM seen_head WHERE pr_key IN (${pruned})`, params: [before] },
-      { sql: `DELETE FROM agent_conversation WHERE pr_key IN (${pruned})`, params: [before] },
-      { sql: `DELETE FROM agent_review WHERE pr_key IN (${pruned})`, params: [before] },
-      { sql: `DELETE FROM agent_finding WHERE pr_key IN (${pruned})`, params: [before] },
+      ...PR_TABLES.map(table => ({ sql: `DELETE FROM ${table} WHERE pr_key IN (${pruned})`, params: [before] })),
       { sql: `DELETE FROM pr_snapshot WHERE pr_key IN (${pruned})`, params: [before] },
     ])
   }
@@ -479,6 +484,57 @@ export class SqliteStore implements Store {
         sql: 'INSERT OR REPLACE INTO agent_finding (pr_key, key, data) VALUES (?, ?, ?)',
         params: [finding.prKey, finding.key, JSON.stringify(finding)],
       },
+    ])
+  }
+
+  /** In the order they were started: by key, as a saved one is written anew, and r10 comes after r9. */
+  async listReports(): Promise<Report[]> {
+    const rows = await this.db.select('SELECT data FROM agent_report ORDER BY pr_key, length(key), key')
+    return rows.map(r => JSON.parse(String(r.data)) as Report)
+  }
+
+  async saveReport(report: Report) {
+    await this.db.batch([
+      {
+        sql: 'INSERT OR REPLACE INTO agent_report (pr_key, key, data) VALUES (?, ?, ?)',
+        params: [report.prKey, report.key, JSON.stringify(report)],
+      },
+    ])
+  }
+
+  /** In the order they were first reported, as `listReports`. */
+  async listItems(): Promise<Item[]> {
+    const rows = await this.db.select('SELECT data FROM agent_item ORDER BY pr_key, length(key), key')
+    return rows.map(r => JSON.parse(String(r.data)) as Item)
+  }
+
+  async saveItem(item: Item) {
+    await this.db.batch([
+      {
+        sql: 'INSERT OR REPLACE INTO agent_item (pr_key, key, report_key, data) VALUES (?, ?, ?, ?)',
+        params: [item.prKey, item.key, item.reportKey, JSON.stringify(item)],
+      },
+    ])
+  }
+
+  /** The keys of deleted reports and items. */
+  async listUsedKeys(): Promise<{ prKey: string; key: string }[]> {
+    const rows = await this.db.select('SELECT pr_key, key FROM agent_used_key')
+    return rows.map(r => ({ prKey: String(r.pr_key), key: String(r.key) }))
+  }
+
+  /** With its items. Their keys are kept as used, at once, so none is ever given out again. */
+  async deleteReport(prKey: string, key: string) {
+    await this.db.batch([
+      {
+        sql: `INSERT INTO agent_used_key (pr_key, key)
+              SELECT pr_key, key FROM agent_report WHERE pr_key = ? AND key = ?
+              UNION ALL
+              SELECT pr_key, key FROM agent_item WHERE pr_key = ? AND report_key = ?`,
+        params: [prKey, key, prKey, key],
+      },
+      { sql: 'DELETE FROM agent_report WHERE pr_key = ? AND key = ?', params: [prKey, key] },
+      { sql: 'DELETE FROM agent_item WHERE pr_key = ? AND report_key = ?', params: [prKey, key] },
     ])
   }
 

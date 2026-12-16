@@ -18,6 +18,9 @@ export interface CodeLines {
   end: number
 }
 
+/** The code at some lines: the diff clipped to them if the PR changed any, else the file they're in. */
+export type LinesCode = { kind: 'diff'; hunk: string } | { kind: 'file'; text: string }
+
 /** What an agent points at. Lines have no commit of their own: what holds them says which version was read. */
 export type Reference =
   | ({ kind: 'lines' } & CodeLines)

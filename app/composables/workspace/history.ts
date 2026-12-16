@@ -1,5 +1,5 @@
 import { parseGitDiff, remoteFor } from '@adapters/git/localPr'
-import type { CodeLines, CodeVersion } from '@core/agents/references'
+import type { CodeLines, CodeVersion, LinesCode } from '@core/agents/references'
 import { fileLines } from '@core/domain/codeLocation'
 import { clipPatch, parseDiffHunk } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
@@ -167,11 +167,7 @@ export async function fileWith(
 }
 
 /** The diff at these lines if the PR changed any of them, else the file they're in. Null when unreadable. */
-export async function codeAt(
-  repo: string,
-  code: Commits,
-  lines: CodeLines,
-): Promise<{ kind: 'diff'; hunk: string } | { kind: 'file'; text: string } | null> {
+export async function codeAt(repo: string, code: Commits, lines: CodeLines): Promise<LinesCode | null> {
   let hunk: string | null
   try {
     hunk = await changedHunk(repo, code, lines)

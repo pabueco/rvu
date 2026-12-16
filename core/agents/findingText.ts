@@ -1,9 +1,8 @@
-import type { CommentPlace } from '../domain/types'
-import { parseDiffHunk, splitHunks } from '../domain/diffHunk'
 import { fenced } from '../domain/threadForAgent'
 import { pathWithLines } from '../domain/codeLocation'
 import { shortSha } from '../domain/words'
 import type { Finding } from './findings'
+import { asSentence } from './itemText'
 import type { Region } from './regions'
 
 export type RegionCode = { kind: 'diff' | 'code'; text: string }
@@ -44,24 +43,7 @@ export function findingForAgent(
 
 /** The title as a sentence, then Now: Comment on the PR's text. */
 export function commentText({ title, now }: Finding): string {
-  const sentence = /[.!?]$/.test(title) ? title : `${title}.`
-
-  return `${sentence} ${now}`
-}
-
-/** The first region's lines, clipped to the diff hunk they touch, so GitHub takes the comment. */
-export function commentPlace(region: Region, patch: string | null): CommentPlace {
-  const side = region.at === 'head' ? 'new' : 'old'
-
-  const numbersInRegion = splitHunks(parseDiffHunk(patch)).map(({ lines }) =>
-    lines
-      .map(line => (side === 'new' ? line.newLine : line.oldLine))
-      .filter((number): number is number => number !== null && number >= region.start && number <= region.end),
-  )
-  const numbers = numbersInRegion.find(inHunk => inHunk.length > 0)
-  if (!numbers) return { subject: 'file' }
-
-  return { subject: 'lines', side, startSide: side, start: Math.min(...numbers), end: Math.max(...numbers) }
+  return `${asSentence(title)} ${now}`
 }
 
 /** "export.ts:20": the first region's file and first line. */

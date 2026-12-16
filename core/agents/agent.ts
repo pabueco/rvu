@@ -12,6 +12,14 @@ export interface Agent {
   terminalContinueCommand: string | null
 }
 
+/** The agent a run talks to. */
+export interface RunAgent {
+  id: string
+  name: string
+  /** Null until rvu knows it. */
+  sessionId: string | null
+}
+
 /** An agent saved before it could start in a terminal had one command, which only continued. */
 type StoredAgent = Omit<Agent, 'terminalStartCommand' | 'terminalContinueCommand'> &
   Partial<Pick<Agent, 'terminalStartCommand' | 'terminalContinueCommand'>> & { terminalCommand?: string | null }

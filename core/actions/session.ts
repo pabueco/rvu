@@ -1,8 +1,8 @@
-import type { Agent } from '../agents/agent'
+import type { Agent, RunAgent } from '../agents/agent'
 import { agentEnv, type AgentRunValues } from '../agents/variables'
 import { shellQuote } from '../domain/prLinks'
 import { fillVariables } from './env'
-import { isRunning, type ActionRun, type RunAgent } from './run'
+import { isRunning, type ActionRun } from './run'
 
 /** A session that can go on in a terminal. */
 export interface TerminalSession {

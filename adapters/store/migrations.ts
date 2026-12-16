@@ -105,6 +105,12 @@ export const MIGRATIONS: string[][] = [
     'ALTER TABLE action_run ADD COLUMN input TEXT',
     `UPDATE action_run SET mode = 'terminal' WHERE mode = 'interactive'`,
   ],
+  [
+    `CREATE TABLE agent_report (pr_key TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
+    `CREATE TABLE agent_item (pr_key TEXT NOT NULL, key TEXT NOT NULL, report_key TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
+    // The keys of deleted reports and items, which are never given out again.
+    `CREATE TABLE agent_used_key (pr_key TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
+  ],
 ]
 
 export const CACHE_VERSION = 13

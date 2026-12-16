@@ -10,7 +10,8 @@ import {
   type FindingDraft,
   type FindingSection,
 } from '@core/agents/findings'
-import { commentPlace, commentText, findingForAgent, type RegionCode } from '@core/agents/findingText'
+import { commentText, findingForAgent, type RegionCode } from '@core/agents/findingText'
+import { commentPlace } from '@core/agents/itemText'
 import type { Region } from '@core/agents/regions'
 import { fileLines } from '@core/domain/codeLocation'
 import { isAuthor } from '@core/domain/roles'

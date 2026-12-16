@@ -1,0 +1,93 @@
+// An item as text for an agent and for GitHub, and where a comment made from it goes.
+import { fileLines } from '../domain/codeLocation'
+import { parseDiffHunk, splitHunks } from '../domain/diffHunk'
+import { fenced } from '../domain/threadForAgent'
+import type { CommentPlace } from '../domain/types'
+import { shortSha } from '../domain/words'
+import { answerForGitHub } from './answer'
+import { placeOfLines, type CodeLines, type LinesCode, type Reference } from './references'
+import { ownNote, type Item } from './reports'
+
+function fencedCode(code: LinesCode, { start, end }: CodeLines): string {
+  if (code.kind === 'diff') return fenced(code.hunk, 'diff')
+
+  return fenced(
+    fileLines(code.text)
+      .slice(start - 1, end)
+      .join('\n'),
+    '',
+  )
+}
+
+function referenceForAgent(reference: Reference, codeOf: (lines: CodeLines) => LinesCode | null): string {
+  switch (reference.kind) {
+    case 'lines': {
+      const code = codeOf(reference)
+      const place = placeOfLines(reference)
+      return code ? `${place}\n${fencedCode(code, reference)}` : place
+    }
+    case 'file':
+      return `\`${reference.path}\``
+    case 'comment':
+      return `comment ${reference.threadKey}`
+    case 'item':
+      return `item ${reference.itemKey}`
+  }
+}
+
+/**
+ * An item as text for a coding agent's prompt, as `threadForAgent` does a thread. `codeOf` gives the code at a
+ * reference's lines, as the item's agent read it.
+ */
+export function itemForAgent(
+  item: Item,
+  pr: { number: number },
+  codeOf: (lines: CodeLines) => LinesCode | null,
+): string {
+  // The checkout may have moved on since. A snapshot's commit would tell the agent nothing.
+  const readAt = item.code && !item.code.snapshot ? `, read at ${shortSha(item.code.head)}` : ''
+  const note = ownNote(item)
+
+  return [
+    `${item.key}: ${item.title} (PR #${pr.number}${readAt})`,
+    ...(item.labels.length > 0 ? [`Labels: ${item.labels.join(', ')}`] : []),
+    item.text,
+    ...item.references.map((reference, index) => `[${index + 1}] ${referenceForAgent(reference, codeOf)}`),
+    ...(note ? [`The developer's note: ${note}`] : []),
+  ].join('\n\n')
+}
+
+export const asSentence = (title: string): string => (/[.!?]$/.test(title) ? title : `${title}.`)
+
+/** The title as a sentence, then the text with the places it points at: Comment on the PR's text. */
+export const itemForGitHub = (item: Item): string => `${asSentence(item.title)}\n\n${answerForGitHub(item)}`
+
+/** The lines clipped to the diff hunk they touch, so GitHub takes the comment. */
+export function commentPlace({ at, start, end }: CodeLines, patch: string | null): CommentPlace {
+  const side = at === 'head' ? 'new' : 'old'
+
+  const numbersInRange = splitHunks(parseDiffHunk(patch)).map(({ lines }) =>
+    lines
+      .map(line => (side === 'new' ? line.newLine : line.oldLine))
+      .filter((number): number is number => number !== null && number >= start && number <= end),
+  )
+  const numbers = numbersInRange.find(inHunk => inHunk.length > 0)
+  if (!numbers) return { subject: 'file' }
+
+  return { subject: 'lines', side, startSide: side, start: Math.min(...numbers), end: Math.max(...numbers) }
+}
+
+export type CommentTarget =
+  { kind: 'reply'; threadKey: string } | { kind: 'lines'; lines: CodeLines } | { kind: 'file'; path: string }
+
+/** Where a comment made from the item goes: in the thread it's about, else on its first lines, else on its first file. */
+export function commentTarget({ references }: Pick<Item, 'references'>): CommentTarget | null {
+  const comment = references.find(reference => reference.kind === 'comment')
+  if (comment) return { kind: 'reply', threadKey: comment.threadKey }
+
+  const lines = references.find(reference => reference.kind === 'lines')
+  if (lines) return { kind: 'lines', lines }
+
+  const file = references.find(reference => reference.kind === 'file')
+  return file ? { kind: 'file', path: file.path } : null
+}

@@ -2,6 +2,7 @@ import type { CommandAction, PromptAction } from '@core/actions/action'
 import type { ActionRun, NewRun } from '@core/actions/run'
 import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
+import { newItem, newReport, type Item, type Report } from '@core/agents/reports'
 import { newReview, type Review } from '@core/agents/review'
 import { newDraft, type Draft } from '@core/drafts/drafts'
 import type { FileChange } from '@core/domain/prFiles'
@@ -251,6 +252,51 @@ export function finding(extra: Partial<Finding> = {}): Finding {
     found: reviewPoint(),
     decision: null,
     addressed: null,
+    ...extra,
+  }
+}
+
+/** Report `r1` of `o/r#1`, by run `run-1` in Claude Code's session `s1`, read at `b1..h1`, with nothing seen of it yet. */
+export function report(extra: Partial<Report> = {}): Report {
+  return {
+    ...newReport(
+      { title: 'Review', introduction: 'Exports stream now.', references: [] },
+      {
+        prKey: 'o/r#1',
+        key: 'r1',
+        code: { base: 'b1', head: 'h1', snapshot: false },
+        runId: 'run-1',
+        actionName: 'Review',
+        agent: { id: 'a', name: 'Claude Code', sessionId: 's1' },
+        folder: '/w',
+        at: '2026-12-12T10:00:00Z',
+      },
+    ),
+    ...extra,
+  }
+}
+
+/** Item `i1` of `report()`, which needs the user and has no answer, on line 20 of `server/export.ts`. */
+export function item(extra: Partial<Item> = {}): Item {
+  return {
+    ...newItem(
+      {
+        title: 'Drops rows',
+        text: 'The last page is never sent [1].',
+        references: [{ kind: 'lines', path: 'server/export.ts', at: 'head', start: 20, end: 20 }],
+        labels: [],
+        needsYou: true,
+        important: false,
+      },
+      {
+        prKey: 'o/r#1',
+        key: 'i1',
+        reportKey: 'r1',
+        runId: 'run-1',
+        code: { base: 'b1', head: 'h1', snapshot: false },
+        at: '2026-12-12T10:05:00Z',
+      },
+    ),
     ...extra,
   }
 }

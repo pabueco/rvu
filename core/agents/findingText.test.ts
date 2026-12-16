@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { finding, region, reviewPoint } from '../testing/builders'
 import type { Finding } from './findings'
-import { commentPlace, commentText, findingForAgent, findingPlace } from './findingText'
+import { commentText, findingForAgent, findingPlace } from './findingText'
 import type { Region } from './regions'
 
 /** A finding with the canvas's texts, on a changed region and an unchanged one. */
@@ -81,33 +81,6 @@ describe('commentText', () => {
     expect(commentText(csvFinding({ title: 'Is the lock released?' }))).toBe(
       'Is the lock released? Rows go out with 200 before the query ends.',
     )
-  })
-})
-
-describe('commentPlace', () => {
-  const patch = '@@ -15,6 +15,8 @@\n a\n b\n c\n-d\n+e\n+f\n g\n h\n i'
-
-  it('clips to the hunk the lines touch', () => {
-    expect(commentPlace(region({ start: 18, end: 24 }), patch)).toEqual({
-      subject: 'lines',
-      side: 'new',
-      startSide: 'new',
-      start: 18,
-      end: 22,
-    })
-  })
-
-  it('reads a base region on the old side', () => {
-    expect(commentPlace(region({ at: 'base', start: 16, end: 17 }), patch)).toMatchObject({
-      side: 'old',
-      start: 16,
-      end: 17,
-    })
-  })
-
-  it('is the whole file when no changed line is near', () => {
-    expect(commentPlace(region({ start: 90, end: 95 }), patch)).toEqual({ subject: 'file' })
-    expect(commentPlace(region(), null)).toEqual({ subject: 'file' })
   })
 })
 

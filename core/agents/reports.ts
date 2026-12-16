@@ -1,0 +1,156 @@
+// What agents report on a PR: reports with items, and the answers to them. rvu keeps what they say and checks none of it.
+import type { RunAgent } from './agent'
+import { pointsAtLines, type CodeVersion, type Reference } from './references'
+
+export interface ReportFields {
+  title: string
+  introduction: string
+  references: Reference[]
+}
+
+export interface Report extends ReportFields {
+  prKey: string
+  key: string // 'r1', numbered per PR
+  /** The code its references are at. Null when rvu couldn't tell. */
+  code: CodeVersion | null
+  /** The run that started it. It may be trimmed, so what Continue and a chat need is here too. */
+  runId: string
+  actionName: string
+  agent: RunAgent | null
+  folder: string | null
+  at: string
+  readAt: string | null
+}
+
+export type ItemAnswer =
+  | { kind: 'agree' | 'dismiss'; note: string; at: string }
+  /** `by` is the agent that marked it, or null for the user. */
+  | { kind: 'done'; note: string; at: string; by: string | null }
+
+export interface ItemFields {
+  title: string
+  text: string
+  references: Reference[]
+  labels: string[]
+  needsYou: boolean
+  important: boolean
+}
+
+export interface Item extends ItemFields {
+  prKey: string
+  key: string // 'i1', numbered per PR
+  reportKey: string
+  /** The run that last reported it. */
+  runId: string
+  code: CodeVersion | null
+  /** When it was last reported. */
+  at: string
+  answer: ItemAnswer | null
+  /** The comment or reply drafted from it. It may be sent or dropped since. */
+  draftKey: string | null
+}
+
+/** `keys` has the deleted ones too, so none is used twice. */
+export function nextKey(prefix: 'r' | 'i', keys: readonly string[]): string {
+  const numbers = keys.filter(key => key.startsWith(prefix)).map(key => Number(key.slice(1)))
+
+  return `${prefix}${Math.max(0, ...numbers) + 1}`
+}
+
+export function newReport(fields: ReportFields, from: Omit<Report, keyof ReportFields | 'readAt'>): Report {
+  return { ...fields, ...from, readAt: null }
+}
+
+/** The code that references are at after a change: the old one, unless the change points at new lines. */
+const codeAfter = (old: CodeVersion | null, references: Reference[] | undefined, now: CodeVersion | null) =>
+  pointsAtLines(references ?? []) ? now : old
+
+/** What's left out stays. `code` replaces the old one only when the new references point at lines. */
+export function changedReport(report: Report, fields: Partial<ReportFields>, code: CodeVersion | null): Report {
+  return { ...report, ...fields, code: codeAfter(report.code, fields.references, code) }
+}
+
+export function newItem(
+  fields: ItemFields,
+  from: Pick<Item, 'prKey' | 'key' | 'reportKey' | 'runId' | 'code' | 'at'>,
+): Item {
+  return { ...fields, ...from, answer: null, draftKey: null }
+}
+
+/** As `changedReport`, and the user's answer stays. */
+export function changedItem(item: Item, fields: Partial<ItemFields>, by: Pick<Item, 'runId' | 'code' | 'at'>): Item {
+  return { ...item, ...fields, ...by, code: codeAfter(item.code, fields.references, by.code) }
+}
+
+/** Only the session that made it, or its run if it has none. */
+export function mayChange(report: Report, by: { runId: string; sessionId: string | null }): boolean {
+  const owner = report.agent?.sessionId
+
+  return owner ? by.sessionId === owner : by.runId === report.runId
+}
+
+/** It needs the user, and has no answer. */
+export const awaitsYou = (item: Item): boolean => item.needsYou && item.answer === null
+
+/** It's done or dismissed. */
+export const isSettled = ({ answer }: Item): boolean => answer?.kind === 'done' || answer?.kind === 'dismiss'
+
+/** The user's answer, as opposed to an agent's word that it's done. */
+function ownAnswer({ answer }: Item): ItemAnswer | null {
+  return answer?.kind === 'done' && answer.by !== null ? null : answer
+}
+
+/** What the user wrote with their answer. An agent's note isn't theirs. */
+export const ownNote = (item: Item): string => ownAnswer(item)?.note ?? ''
+
+/** The same answer again takes it back. Another one keeps the user's own note. */
+export function toggleAnswer(item: Item, kind: ItemAnswer['kind'], at: string): Item {
+  if (item.answer?.kind === kind) return { ...item, answer: null }
+
+  const note = ownNote(item)
+  return { ...item, answer: kind === 'done' ? { kind, note, at, by: null } : { kind, note, at } }
+}
+
+/** Sets the note of the user's answer. Without one there's nothing to note, and an agent's note stays its own. */
+export function withNote(item: Item, note: string): Item {
+  const answer = ownAnswer(item)
+
+  return answer ? { ...item, answer: { ...answer, note } } : item
+}
+
+/** An agent's word that it's done. What the user marked done themselves stays theirs. */
+export function markDone(
+  item: Item,
+  by: { name: string; note: string; at: string },
+): { ok: true; item: Item } | { ok: false; error: string } {
+  const answer = ownAnswer(item)
+  if (answer?.kind === 'dismiss') {
+    return { ok: false, error: `The developer dismissed ${item.key}. Leave it as it is.` }
+  }
+  if (answer?.kind === 'done') return { ok: true, item }
+
+  return { ok: true, item: { ...item, answer: { kind: 'done', note: by.note, at: by.at, by: by.name } } }
+}
+
+const reportOf = (item: Item, reports: readonly Report[]): Report | null =>
+  reports.find(({ prKey, key }) => prKey === item.prKey && key === item.reportKey) ?? null
+
+/** The run's own report, else the one it last reported an item to. */
+export function reportOfRun(runId: string, reports: readonly Report[], items: readonly Item[]): Report | null {
+  const own = reports.findLast(report => report.runId === runId)
+  if (own) return own
+
+  const reported = items.filter(item => item.runId === runId).sort((a, b) => a.at.localeCompare(b.at))
+  const last = reported.at(-1)
+  return last ? reportOf(last, reports) : null
+}
+
+/** The runs whose items need the user and came after they last looked at the report. */
+export function runsWithNews(reports: readonly Report[], items: readonly Item[]): ReadonlySet<string> {
+  const cameSince = (item: Item) => {
+    const report = reportOf(item, reports)
+    return report !== null && (report.readAt === null || item.at > report.readAt)
+  }
+
+  return new Set(items.filter(item => awaitsYou(item) && cameSince(item)).map(({ runId }) => runId))
+}

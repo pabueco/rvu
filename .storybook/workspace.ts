@@ -5,6 +5,7 @@ import type { ActionRun } from '@core/actions/run'
 import type { RunState } from '@core/actions/runState'
 import type { Conversation } from '@core/agents/conversation'
 import type { Finding } from '@core/agents/findings'
+import type { Item, Report } from '@core/agents/reports'
 import type { Review } from '@core/agents/review'
 import type { MentionableUser } from '@core/compose/editing'
 import type { DocumentComment, DocumentRound } from '@core/documents/comments'
@@ -32,6 +33,7 @@ import { resetPrActions } from '~/composables/usePrActions'
 import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
 import { useFiles } from '~/composables/useFiles'
+import { setReports, useReports } from '~/composables/useReports'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/files/load'
 import { stackFiles } from '~/composables/files/stack'
@@ -70,6 +72,9 @@ export interface WorkspaceSeed {
   /** Reviews by agents, and what they found. */
   reviews?: Review[]
   findings?: Finding[]
+  /** Reports by agents, and their items. */
+  reports?: Report[]
+  items?: Item[]
   worktrees?: Record<string, LocalWorktree[]>
   prFiles?: PrFiles | null
   /** What the host suggests in onboarding. */
@@ -163,6 +168,7 @@ export function resetWorkspace() {
   questions.closePanel()
   setReviews([])
   setFindings([])
+  setReports([], [])
   useAgentFindings().selectedKey.value = null
   useAgentParts().selectedPartId.value = null
   useWorktrees().worktrees.value = {}
@@ -259,6 +265,10 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.questions) setQuestions(seed.questions)
   if (seed.reviews) setReviews(seed.reviews)
   if (seed.findings) setFindings(seed.findings)
+  if (seed.reports || seed.items) {
+    const { reports, items } = useReports()
+    setReports(seed.reports ?? reports.value, seed.items ?? items.value)
+  }
   if (seed.worktrees) {
     useWorktrees().worktrees.value = seed.worktrees
     answerGitWith(seed.worktrees)

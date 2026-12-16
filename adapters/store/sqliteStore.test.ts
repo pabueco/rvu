@@ -5,7 +5,7 @@ import { newComment, sentInRound, type DocumentComment } from '../../core/docume
 import { withOpened, type DocumentEntry } from '../../core/documents/documents'
 import type { Finding } from '../../core/agents/findings'
 import type { Review } from '../../core/agents/review'
-import { newRun, review as reviewOf } from '../../core/testing/builders'
+import { item, newRun, report, review as reviewOf } from '../../core/testing/builders'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
@@ -66,6 +66,11 @@ function snapshot(number: number, repo = 'o/r'): PullSnapshot {
     pushActivity: [],
     pushActivityHead: null,
   }
+}
+
+function closedSnapshot(number: number, updatedAt = '2026-01-01'): PullSnapshot {
+  const { pr, ...rest } = snapshot(number)
+  return { ...rest, pr: { ...pr, status: 'closed', updatedAt } }
 }
 
 const document = (id: string): DocumentEntry =>
@@ -294,14 +299,10 @@ describe('SqliteStore', () => {
   })
 
   it('prunes old closed PRs, unless they have a draft', async () => {
-    const closed = (n: number, updatedAt: string) => {
-      const s = snapshot(n)
-      return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt } }
-    }
     await store.putSnapshots([
-      closed(1, '2026-01-01'),
-      closed(2, '2026-09-01'),
-      closed(3, '2026-01-01'),
+      closedSnapshot(1, '2026-01-01'),
+      closedSnapshot(2, '2026-09-01'),
+      closedSnapshot(3, '2026-01-01'),
       { ...snapshot(4), pr: { ...snapshot(4).pr, updatedAt: '2026-01-01' } },
     ])
     await store.saveDraft(newDraft('T', 'o/r#3', 't'))
@@ -388,11 +389,7 @@ describe('SqliteStore', () => {
     })
 
     it('goes with a pruned closed PR', async () => {
-      const closed = (n: number) => {
-        const s = snapshot(n)
-        return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt: '2026-01-01' } }
-      }
-      await store.putSnapshots([closed(1), closed(2)])
+      await store.putSnapshots([closedSnapshot(1), closedSnapshot(2)])
       await store.saveConversation(conversation('c1', 'o/r#1'))
       await store.saveConversation(conversation('c2', 'o/r#3'))
 
@@ -423,11 +420,6 @@ describe('SqliteStore', () => {
       decision: null,
       addressed: null,
     })
-
-    const closed = (n: number) => {
-      const s = snapshot(n)
-      return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt: '2026-01-01' } }
-    }
 
     it('a review and a finding round-trip, and saving again replaces them', async () => {
       const savedReview = review('r1', 'o/r#1', 'first')
@@ -473,7 +465,7 @@ describe('SqliteStore', () => {
     })
 
     it('pruning a closed PR removes its reviews and findings', async () => {
-      await store.putSnapshots([closed(1), closed(2)])
+      await store.putSnapshots([closedSnapshot(1), closedSnapshot(2)])
       await store.saveReview(review('r1', 'o/r#1'))
       await store.saveReview(review('r2', 'o/r#3'))
       await store.saveFinding(finding('o/r#1', 'f1'))
@@ -483,6 +475,78 @@ describe('SqliteStore', () => {
 
       expect((await store.listReviews()).map(r => r.id)).toEqual(['r2'])
       expect((await store.listFindings()).map(f => f.prKey)).toEqual(['o/r#3'])
+    })
+  })
+
+  describe('reports and items', () => {
+    const keysOf = (records: { prKey: string; key: string }[]) => records.map(({ prKey, key }) => `${prKey} ${key}`)
+
+    it('a report and an item come back as they were, and saving again replaces them', async () => {
+      const savedItem = item({ answer: { kind: 'agree', note: 'soon', at: '2026-12-12T11:00:00Z' }, draftKey: 'd1' })
+      await store.saveReport(report())
+      await store.saveItem(savedItem)
+
+      expect(await store.listReports()).toEqual([report()])
+      expect(await store.listItems()).toEqual([savedItem])
+
+      await store.saveReport(report({ title: 'Second look' }))
+      await store.saveItem({ ...savedItem, title: 'Other title' })
+
+      expect((await store.listReports()).map(({ title }) => title)).toEqual(['Second look'])
+      expect((await store.listItems()).map(({ title }) => title)).toEqual(['Other title'])
+    })
+
+    it('lists items in the order they were reported, also after one changed', async () => {
+      for (const key of ['i1', 'i2', 'i10']) await store.saveItem(item({ key }))
+      await store.saveItem(item({ key: 'i1', title: 'Changed' }))
+
+      expect((await store.listItems()).map(({ key }) => key)).toEqual(['i1', 'i2', 'i10'])
+    })
+
+    it('deleting a report takes its items and no others, and keeps their keys as used', async () => {
+      await store.saveReport(report({ key: 'r1' }))
+      await store.saveReport(report({ key: 'r2' }))
+      await store.saveReport(report({ key: 'r1', prKey: 'o/r#2' }))
+      await store.saveItem(item({ key: 'i1', reportKey: 'r1' }))
+      await store.saveItem(item({ key: 'i2', reportKey: 'r2' }))
+      await store.saveItem(item({ key: 'i1', reportKey: 'r1', prKey: 'o/r#2' }))
+
+      await store.deleteReport('o/r#1', 'r1')
+
+      expect(keysOf(await store.listReports()).sort()).toEqual(['o/r#1 r2', 'o/r#2 r1'])
+      expect(keysOf(await store.listItems()).sort()).toEqual(['o/r#1 i2', 'o/r#2 i1'])
+      expect(keysOf(await store.listUsedKeys()).sort()).toEqual(['o/r#1 i1', 'o/r#1 r1'])
+    })
+
+    /** On each PR a report with an item, and another that was deleted. */
+    async function seedReports(prKeys: string[]) {
+      for (const prKey of prKeys) {
+        await store.saveReport(report({ prKey, key: 'r1' }))
+        await store.saveReport(report({ prKey, key: 'r2' }))
+        await store.saveItem(item({ prKey, reportKey: 'r1' }))
+        await store.deleteReport(prKey, 'r2')
+      }
+    }
+
+    it("go with their repo's removal, and so do the used keys", async () => {
+      await seedReports(['o/r#1', 'o/s#1'])
+
+      await store.removeRepo('o/r')
+
+      expect(keysOf(await store.listReports())).toEqual(['o/s#1 r1'])
+      expect(keysOf(await store.listItems())).toEqual(['o/s#1 i1'])
+      expect(keysOf(await store.listUsedKeys())).toEqual(['o/s#1 r2'])
+    })
+
+    it('go with a pruned closed PR, and so do the used keys', async () => {
+      await store.putSnapshots([closedSnapshot(1)])
+      await seedReports(['o/r#1', 'o/r#3'])
+
+      await store.pruneClosed('2026-06-01')
+
+      expect(keysOf(await store.listReports())).toEqual(['o/r#3 r1'])
+      expect(keysOf(await store.listItems())).toEqual(['o/r#3 i1'])
+      expect(keysOf(await store.listUsedKeys())).toEqual(['o/r#3 r2'])
     })
   })
 

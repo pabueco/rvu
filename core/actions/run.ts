@@ -1,3 +1,4 @@
+import type { RunAgent } from '../agents/agent'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import type { ActionMode } from './action'
 import type { ItemRef } from './items'
@@ -9,14 +10,6 @@ export type RunEnd =
   | { status: 'cancelled'; at: string }
   /** The app quit or crashed while it ran, so how it ended is unknown. */
   | { status: 'interrupted'; at: string }
-
-/** The agent a run talks to. */
-export interface RunAgent {
-  id: string
-  name: string
-  /** Null until rvu knows it. */
-  sessionId: string | null
-}
 
 /** One execution of an action on one PR. */
 export interface ActionRun {
