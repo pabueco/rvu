@@ -61,7 +61,6 @@ describe('reviewFileComments', () => {
       preview: 'c1',
       reply: false,
       outdated: true,
-      url: 'u-c1',
     })
     expect(onFile).toMatchObject({ lines: null, outdated: false })
   })
@@ -109,7 +108,7 @@ describe('pendingFileComments', () => {
 
     expect(pendingFileComments(s)).toMatchObject([
       { id: '2', threadKey: 'p:t:1', path: 'a.ts', reply: true },
-      { id: '3', threadKey: 'p:t:2', path: 'b.ts', lines: { start: 3, end: 5 }, reply: false, url: 'u-3' },
+      { id: '3', threadKey: 'p:t:2', path: 'b.ts', lines: { start: 3, end: 5 }, reply: false },
     ])
   })
 })
@@ -123,7 +122,6 @@ describe('groupByFile', () => {
     preview: '',
     reply: false,
     outdated: false,
-    url: '',
   })
 
   it('groups by file in path order, then by line, whole-file comments first', () => {

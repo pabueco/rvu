@@ -14,7 +14,6 @@ export interface FileComment {
   /** It answers a thread that was there before, rather than starting one. */
   reply: boolean
   outdated: boolean
-  url: string
 }
 
 export interface FileComments {
@@ -40,7 +39,6 @@ function fileComments(s: PullSnapshot, isShown: (event: ConvEvent) => boolean): 
       preview: previewOf(event.body),
       reply: s.events.some(other => isEarlierInThread(other, event)),
       outdated: thread.isOutdated,
-      url: event.url ?? thread.url,
     }
   })
 }

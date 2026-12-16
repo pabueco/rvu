@@ -10,6 +10,7 @@ import DetailMessageCard from '../detail/MessageCard.vue'
 const props = defineProps<{ conversation: Conversation; turn: Turn }>()
 
 const { stop, tryAgain, useInReply, useInComment } = useAgentQuestions()
+const { findThread } = useWorkspace()
 const attempt = useAttempt()
 const now = useNow()
 
@@ -26,7 +27,11 @@ const commits = computed(() => {
   return base && head ? { base, head } : null
 })
 const useAnswer = computed(() => {
-  switch (answerUse(props.conversation.subject)) {
+  const { subject } = props.conversation
+  // Nobody else sees a pending thread, so it takes no reply.
+  if (subject.kind === 'thread' && findThread(subject.threadKey)?.state === 'pending') return null
+
+  switch (answerUse(subject)) {
     case 'reply':
       return { label: 'Use in a reply', icon: 'i-lucide-message-square-reply', run: useInReply }
     case 'comment':

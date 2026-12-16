@@ -160,13 +160,10 @@ export function usePrCommands() {
     requestReplyFocus()
   }
 
-  /** Opens a comment where it is: its thread here, or the host for a thread that exists only in the pending review. */
-  async function openComment(comment: Pick<FileComment, 'threadKey' | 'id' | 'url'>) {
+  /** Opens a comment in its thread. */
+  async function openComment(comment: Pick<FileComment, 'threadKey' | 'id'>) {
     const view = findThread(comment.threadKey)
-    if (!view) {
-      open(comment.url)
-      return
-    }
+    if (!view) return
     if (selection.value.kind === 'folder') await openInPrView(view)
     await openThread(view, comment.id)
   }
