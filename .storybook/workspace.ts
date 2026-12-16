@@ -28,6 +28,7 @@ import { resetDocumentComments } from '~/composables/useDocumentComments'
 import { resetDocuments } from '~/composables/useDocuments'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
+import { usePrActions } from '~/composables/usePrActions'
 import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
 import { useFiles } from '~/composables/useFiles'
@@ -155,6 +156,7 @@ export function resetWorkspace() {
   actionRuns.states.value = new Map()
   actionRuns.news.value = new Set()
   actionRuns.openedFor.value = new Set()
+  usePrActions().preparing.value = new Set()
   setQuestions([])
   const questions = useAgentQuestions()
   questions.selectedId.value = null

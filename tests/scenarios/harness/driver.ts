@@ -313,6 +313,8 @@ export interface App {
   runAction(actionId: string, number: number, options?: StartOptions): Promise<void>
   /** What the app asks to check out before an action can start, and what that action starts with then. */
   checkoutQuestion(): { number: number; actionId: string; options: StartOptions } | null
+  /** Cancels that question. */
+  closeCheckoutQuestion(): void
   /** Every run in the history, newest first, with where it stands and, for one that couldn't start, why. */
   runs(): {
     id: string
@@ -1445,6 +1447,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     checkoutQuestion() {
       const request = dialogs.checkoutRequest.value
       return request && { number: request.pr.number, actionId: request.action.id, options: request.options }
+    },
+    closeCheckoutQuestion() {
+      dialogs.checkoutRequest.value = null
     },
     runs: () =>
       actionRuns.runs.value.map(run => ({

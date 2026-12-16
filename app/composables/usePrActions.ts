@@ -22,6 +22,18 @@ import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 
+/** The starts whose run isn't listed yet, by PR and action: finding the folder and reading the items takes a moment. */
+const preparing = shallowRef<ReadonlySet<string>>(new Set())
+
+const startKey = (action: Action, pr: PullRequest) => `${pr.key} ${action.id}`
+
+function setPreparing(key: string, isPreparing: boolean) {
+  const next = new Set(preparing.value)
+  if (isPreparing) next.add(key)
+  else next.delete(key)
+  preparing.value = next
+}
+
 /** One of the viewer's actions, as it stands on a PR. */
 export interface PrAction {
   action: Action
@@ -43,7 +55,7 @@ interface Program {
   agent: Agent | null
 }
 
-/** The command as it ran, for an action that's deleted. */
+/** The command as it ran, for an action that's deleted. Whether it checked the PR out isn't stored. */
 const actionOfRun = (run: ActionRun): CommandAction => ({
   id: run.actionId,
   name: run.actionName,
@@ -72,7 +84,7 @@ export function usePrActions() {
   const actionsOn = (pr: PullRequest): PrAction[] =>
     actionsForRepo(actions.value, pr.repo).map(action => ({
       action,
-      going: goingRun(action, pr) !== undefined,
+      going: preparing.value.has(startKey(action, pr)) || goingRun(action, pr) !== undefined,
       problem: problemOf(action),
     }))
 
@@ -109,7 +121,8 @@ export function usePrActions() {
     return finding && textForAgent(finding, pr)
   }
 
-  async function startIn(folder: string, action: Action, program: Program, pr: PullRequest, { note, items }: Given) {
+  /** The run in that folder, and what it's started with, once the items are read. */
+  async function prepare(folder: string, action: Action, program: Program, pr: PullRequest, { note, items }: Given) {
     const read = await Promise.all(items.map(async ref => ({ ref, text: await textOf(ref, pr) })))
     const found = read.flatMap(({ ref, text }) => (text === null ? [] : [{ ref, text }]))
     const texts = found.map(item => item.text)
@@ -134,16 +147,19 @@ export function usePrActions() {
         ? { RVU_PROMPT: promptText({ prompt: action.prompt, pr, note, items: texts }) }
         : { RVU_ITEMS: itemsText(texts), RVU_NOTE: note }
 
-    await launch(run, pr, { env, sessionId })
+    return { run, env, sessionId }
   }
 
   const refuse = (title: string) => toast.add({ title, color: 'error' })
 
   /**
    * Starts the action where the PR is checked out, or asks to check it out first. One that's already going on the
-   * PR is shown instead, unless the viewer wrote a note or asked for another.
+   * PR is shown instead, unless the viewer wrote a note or asked for another. While one gets ready, this does nothing.
    */
   async function start(action: Action, pr: PullRequest, options: StartOptions = {}) {
+    const key = startKey(action, pr)
+    if (preparing.value.has(key)) return
+
     const given = givenTo(action, pr, options)
     const going = goingRun(action, pr)
     if (going && !given.note && !options.fresh) {
@@ -163,13 +179,21 @@ export function usePrActions() {
       return
     }
 
-    const folder = (await checkedOutIn(pr)) ?? (action.checksOutPr ? checkout : null)
-    if (!folder) {
-      checkoutRequest.value = { pr, action, options: { ...options, ...given } }
-      return
+    let prepared: Awaited<ReturnType<typeof prepare>>
+    setPreparing(key, true)
+    try {
+      const folder = (await checkedOutIn(pr)) ?? (action.checksOutPr ? checkout : null)
+      if (!folder) {
+        checkoutRequest.value = { pr, action, options: { ...options, ...given } }
+        return
+      }
+      prepared = await prepare(folder, action, program, pr, given)
+    } finally {
+      setPreparing(key, false)
     }
 
-    await startIn(folder, action, program, pr, given)
+    // Lists the run before it awaits anything, so it's going from here on.
+    await launch(prepared.run, pr, { env: prepared.env, sessionId: prepared.sessionId })
   }
 
   const definedAction = (run: ActionRun) => actions.value.find(action => action.id === run.actionId)
@@ -188,5 +212,5 @@ export function usePrActions() {
     await start(definedAction(run) ?? actionOfRun(run), pr, { note: run.note, items: run.items, fresh: true })
   }
 
-  return { actionsOn, itemsOn, start, runAgain, canRunAgain }
+  return { preparing, actionsOn, itemsOn, start, runAgain, canRunAgain }
 }

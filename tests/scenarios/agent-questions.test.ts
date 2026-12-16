@@ -137,6 +137,19 @@ describe('asking', () => {
     ])
   })
 
+  it('asking about a merged PR gives the agent its threads too', async () => {
+    const { app, world, first, second } = await openApp()
+    const at = '2026-01-02T00:00:00Z'
+    world.github.updatePullRequest('o/r#1', { status: 'closed', merged: true, closedAt: at, updatedAt: at })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    const files = world.agents.runDirs.get(runIdOf(app, 0))!
+    const threads = JSON.parse(files['comments.json']!) as { id: string }[]
+    expect(threads.map(thread => thread.id)).toEqual(expect.arrayContaining([first.key, second.key]))
+  })
+
   it('asking without a checkout says why', async () => {
     const { app, world } = await openApp({ checkout: false })
 

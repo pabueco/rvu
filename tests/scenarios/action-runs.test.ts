@@ -120,6 +120,34 @@ describe('starting a run', () => {
     expect(world.runs.started).toHaveLength(3)
   })
 
+  it('starting it again while it gets ready does nothing, whatever it comes with', async () => {
+    const { app, world } = await openApp()
+
+    const starts = [
+      app.runAction('watch', 1),
+      app.runAction('watch', 1),
+      app.runAction('watch', 1, { note: 'Louder', fresh: true }),
+    ]
+    expect(app.actionsOn(1)).toContainEqual({ name: 'Watch', going: true, problem: null })
+    await Promise.all(starts)
+    expect(app.runs()).toHaveLength(1)
+
+    // Once it's listed, another can be asked for.
+    await start(app, 'watch', { fresh: true })
+    expect(world.runs.started).toHaveLength(2)
+  })
+
+  it('running it again twice at once starts one', async () => {
+    const { app, world } = await openApp()
+    const first = await start(app, 'test')
+    world.runs.end(first.id, 0)
+    await app.settle()
+
+    await Promise.all([app.runAgain(first.id), app.runAgain(first.id)])
+
+    expect(app.runs()).toHaveLength(2)
+  })
+
   it('a session that needs you is shown again, and one that rests leaves room for another', async () => {
     const { app, world } = await openApp()
     const run = await start(app, 'watch')
@@ -286,6 +314,18 @@ describe('where an action runs', () => {
       actionId: 'address',
       options: { note: 'Be quick', items: ticked },
     })
+  })
+
+  it('asks again after the question was closed', async () => {
+    const { app, world } = await openCommentedApp()
+    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+    await app.runAction('address', 1)
+    app.closeCheckoutQuestion()
+    expect(app.actionsOn(1)[0]).toMatchObject({ name: 'Address comments', going: false })
+
+    await app.runAction('address', 1)
+
+    expect(app.checkoutQuestion()).toMatchObject({ number: 1, actionId: 'address' })
   })
 
   it('an action that checks the PR out starts in the main checkout, or where the PR already is', async () => {
