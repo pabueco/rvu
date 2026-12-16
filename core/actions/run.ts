@@ -69,8 +69,8 @@ export interface StartOptions {
   fresh?: boolean
 }
 
-/** What a run starts from: all of it but what happens as it goes. */
-export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'>
+/** What a run starts from: all of it but what happens as it goes. Where it runs is always known by then. */
+export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'> & { folder: string }
 
 export function startRun(run: NewRun, id: string, at: string): ActionRun {
   return { ...run, id, startedAt: at, end: null, readAt: null, dismissed: false }

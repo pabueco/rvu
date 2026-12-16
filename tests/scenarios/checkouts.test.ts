@@ -263,7 +263,7 @@ describe('an action on a PR that is not checked out', () => {
     expect(world.runs.started.at(-1)!.env.RVU_PROMPT).toContain('Note: Be quick')
   })
 
-  it('waits with the newest note, also when the checkout is still starting', async () => {
+  it('starts once when it is asked for twice while the checkout is still starting', async () => {
     const { app, world } = await openApp()
     const release = world.runs.holdStart()
     for (const note of ['Be quick', 'Be thorough']) {
@@ -278,7 +278,6 @@ describe('an action on a PR that is not checked out', () => {
     await app.settle()
 
     expect(started(world)).toHaveLength(2)
-    expect(world.runs.started[1]!.env.RVU_PROMPT).toContain('Note: Be thorough')
   })
 
   it('started again with another note, waits once, with the newest note', async () => {

@@ -46,16 +46,10 @@ interface WaitingAction extends CheckoutRequest {
   runId: string
   /** Where that ends up, as in `Checkout`. */
   folder: string | null
-  /** Counts up with each request, as checkouts don't start in the order they're asked for. */
-  order: number
 }
-
-let requests = 0
 
 /** One per action and PR. Not stored, so quitting or reloading the page forgets them. */
 let waiting: readonly WaitingAction[] = []
-
-const waitingFor = (key: string) => waiting.find(({ action, pr }) => startKey(action, pr) === key)
 
 function stopWaiting(key: string) {
   waiting = waiting.filter(({ action, pr }) => startKey(action, pr) !== key)
@@ -172,7 +166,7 @@ export function usePrActions() {
     const { command, agent } = program
     const sessionId = crypto.randomUUID()
     const knowsSession = usesVariable(command, 'RVU_SESSION_ID')
-    const run: NewRun & { folder: string } = {
+    const run: NewRun = {
       actionId: action.id,
       actionName: action.name,
       command,
@@ -309,16 +303,12 @@ export function usePrActions() {
       return
     }
 
-    const order = ++requests
     const runId = await startCheckout(checkout, pr)
     if (!runId) return
 
-    // Asked for again, the action still waits once, with what it was given last. That may have been meanwhile.
-    const key = startKey(next.action, pr)
-    if ((waitingFor(key)?.order ?? 0) > order) return
-
-    const one: WaitingAction = { ...next, pr, runId, folder: checkout.folder, order }
-    stopWaiting(key)
+    const one: WaitingAction = { ...next, pr, runId, folder: checkout.folder }
+    // Asked for again, the action still waits once.
+    stopWaiting(startKey(next.action, pr))
     waiting = [...waiting, one]
     // The run may have ended by now, as when it couldn't start.
     await startAfterCheckout(one)
@@ -411,7 +401,7 @@ export function usePrActions() {
       return true
     }
 
-    const continued: NewRun & { folder: string } = {
+    const continued: NewRun = {
       actionId: run?.actionId ?? 'session',
       actionName: name,
       command,

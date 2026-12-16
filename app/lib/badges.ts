@@ -1,4 +1,5 @@
 import type { BadgeProps } from '@nuxt/ui'
+import type { RunStatus } from '@core/actions/runState'
 import type { TurnStatus } from '@core/agents/conversation'
 import type { DismissReason } from '@core/agents/findings'
 import type { FitKind, PartKind } from '@core/agents/parts'
@@ -142,6 +143,17 @@ export const CONTINUE_ICON = 'i-lucide-message-square-reply'
 
 /** The one icon for an agent's review, wherever what it said shows. */
 export const REVIEW_ICON = 'i-lucide-list-checks'
+
+/** Where a run stands, or a review in a run's words. Primary while it works or needs the user. */
+export const RUN_STATUS_BADGES = {
+  running: { icon: 'i-lucide-loader-circle', color: 'primary', text: 'text-primary animate-spin' },
+  needs_you: { icon: 'i-lucide-message-circle-question', color: 'primary', text: 'text-primary' },
+  idle: { icon: 'i-lucide-circle', color: 'neutral', text: 'text-dimmed' },
+  succeeded: { icon: 'i-lucide-circle-check', color: 'success', text: 'text-success' },
+  failed: { icon: 'i-lucide-circle-x', color: 'error', text: 'text-error' },
+  cancelled: { icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-dimmed' },
+  interrupted: { icon: 'i-lucide-circle-alert', color: 'warning', text: 'text-warning' },
+} as const satisfies Record<RunStatus, Badge>
 
 /** A message to the agent being answered, or ended without its answer. As a run's, which these are. */
 export const TURN_BADGES = {

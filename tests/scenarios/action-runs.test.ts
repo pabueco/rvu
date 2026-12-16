@@ -507,7 +507,7 @@ describe('the run panel', () => {
     await app.openPr(2)
     expect(app.runPanelShown()).toBe(false)
   })
-  it('opened as a setting, closing it on one PR closes it on every PR, even one a run had opened it for', async () => {
+  it('opened as a setting, closing it where a run had opened it too closes it there and on another PR', async () => {
     const { app } = await openApp({ secondPr: true })
     await app.openPr(1)
     await start(app, 'watch')

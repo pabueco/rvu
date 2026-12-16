@@ -132,7 +132,7 @@ export function newRun(extra: Partial<NewRun> = {}): NewRun {
     mode: 'background',
     prKey: 'o/r#1',
     prTitle: '',
-    folder: null,
+    folder: '/src/r',
     agent: null,
     note: '',
     items: [],

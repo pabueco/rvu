@@ -358,7 +358,7 @@ export function useActionRuns() {
 
   /** Saves the run, shows it and starts it. Its id, or null when it couldn't be saved. */
   async function launch(
-    newRun: NewRun & { folder: string },
+    newRun: NewRun,
     pr: PullRequest,
     { env, sessionId }: { env: Record<string, string>; sessionId: string },
   ): Promise<string | null> {

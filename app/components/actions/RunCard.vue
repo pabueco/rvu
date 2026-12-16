@@ -3,7 +3,7 @@ import { isRunning, type ActionRun } from '@core/actions/run'
 import { sessionOf } from '@core/actions/session'
 import { runCard, STATUS_LABELS } from '@core/views/runList'
 import type { ContextMenuItem } from '@nuxt/ui'
-import { CONTINUE_ICON } from '~/lib/badges'
+import { CONTINUE_ICON, RUN_STATUS_BADGES } from '~/lib/badges'
 
 const props = defineProps<{
   run: ActionRun
@@ -97,7 +97,8 @@ useScrollIntoView(root, () => props.selected)
           <span v-if="isCancelling" class="shrink-0 text-muted">Cancelling…</span>
           <span
             v-else-if="card.status === 'needs_you'"
-            class="shrink-0 text-primary"
+            class="shrink-0"
+            :class="RUN_STATUS_BADGES.needs_you.text"
             :title="card.message ?? undefined"
           >
             {{ STATUS_LABELS.needs_you }}

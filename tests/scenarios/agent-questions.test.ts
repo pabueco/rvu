@@ -925,6 +925,20 @@ describe('the agent tab', () => {
     expect(app.questions(1)).toEqual([])
   })
 
+  it('a question deleted while its run is prepared starts nothing, and leaves no address open', async () => {
+    const { app, world, first } = await openApp()
+    const release = world.agents.holdPrepare()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    await app.deleteQuestion(id)
+    release()
+    await app.settle()
+
+    expect(world.agents.runDirs.size).toBe(1)
+    expect(world.agents.started).toEqual([])
+    expect(world.agents.open.size).toBe(0)
+  })
+
   it("show output reads the run's output", async () => {
     const { app, first } = await openApp()
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')

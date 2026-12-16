@@ -29,7 +29,7 @@ describe('startRun', () => {
       mode: 'background',
       prKey: 'o/r#1',
       prTitle: 'Fix it',
-      folder: null,
+      folder: '/src/r',
       agent: null,
       note: '',
       items: [],
