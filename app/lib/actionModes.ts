@@ -8,19 +8,19 @@ export const ACTION_MODES: Record<ActionMode, { icon: string; label: string; men
     background: {
       icon: 'i-lucide-play',
       label: 'Background',
-      menuLabel: 'Background',
+      menuLabel: 'In the background',
       description: 'Runs quietly, and tells you when it’s done',
     },
     terminal: {
       icon: 'i-lucide-square-terminal',
       label: 'Terminal',
-      menuLabel: 'Terminal',
+      menuLabel: 'In a terminal',
       description: 'Opens a terminal you type into',
     },
   }
 
 /** A prompt shows the agent, and a command how it runs. */
-export const actionIcon = (action: Action): string =>
+export const actionIcon = (action: Pick<Action, 'does' | 'mode'>): string =>
   action.does === 'prompt' ? AGENT_ICON : ACTION_MODES[action.mode].icon
 
 /** rvu's own show the folder they check out to, and the viewer's actions look as they do elsewhere. */

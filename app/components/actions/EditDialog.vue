@@ -1,24 +1,48 @@
 <script setup lang="ts">
-import { validateAction, type ActionMode, type CommandAction } from '@core/actions/action'
-import { PR_VARIABLES } from '@core/actions/env'
-import { ACTION_MODES } from '~/lib/actionModes'
+import { actionProblem, validateAction, type Action, type ActionMode } from '@core/actions/action'
+import { INPUT_VARIABLES, PR_VARIABLES } from '@core/actions/env'
+import { ACTION_MODES, actionIcon } from '~/lib/actionModes'
 import { ACTION_PRESETS } from '~/lib/actionPresets'
-import { errorText } from '~/lib/errorText'
 import { insertAtCursor } from '~/lib/insertAtCursor'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
 const { actionEdit } = useAppDialogs()
-const { actions, setActions } = usePreferences()
+const { actions, setActions, agents, defaultAgentId } = usePreferences()
 const { repos } = useWorkspace()
-const toast = useToast()
+const attempt = useAttempt()
 
-const name = ref('')
-const command = ref('')
-const mode = ref<ActionMode>('background')
-/** Kept as it was, since this editor doesn't change it. */
-const checksOutPr = ref(false)
-/** Empty means every repo. */
-const scope = ref<string[]>([])
+/** The fields of both kinds, so switching between them keeps what was typed. */
+interface ActionForm {
+  /** Empty for a new action. */
+  id: string
+  name: string
+  does: Action['does']
+  prompt: string
+  command: string
+  /** How a command runs. A prompt always runs in a terminal. */
+  mode: ActionMode
+  takesItems: boolean
+  /** Null for the default agent. */
+  agentId: string | null
+  checksOutPr: boolean
+  /** Empty means every repo. */
+  repos: string[]
+}
+
+const EMPTY_FORM: ActionForm = {
+  id: '',
+  name: '',
+  does: 'prompt',
+  prompt: '',
+  command: '',
+  mode: 'background',
+  takesItems: false,
+  agentId: null,
+  checksOutPr: false,
+  repos: [],
+}
+
+const form = ref<ActionForm>({ ...EMPTY_FORM })
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
 const saving = ref(false)
@@ -37,85 +61,95 @@ watch(
   actionEdit,
   edit => {
     if (!edit) return
-    name.value = edit.action?.name ?? ''
-    // Until prompts can be edited, only a command's fields are shown.
-    command.value = edit.action?.does === 'command' ? edit.action.command : ''
-    mode.value = edit.action?.mode ?? 'background'
-    checksOutPr.value = edit.action?.checksOutPr ?? false
-    scope.value = [...(edit.action?.repos ?? [])]
+    form.value = { ...EMPTY_FORM, ...edit.action, repos: [...(edit.action?.repos ?? [])] }
     presetName.value = undefined
   },
   { immediate: true },
 )
 
-const modeItems = (['background', 'terminal'] as const).map(value => ({
+const kindItems = [
+  { value: 'prompt', label: 'Prompt' },
+  { value: 'command', label: 'Command' },
+]
+
+const modeItems = (['terminal', 'background'] as const).map(value => ({
   value,
   label: ACTION_MODES[value].menuLabel,
   description: ACTION_MODES[value].description,
 }))
 
-const presetItems = ACTION_PRESETS.map(preset => ({
-  value: preset.name,
-  label: preset.name,
-  description: preset.description,
-  icon: ACTION_MODES[preset.mode].icon,
+const commandVariables = [...PR_VARIABLES, ...INPUT_VARIABLES]
+
+const presetItems = ACTION_PRESETS.map(({ action, description }) => ({
+  value: action.name,
+  label: action.name,
+  description,
+  icon: actionIcon(action),
 }))
 
 /** Replaces what was typed: the examples sit above the fields, so they're picked before typing. */
 function applyPreset(picked: string) {
-  const preset = ACTION_PRESETS.find(candidate => candidate.name === picked)
+  const preset = ACTION_PRESETS.find(({ action }) => action.name === picked)
   if (!preset) return
-  presetName.value = preset.name
-  name.value = preset.name
-  command.value = preset.command
-  mode.value = preset.mode
+  presetName.value = picked
+  form.value = { ...form.value, ...preset.action }
 }
 
+/** The select knows no null, so the default agent needs a value of its own. */
+const DEFAULT_AGENT = 'default'
+
+const agentItems = computed(() => [
+  { value: DEFAULT_AGENT, label: 'Default agent' },
+  ...agents.value.map(agent => ({ value: agent.id, label: agent.name })),
+])
+
+/** An agent that's deleted reads as the default one, which is what would run. */
+const agentId = computed(() => agents.value.find(agent => agent.id === form.value.agentId)?.id ?? null)
+
+const pickedAgentId = computed({
+  get: () => agentId.value ?? DEFAULT_AGENT,
+  set: value => {
+    form.value.agentId = value === DEFAULT_AGENT ? null : value
+  },
+})
+
 /** Repos that are gone stay listed while the action still names them, so saving doesn't drop them unseen. */
-const repoItems = computed(() => [...new Set([...repos.value, ...scope.value])].sort())
+const repoItems = computed(() => [...new Set([...repos.value, ...form.value.repos])].sort())
 
 /** Puts the variable at the cursor. */
 function insertVariable(variable: string) {
   const area = commandInput.value?.textareaRef ?? null
-  const inserted = insertAtCursor(area, command.value, variable)
-  command.value = inserted.value
+  const inserted = insertAtCursor(area, form.value.command, variable)
+  form.value.command = inserted.value
   void nextTick(() => {
     area?.focus()
     area?.setSelectionRange(inserted.cursor, inserted.cursor)
   })
 }
 
-function actionToSave(id: string): CommandAction {
-  return {
-    id,
-    name: name.value.trim(),
-    does: 'command',
-    command: command.value,
-    mode: mode.value,
-    checksOutPr: checksOutPr.value,
-    repos: scope.value.length ? [...scope.value] : null,
-  }
-}
+/** The action as the fields have it, with only what its kind uses. */
+const draft = computed<Action>(() => {
+  const { id, name, does, prompt, command, mode, takesItems, checksOutPr, repos: scope } = form.value
+  const shared = { id, name: name.trim(), checksOutPr, repos: scope.length ? [...scope] : null }
+  if (does === 'command') return { ...shared, does, command, mode }
+  return { ...shared, does, prompt, takesItems, agentId: agentId.value, mode: 'terminal' }
+})
 
-const problem = computed(() => validateAction(actionToSave('')))
+const problem = computed(() => validateAction(draft.value))
+
+/** Why it can't be saved, or else why it won't run. */
+const status = computed(() => problem.value ?? actionProblem(draft.value, agents.value, defaultAgentId.value) ?? '')
 
 async function save() {
   if (problem.value || saving.value) return
   saving.value = true
-  const id = actionEdit.value?.action?.id ?? crypto.randomUUID()
-  const action = actionToSave(id)
-  try {
-    await setActions(
-      editing.value
-        ? actions.value.map(existing => (existing.id === id ? action : existing))
-        : [...actions.value, action],
-    )
-    actionEdit.value = null
-  } catch (e) {
-    toast.add({ title: errorText(e), color: 'error' })
-  } finally {
-    saving.value = false
-  }
+  const action: Action = { ...draft.value, id: draft.value.id || crypto.randomUUID() }
+  const list = editing.value
+    ? actions.value.map(existing => (existing.id === action.id ? action : existing))
+    : [...actions.value, action]
+
+  if (await attempt(() => setActions(list))) actionEdit.value = null
+  saving.value = false
 }
 </script>
 
@@ -123,7 +157,7 @@ async function save() {
   <UModal
     v-model:open="open"
     :title="editing ? 'Edit action' : 'Add action'"
-    description="A command to run on a PR, from its header."
+    description="A prompt or a command to run on a PR, from its header."
     :ui="{ content: 'max-w-xl' }"
   >
     <template #body>
@@ -140,39 +174,71 @@ async function save() {
         />
 
         <UFormField label="Name">
-          <UInput v-model="name" class="w-full" placeholder="Run tests" autofocus />
+          <UInput v-model="form.name" class="w-full" placeholder="Run tests" autofocus />
         </UFormField>
 
-        <UFormField label="Command">
-          <template #hint>
-            <ActionsVariablesPopover :variables="PR_VARIABLES" @insert="insertVariable" />
-          </template>
-          <UTextarea
-            ref="commandInput"
-            v-model="command"
-            class="w-full"
-            :ui="{ base: 'font-mono text-xs' }"
-            :rows="3"
-            autoresize
-            :maxrows="10"
-            placeholder='gh pr checkout "$RVU_PR_NUMBER" &amp;&amp; pnpm test'
-            autocapitalize="off"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <template #help>
-            Runs with your shell where the PR is checked out, or else in the repo’s checkout, with your terminal’s
-            environment. Aliases aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
-          </template>
+        <UFormField label="Does">
+          <URadioGroup v-model="form.does" :items="kindItems" orientation="horizontal" :ui="{ fieldset: 'gap-x-4' }" />
         </UFormField>
 
-        <UFormField label="Mode">
-          <URadioGroup v-model="mode" :items="modeItems" />
+        <template v-if="form.does === 'prompt'">
+          <UFormField label="Prompt" help="The agent also gets the PR and your note.">
+            <UTextarea v-model="form.prompt" class="w-full" :rows="3" autoresize :maxrows="10" />
+          </UFormField>
+
+          <UFormField v-if="agents.length > 1" label="Agent">
+            <USelect v-model="pickedAgentId" :items="agentItems" class="w-full" />
+          </UFormField>
+
+          <UFormField
+            label="Takes comments and items"
+            description="Gets the ones ticked in the Run menu."
+            orientation="horizontal"
+          >
+            <USwitch v-model="form.takesItems" />
+          </UFormField>
+        </template>
+
+        <template v-else>
+          <UFormField label="Command">
+            <template #hint>
+              <ActionsVariablesPopover :variables="commandVariables" @insert="insertVariable" />
+            </template>
+            <UTextarea
+              ref="commandInput"
+              v-model="form.command"
+              class="w-full"
+              :ui="{ base: 'font-mono text-xs' }"
+              :rows="3"
+              autoresize
+              :maxrows="10"
+              placeholder="CI=1 pnpm test"
+              autocapitalize="off"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <template #help>
+              Runs with your shell in the folder the PR is checked out in, with your terminal’s environment. Aliases
+              aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
+            </template>
+          </UFormField>
+
+          <UFormField label="Runs">
+            <URadioGroup v-model="form.mode" :items="modeItems" />
+          </UFormField>
+        </template>
+
+        <UFormField
+          label="Checks out the PR"
+          description="Can start before the PR is checked out, because it does that itself."
+          orientation="horizontal"
+        >
+          <USwitch v-model="form.checksOutPr" />
         </UFormField>
 
         <UFormField label="Repos">
           <USelectMenu
-            v-model="scope"
+            v-model="form.repos"
             :items="repoItems"
             multiple
             placeholder="All repos"
@@ -183,7 +249,7 @@ async function save() {
 
         <div class="flex items-center justify-between gap-3">
           <p class="text-sm text-muted" role="status">
-            {{ problem ?? '' }}
+            {{ status }}
           </p>
           <UButton type="submit" :label="editing ? 'Save' : 'Add'" :loading="saving" :disabled="problem !== null" />
         </div>

@@ -38,5 +38,4 @@ export const Documents = meta.story({
 
 export const People = meta.story({ decorators: [on('people')] })
 export const Links = meta.story({ decorators: [on('links')] })
-export const Actions = meta.story({ decorators: [on('actions')] })
 export const Repos = meta.story({ decorators: [on('repos')] })

@@ -75,7 +75,7 @@ const groups = computed<{ label?: string; panes: PaneEntry[] }[]>(() => [
         id: 'actions',
         label: 'Actions',
         icon: 'i-lucide-play',
-        description: 'Commands to run on a PR from its header, in the repo’s checkout.',
+        description: 'Prompts and commands to run on a PR, from its header.',
         count: actions.value.length,
       },
       {

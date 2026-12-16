@@ -1,3 +1,4 @@
+import type { CommandVariable } from '../agents/variables'
 import type { PullRequest } from '../domain/types'
 
 export interface PrVariable {
@@ -19,6 +20,12 @@ export const PR_VARIABLES: PrVariable[] = [
   { name: 'RVU_BASE_BRANCH', description: 'Base branch', value: pr => pr.baseRef },
   { name: 'RVU_HEAD_SHA', description: 'Head commit', value: pr => pr.headOid },
   { name: 'RVU_REPO', description: 'Repo, as owner/name', value: pr => pr.repo },
+]
+
+/** What a command gets from the Run menu. A prompt has both in its text. */
+export const INPUT_VARIABLES: readonly CommandVariable[] = [
+  { name: 'RVU_NOTE', description: 'The note you added' },
+  { name: 'RVU_ITEMS', description: 'The comments and items you ticked' },
 ]
 
 export function prEnv(pr: PullRequest): Record<string, string> {

@@ -10,6 +10,9 @@ const sorted = computed(() => [...actions.value].sort((a, b) => a.name.localeCom
 
 const scopeLabel = (action: Action) => (action.repos?.length ? action.repos.join(', ') : 'All repos')
 
+/** A prompt by what it is, and a command by how it runs, as their icons do. */
+const kindLabel = (action: Action) => (action.does === 'prompt' ? 'Prompt' : ACTION_MODES[action.mode].label)
+
 async function remove(id: string) {
   await setActions(actions.value.filter(action => action.id !== id))
 }
@@ -18,9 +21,7 @@ async function remove(id: string) {
 <template>
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted">
-      Each one runs in the repo’s checkout with your terminal’s environment, and gets the PR’s number, branch and more
-      as
-      <code class="font-mono">RVU_*</code> variables.
+      A prompt goes to your agent, and a command to your shell. Both run in the folder the PR is checked out in.
     </p>
     <UButton
       label="Add action…"
@@ -39,7 +40,7 @@ async function remove(id: string) {
         <span class="font-medium text-highlighted">{{ action.name }}</span>
         <span class="text-muted"> · {{ scopeLabel(action) }}</span>
       </span>
-      <UBadge variant="subtle" color="neutral" :label="ACTION_MODES[action.mode].label" />
+      <UBadge variant="subtle" color="neutral" :label="kindLabel(action)" />
       <UButton
         icon="i-lucide-pencil"
         variant="ghost"
