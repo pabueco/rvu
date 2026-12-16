@@ -217,24 +217,38 @@
 }
 
 /*
- * The words a comment is on. The shadow reaches a little past the letters without moving them. A band behind
- * whole blocks is the reader's own.
+ * The words a comment is on, and the ones that changed since the last round. The shadow reaches a little past the
+ * letters without moving them. A band behind whole blocks is the reader's own.
  */
-.markdown-document mark[data-comments] {
-  --mark-bg: color-mix(in oklab, var(--ui-draft) 20%, transparent);
+.markdown-document mark:is([data-comments], [data-changed]) {
+  --mark-bg: color-mix(in oklab, var(--ui-warning) 18%, transparent);
+  --mark-line: transparent;
   color: inherit;
   background: var(--mark-bg);
   border-radius: 2px;
-  box-shadow: 0 0 0 2px var(--mark-bg);
+  box-shadow:
+    0 2px 0 0 var(--mark-line),
+    0 0 0 2px var(--mark-bg);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+.markdown-document mark[data-comments] {
+  --mark-bg: color-mix(in oklab, var(--ui-draft) 20%, transparent);
+}
+/* A comment whose words changed keeps its color, with the change as a line under it. */
+.markdown-document mark[data-comments][data-changed] {
+  --mark-line: var(--ui-warning);
 }
 .markdown-document mark[data-comments].selected {
   --mark-bg: color-mix(in oklab, var(--ui-draft) 36%, transparent);
 }
 
 /* Still there, so ones shown again are where they were. */
-.marks-hidden .markdown-document mark[data-comments] {
+:is(.marks-hidden, .changes-hidden) .markdown-document mark[data-changed] {
+  --mark-line: transparent;
+}
+.marks-hidden .markdown-document mark[data-comments],
+:is(.marks-hidden, .changes-hidden) .markdown-document mark[data-changed]:not([data-comments]) {
   --mark-bg: transparent;
 }
 

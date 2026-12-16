@@ -2,7 +2,13 @@
 import type { DocumentHeading } from '~/lib/documentMarkdown'
 
 /** The document's sections down its side, the one being read marked as the text scrolls, each a click away. */
-const props = defineProps<{ title: string; headings: DocumentHeading[]; scroller: HTMLElement | null }>()
+const props = defineProps<{
+  title: string
+  headings: DocumentHeading[]
+  scroller: HTMLElement | null
+  /** The ids of the headings whose sections changed, null for what's before the first. */
+  changed: ReadonlySet<string | null>
+}>()
 
 /**
  * A heading counts as passed once it's above a line near the top, below where a click on it scrolls it to. The
@@ -58,7 +64,11 @@ watchPostEffect(onCleanup => {
 })
 
 // The title is right above the text, so one line of it is enough to find the top again.
-const LAYOUT = { title: 'ps-2.5 truncate', 2: 'ps-5 break-words', 3: 'ps-8 break-words' } as const
+const LAYOUT = {
+  title: { indent: 'ps-2.5', text: 'truncate' },
+  2: { indent: 'ps-5', text: 'break-words' },
+  3: { indent: 'ps-8', text: 'break-words' },
+} as const
 
 const entries = computed(() => [
   { id: null, text: props.title, layout: LAYOUT.title },
@@ -85,12 +95,18 @@ function go(id: string | null) {
       v-for="entry in entries"
       :key="entry.id ?? 'title'"
       type="button"
-      class="shrink-0 rounded-md py-1 pe-2 text-left text-sm"
-      :class="[entry.layout, entryClass(entry.id)]"
+      class="flex shrink-0 items-center gap-2 rounded-md py-1 pe-2 text-left text-sm"
+      :class="[entry.layout.indent, entryClass(entry.id)]"
       :aria-current="entry.id === currentId ? 'location' : undefined"
       @click="go(entry.id)"
     >
-      {{ entry.text }}
+      <span class="min-w-0 flex-1" :class="entry.layout.text">{{ entry.text }}</span>
+      <span
+        v-if="changed.has(entry.id)"
+        class="size-1.5 shrink-0 rounded-full bg-warning"
+        role="img"
+        aria-label="Changed"
+      />
     </button>
   </nav>
 </template>

@@ -3,7 +3,7 @@ import { COMMENT_COLUMN, commentLayoutFor } from '~/lib/codeDisplay'
 import type { MarkedComment } from '~/lib/documentAnnotations'
 import { selectionToSource, type PickedWords } from '~/platform/documentSelection'
 
-/** A document's title and text with the comments on it, beside the text where there's room, else between its blocks. */
+/** A document's title and text with what changed in it and the comments on it, beside the text where there's room, else between its blocks. */
 const props = defineProps<{
   documentId: string
   /** The markdown the HTML was rendered from. */
@@ -13,8 +13,11 @@ const props = defineProps<{
   facts: string
   /** The comments the HTML was rendered with, in the text's order. */
   comments: MarkedComment[]
+  /** The keys of the bands of changes the HTML was rendered with. */
+  changeBands: string[]
 }>()
 
+const { changesShown } = useDocuments()
 const { selectedId } = useDocumentComments()
 const { documentReading, documentMarksHidden } = usePreferences()
 
@@ -40,21 +43,21 @@ const shownComments = computed(() => (documentMarksHidden.value ? [] : props.com
 
 const places = useCommentPlaces(article, () => props.html)
 
-/** One band behind all the blocks of a place, rather than one behind each with the text's gaps between them. */
-const bands = computed(() =>
-  shownComments.value.flatMap(comment =>
-    comment.places.flatMap((_place, index) => {
-      const key = `${comment.id}/${index}`
-      const box = places.value.get(key)
-      if (box?.kind !== 'blocks') return []
+/** One band behind all the blocks of a key, rather than one behind each with the text's gaps between them. */
+function bandOf(key: string) {
+  const box = places.value.get(key)
+  return box?.kind === 'blocks' ? [{ key, style: { top: `${box.top}px`, height: `${box.bottom - box.top}px` } }] : []
+}
 
-      return {
-        key,
-        selected: comment.id === selectedId.value,
-        style: { top: `${box.top}px`, height: `${box.bottom - box.top}px` },
-      }
-    }),
+const commentBands = computed(() =>
+  shownComments.value.flatMap(comment =>
+    comment.places.flatMap((_place, index) =>
+      bandOf(`${comment.id}/${index}`).map(band => ({ ...band, selected: comment.id === selectedId.value })),
+    ),
   ),
+)
+const shownChangeBands = computed(() =>
+  changesShown.value && !documentMarksHidden.value ? props.changeBands.flatMap(bandOf) : [],
 )
 
 /** Where each card goes between the blocks. Rendering the text anew replaces them, and the cards move along. */
@@ -80,6 +83,11 @@ watch(
 )
 
 const picked = shallowRef<PickedWords | null>(null)
+// Words picked in the old text are somewhere else in the new one.
+watch(
+  () => props.text,
+  () => (picked.value = null),
+)
 
 function readSelection() {
   const selection = window.getSelection()
@@ -118,13 +126,14 @@ function onTextClick(event: MouseEvent) {
     <article
       ref="article"
       class="text-column relative isolate min-w-0 flex-1"
-      :class="{ 'marks-hidden': documentMarksHidden }"
+      :class="{ 'marks-hidden': documentMarksHidden, 'changes-hidden': !changesShown }"
       @click="onTextClick"
     >
+      <div v-for="band in shownChangeBands" :key="band.key" class="band change-band" :style="band.style" />
       <div
-        v-for="band in bands"
+        v-for="band in commentBands"
         :key="band.key"
-        class="comment-band"
+        class="band comment-band"
         :class="{ selected: band.selected }"
         :style="band.style"
       />
@@ -166,8 +175,8 @@ function onTextClick(event: MouseEvent) {
   line-height: 1.25;
 }
 
-/* Behind the text, a little past it on each side, with a bar toward the cards. */
-.comment-band {
+/* Behind the text, a little past it on each side, with a bar next to it. */
+.band {
   position: absolute;
   z-index: -1;
   inset-inline: -12px;
@@ -175,15 +184,27 @@ function onTextClick(event: MouseEvent) {
   padding-bottom: 8px;
   box-sizing: content-box;
   border-radius: 6px;
-  background: color-mix(in oklab, var(--ui-draft) 9%, transparent);
 }
-.comment-band::after {
+.band::after {
   content: '';
   position: absolute;
   inset-block: 2px;
-  right: -13px;
   width: 3px;
   border-radius: 2px;
+}
+.change-band {
+  background: color-mix(in oklab, var(--ui-warning) 7%, transparent);
+}
+.change-band::after {
+  left: -10px;
+  background: color-mix(in oklab, var(--ui-warning) 70%, transparent);
+}
+/* Its bar is on the side of the cards. */
+.comment-band {
+  background: color-mix(in oklab, var(--ui-draft) 9%, transparent);
+}
+.comment-band::after {
+  right: -13px;
   background: color-mix(in oklab, var(--ui-draft) 55%, transparent);
 }
 .comment-band.selected {

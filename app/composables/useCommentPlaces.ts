@@ -1,11 +1,11 @@
-/** Where a place of a comment sits in a rendered document, in pixels from the text's top. */
+/** Where a place of a comment, or a band of changes, sits in a rendered document, in pixels from the text's top. */
 export interface PlaceBox {
   kind: 'words' | 'blocks'
   top: number
   bottom: number
 }
 
-/** The boxes of every place drawn in the text, by `<comment id>/<index of the place>`, as `annotateDocument` names them. */
+/** The boxes of every place and band drawn in the text, by `<comment id>/<index of the place>` or `change/<index>`, as `annotateDocument` names them. */
 function boxesIn(text: HTMLElement): Map<string, PlaceBox> {
   const boxes = new Map<string, PlaceBox>()
   const origin = text.getBoundingClientRect().top

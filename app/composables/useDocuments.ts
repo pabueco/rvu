@@ -56,6 +56,8 @@ const heldId = shallowRef<string | null>(null)
 const home = shallowRef<string | null>(null)
 /** Whether the contents show beside the list. Not saved, but kept from one document to the next. */
 const contentsOpen = ref(false)
+/** Whether the text shows what changed since the last round. Not saved, but kept from one document to the next. */
+const changesShown = ref(true)
 
 /** All of a document's comments, also the resolved ones. */
 export const commentsOn = (id: string) => documentComments.value.filter(comment => comment.documentId === id)
@@ -76,6 +78,9 @@ const shownDocumentId = computed(() => {
   if (current.kind === 'folder' && current.id === 'documents') return openDocumentId.value
   return null
 })
+
+/** The last one sent to an agent, with the text as it was then. */
+const lastRoundOf = (id: string) => documentRounds.value.find(round => round.documentId === id) ?? null
 
 const contentOf = (id: string): DocumentContent => contents.value[id] ?? { state: 'loading' }
 
@@ -265,6 +270,7 @@ export function resetDocuments() {
   unsettledIds.clear()
   heldId.value = null
   contentsOpen.value = false
+  changesShown.value = true
 }
 
 /** The markdown files in the Documents folder: opening, showing and removing them. */
@@ -311,7 +317,9 @@ export function useDocuments() {
     openDocumentId,
     shownDocumentId,
     contentsOpen,
+    changesShown,
     contentOf,
+    lastRoundOf,
     shortPathOf,
     open,
     chooseAndOpen,

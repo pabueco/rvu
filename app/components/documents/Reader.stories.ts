@@ -1,6 +1,6 @@
 import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts, planComments } from '../../../.storybook/fixtures'
+import { documents, documentTexts, planComments, revisedComments, revisedPlanSeed } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useDocuments } from '~/composables/useDocuments'
@@ -36,6 +36,10 @@ export const ContentsOpen = meta.story({
 })
 
 const { unsent, onTwoPlaces, onParagraphs, resolved } = planComments
+
+export const RevisedBesideTheList = meta.story({
+  decorators: [withWorkspace({ ...revisedPlanSeed, documentComments: Object.values(revisedComments) })],
+})
 
 /** The marks and cards are gone, and the bar still counts them. */
 export const CommentsHidden = meta.story({

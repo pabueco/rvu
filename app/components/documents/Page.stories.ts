@@ -1,8 +1,17 @@
 import { within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts, longDocument, longDocumentTexts } from '../../../.storybook/fixtures'
+import {
+  documents,
+  documentTexts,
+  longDocument,
+  longDocumentTexts,
+  revisedComments,
+  revisedPlanSeed,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useDocumentComments } from '~/composables/useDocumentComments'
+import { useDocuments } from '~/composables/useDocuments'
 import DocumentsPage from './Page.vue'
 
 // The size the app gives full view: both panes, beside the sidebar.
@@ -17,6 +26,31 @@ const meta = preview.meta({
 })
 
 export const FullView = meta.story({})
+
+/** The agent revised the plan after round 1: what changed is yellow, and the comments say whose words did. */
+export const Revised = meta.story({
+  decorators: [
+    withWorkspace({
+      ...revisedPlanSeed,
+      documentComments: Object.values(revisedComments),
+      setup: () => {
+        useDocumentComments().selectedId.value = revisedComments.unsent.id
+      },
+    }),
+  ],
+})
+
+export const RevisedChangesOff = meta.story({
+  decorators: [
+    withWorkspace({
+      ...revisedPlanSeed,
+      documentComments: Object.values(revisedComments),
+      setup: () => {
+        useDocuments().changesShown.value = false
+      },
+    }),
+  ],
+})
 
 /** Read down to the middle, where the contents mark the section on screen. */
 export const LongDocument = meta.story({

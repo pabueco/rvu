@@ -1,7 +1,7 @@
 import { fireEvent, userEvent, within } from 'storybook/test'
 import type { DocumentComment } from '@core/documents/comments'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts, planComments, withWordsDeleted } from '../../../.storybook/fixtures'
+import { documents, documentTexts, minutesAgo, planComments, withWordsDeleted } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useCommentWriting } from '~/composables/useCommentWriting'
@@ -99,4 +99,25 @@ export const SelectingWhileWriting = meta.story({
 /** The agent deleted the words, so the card has none to point at. */
 export const WordsDeleted = meta.story({
   decorators: [commented([withWordsDeleted(unsent), onTwoPlaces]), inFrame('w-[1160px] h-[860px]')],
+})
+
+const onboardingPath = documents[1]!.path
+const onboardingPlan = documentTexts[onboardingPath]!
+
+/** Colored as code, with the line that changed marked. */
+export const ChangedInACodeBlock = meta.story({
+  args: { documentId: 'doc-onboarding', full: false },
+  decorators: [
+    withWorkspace({
+      documents: documents.map(doc =>
+        doc.id === 'doc-onboarding' ? { ...doc, lastRound: { round: 1, copiedAt: minutesAgo(25) } } : doc,
+      ),
+      documentTexts: {
+        [onboardingPath]: onboardingPlan.replace("scopes: ['repo']", "scopes: ['repo', 'read:org'], reason: repo"),
+      },
+      documentRounds: [{ documentId: 'doc-onboarding', round: 1, text: onboardingPlan, copiedAt: minutesAgo(25) }],
+      selection: { kind: 'document', id: 'doc-onboarding' },
+    }),
+    inFrame('w-[780px] h-[800px]'),
+  ],
 })

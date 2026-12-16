@@ -32,9 +32,9 @@ async function worldWithFiles() {
 
 const TEXT = '# Login plan\n\nSteps for **login**.\n\nCounted in Redis.'
 
-async function worldWithPlanShown() {
+async function worldWithPlanShown(text = TEXT) {
   const world = await worldWithFiles()
-  world.documents.files[PLAN] = TEXT
+  world.documents.files[PLAN] = text
   world.documents.chosen = PLAN
   const app = await boot(world)
   await app.select('documents')
@@ -569,7 +569,7 @@ describe('commenting on documents', () => {
     expect(usePreferences().documentMarksHidden.value).toBe(true)
   })
 
-  it('takes in the words the keyboard adds to the selection', async () => {
+  it('takes in the words the keyboard adds to the selection, until the text changes', async () => {
     const { app } = await worldWithPlanShown()
     const text = (await import('~/components/documents/CommentedText.vue')) as {
       default: typeof CommentedTextComponent
@@ -585,6 +585,7 @@ describe('commenting on documents', () => {
         title: 'Plan',
         facts: '',
         comments: [],
+        changeBands: [],
       },
       global: { stubs: { DocumentsSelectionMenu: Menu } },
     })
@@ -601,6 +602,10 @@ describe('commenting on documents', () => {
     document.dispatchEvent(new Event('selectionchange'))
     await app.passTime(50)
     expect(pickedSource()).toEqual({ start: 0, end: 9 })
+
+    // Their offsets mean nothing in another text.
+    await page.setProps({ text: 'New. Steps for login.' })
+    expect(page.findComponent(Menu).exists()).toBe(false)
   })
 
   it('keeps what was typed into a comment when its card goes and comes back', async () => {
@@ -876,6 +881,75 @@ describe('following a document as it is revised', () => {
     expect(app.documentsYourTurn()).toEqual([PLAN])
   })
 
+  describe('in the reader', () => {
+    const PLAN_TEXT = '# Login plan\n\n## Goal\n\nOne login.\n\n## Storage\n\nCounted in Redis.\n'
+    const PLAN_REVISED = PLAN_TEXT.replace('Counted in Redis.', 'It’s all in a table now.')
+
+    async function sentPlanInReader() {
+      const { world, app } = await worldWithPlanShown(PLAN_TEXT)
+      await app.focus(true)
+      await app.commentOnDocument('One login', 'With SSO?')
+      await app.copyDocumentForAgent()
+
+      const reader = await mountReaderBesideTheList()
+      onTestFinished(() => reader.unmount())
+      await reader.get('button[aria-label="Contents"]').trigger('click')
+      return {
+        world,
+        app,
+        reader,
+        changes: () => reader.getComponent({ name: 'DocumentsBarActions' }).props('changes') as number | null,
+        changedSections: () => [
+          ...(reader.getComponent({ name: 'DocumentsToc' }).props('changed') as Set<string | null>),
+        ],
+        toggle: () =>
+          reader
+            .findAll('button')
+            .find(button => button.text().startsWith('Since round 1'))!
+            .trigger('click'),
+      }
+    }
+
+    it('counts what changed since the round and says in which sections, until the next one', async () => {
+      const { world, app, changes, changedSections } = await sentPlanInReader()
+      expect(changes()).toBeNull()
+
+      reviseDocument(world, PLAN, PLAN_REVISED)
+      await app.passTime(5000)
+      expect(changes()).toBe(1)
+      expect(changedSections()).toEqual(['doc-storage'])
+
+      await app.commentOnDocument('table', 'Which one?')
+      await app.copyDocumentForAgent()
+      expect(changes()).toBeNull()
+      expect(changedSections()).toEqual([])
+    })
+
+    it('has nothing to show for lines wrapped elsewhere', async () => {
+      const { world, app, changes } = await sentPlanInReader()
+
+      reviseDocument(world, PLAN, PLAN_TEXT.replace('Counted in', 'Counted\nin'))
+      await app.passTime(5000)
+
+      expect(changes()).toBeNull()
+    })
+
+    it('hides the changes with the toggle, and shows them with the comments again', async () => {
+      const { world, app, changes, changedSections, toggle } = await sentPlanInReader()
+      reviseDocument(world, PLAN, PLAN_REVISED)
+      await app.passTime(5000)
+
+      await toggle()
+      expect(changedSections()).toEqual([])
+      expect(changes()).toBe(1)
+
+      await app.shortcut('toggleDocumentMarks')
+      await toggle()
+      expect(app.setting('documentMarksHidden')).toBe(false)
+      expect(changedSections()).toEqual(['doc-storage'])
+    })
+  })
+
   it('isn’t the user’s turn when the agent only wrapped its lines again', async () => {
     const { world, app } = await planWithComment({ sent: true })
     await app.focus(false)
@@ -1121,7 +1195,11 @@ async function mountReaderBesideTheList() {
         AppTooltip: passThrough,
         UDropdownMenu: passThrough,
         DocumentsCommentedText: true,
-        DocumentsToc: defineComponent({ setup: () => () => h('nav', { 'data-test': 'contents' }) }),
+        DocumentsToc: defineComponent({
+          name: 'DocumentsToc',
+          props: { changed: { type: Object, required: true } },
+          setup: () => () => h('nav', { 'data-test': 'contents' }),
+        }),
       },
     },
   })
