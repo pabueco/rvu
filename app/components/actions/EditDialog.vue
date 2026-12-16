@@ -2,7 +2,7 @@
 import { actionProblem, validateAction, type Action, type ActionMode } from '@core/actions/action'
 import { INPUT_VARIABLES, PR_VARIABLES } from '@core/actions/env'
 import { ACTION_MODES, actionIcon } from '~/lib/actionModes'
-import { ACTION_PRESETS } from '~/lib/actionPresets'
+import { ACTION_PRESETS, type ActionPreset } from '~/lib/actionPresets'
 import { insertAtCursor } from '~/lib/insertAtCursor'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
@@ -48,6 +48,10 @@ const presetName = ref<string>()
 const saving = ref(false)
 const commandInput = ref<{ textareaRef: HTMLTextAreaElement | null } | null>(null)
 
+/** A prompt's own terminal says nothing about how a command would run, so the form keeps its mode then. */
+const commandMode = (action: ActionPreset['action'] | null, kept: ActionMode): ActionMode =>
+  action?.does === 'command' ? action.mode : kept
+
 const editing = computed(() => actionEdit.value?.action != null)
 
 const open = computed({
@@ -61,7 +65,12 @@ watch(
   actionEdit,
   edit => {
     if (!edit) return
-    form.value = { ...EMPTY_FORM, ...edit.action, repos: [...(edit.action?.repos ?? [])] }
+    form.value = {
+      ...EMPTY_FORM,
+      ...edit.action,
+      mode: commandMode(edit.action, EMPTY_FORM.mode),
+      repos: [...(edit.action?.repos ?? [])],
+    }
     presetName.value = undefined
   },
   { immediate: true },
@@ -92,7 +101,7 @@ function applyPreset(picked: string) {
   const preset = ACTION_PRESETS.find(({ action }) => action.name === picked)
   if (!preset) return
   presetName.value = picked
-  form.value = { ...form.value, ...preset.action }
+  form.value = { ...form.value, ...preset.action, mode: commandMode(preset.action, form.value.mode) }
 }
 
 /** The select knows no null, so the default agent needs a value of its own. */

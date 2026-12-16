@@ -48,12 +48,15 @@ const menu = computed((): ContextMenuItem[][] => {
           disabled: isRunning(run),
           onSelect: () => void markUnread(run),
         },
-    {
+  ]
+  // An agent's command says nothing about the run, as what it got came in variables.
+  if (!run.agent) {
+    about.push({
       label: 'Copy command',
       icon: 'i-lucide-copy',
       onSelect: () => void copy(run.command, 'command', { showText: false }),
-    },
-  ]
+    })
+  }
   if (session) {
     about.push({
       label: 'Copy session command',

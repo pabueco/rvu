@@ -153,10 +153,30 @@ describe('the action editor', () => {
     expect(editor.text('Prompt')).toBe('Address the comments')
     await editor.pick('Command')
     expect(editor.text('Command')).toBe('pnpm lint')
-    await editor.pick('In the background')
     await editor.save('Save')
 
     expect(saved()).toEqual([commandAction({ id: 'address', name: 'Address comments', command: 'pnpm lint' })])
+  })
+
+  it('offers the background for a prompt that becomes a command, as for a new one', async () => {
+    const { editor, saved } = await openEditor(promptAction())
+
+    await editor.pick('Command')
+    await editor.type('Command', 'pnpm lint')
+    await editor.save('Save')
+
+    expect(saved()).toMatchObject([{ does: 'command', mode: 'background' }])
+  })
+
+  it('keeps how a command runs while switching', async () => {
+    const command = commandAction({ mode: 'terminal' })
+    const { editor, saved } = await openEditor(command)
+
+    await editor.pick('Prompt')
+    await editor.pick('Command')
+    await editor.save('Save')
+
+    expect(saved()).toEqual([command])
   })
 })
 
