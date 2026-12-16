@@ -27,7 +27,7 @@ const two = member(stackSnapshot(2, 'b2', 'b1', { headOid: 'h2' }), [event(2, 'c
 const three = member(stackSnapshot(3, 'b3', 'b2', { headOid: 'h3' }), [event(3, 'comment'), event(3, 'push')], {
   pushActivity: [{ at: '2025-12-03T00:00:00Z', after: 'h3', actor: 'anna', forced: false }],
   pushActivityHead: 'h3',
-  pendingReview: { id: 'r3', comments: [] },
+  pendingReview: { id: 'r3' },
 })
 
 /** A side branch off PR 1, older than the stack and on another base. */

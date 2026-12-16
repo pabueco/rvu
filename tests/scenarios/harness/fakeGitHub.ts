@@ -8,6 +8,7 @@ import {
 import type { ViewedState } from '@core/domain/fileSeen'
 import type { FileChange } from '@core/domain/prFiles'
 import type { PrStateChange } from '@core/domain/prStatus'
+import { withoutMessage, withoutPendingReview } from '@core/domain/unconfirmed'
 import type {
   ConvEvent,
   DiffStats,
@@ -269,17 +270,7 @@ export class FakeGitHub implements HostAdapter {
     }
 
     // As on GitHub, a reply into the pending review waits in it until the review is submitted.
-    const { snapshot, thread } = found
     event.pending = true
-    snapshot.pendingReview?.comments.push({
-      id: event.id,
-      threadKey: thread.key,
-      path: thread.path ?? '',
-      line: thread.lineRange?.end ?? null,
-      body,
-      bodyHtml: body,
-      url: thread.url,
-    })
   }
 
   /** As on GitHub, the comment starts a thread at its anchor. */
@@ -289,6 +280,23 @@ export class FakeGitHub implements HostAdapter {
     if (!snapshot) throw new Error(`${repo}#${number} is not seeded`)
     this.writes.push({ method: 'postReviewComment', args: [repo, number, anchor, body] })
 
+    this.addThread(snapshot, anchor, body)
+  }
+
+  /** As on GitHub, nobody but the viewer can do anything with the thread until the review is submitted. */
+  async addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string) {
+    await this.enter('addReviewThread')
+    this.writes.push({ method: 'addReviewThread', args: [reviewId, anchor, body] })
+    const snapshot = [...this.snapshotsByKey.values()].find(s => s.pendingReview?.id === reviewId)
+    if (!snapshot) throw new Error(`Review ${reviewId} is not seeded`)
+
+    const { thread, event } = this.addThread(snapshot, anchor, body)
+    thread.can = { reply: false, resolve: false, unresolve: false }
+    event.pending = true
+    event.remote = { kind: 'review_comment', id: event.id, can: { edit: true, delete: true, react: false } }
+  }
+
+  private addThread(snapshot: PullSnapshot, anchor: NewCommentAnchor, body: string) {
     const id = `posted:${this.writes.length}`
     const { place } = anchor
     const thread: ThreadRecord = {
@@ -306,12 +314,7 @@ export class FakeGitHub implements HostAdapter {
       url: '',
     }
     snapshot.threads.push(thread)
-    this.addViewerEvent(snapshot, thread.key, body)
-  }
-
-  async addReviewThread(reviewId: string, anchor: NewCommentAnchor, body: string) {
-    await this.enter('addReviewThread')
-    this.writes.push({ method: 'addReviewThread', args: [reviewId, anchor, body] })
+    return { thread, event: this.addViewerEvent(snapshot, thread.key, body) }
   }
 
   /** The PR's detail shows the viewer's pending review from now on, as on GitHub. */
@@ -319,7 +322,7 @@ export class FakeGitHub implements HostAdapter {
     await this.enter('startPendingReview')
     this.writes.push({ method: 'startPendingReview', args: [prNodeId] })
     const id = `review:${prNodeId}`
-    this.requireByNodeId(prNodeId).pendingReview = { id, comments: [] }
+    this.requireByNodeId(prNodeId).pendingReview = { id }
     return id
   }
 
@@ -370,7 +373,7 @@ export class FakeGitHub implements HostAdapter {
     await this.enter('deletePendingReview')
     this.writes.push({ method: 'deletePendingReview', args: [reviewId] })
     for (const snapshot of this.snapshotsByKey.values())
-      if (snapshot.pendingReview?.id === reviewId) snapshot.pendingReview = null
+      if (snapshot.pendingReview?.id === reviewId) Object.assign(snapshot, withoutPendingReview(snapshot))
   }
 
   /** The PR's detail shows the change at once. The index lags behind, as on GitHub. */
@@ -425,8 +428,10 @@ export class FakeGitHub implements HostAdapter {
     await this.enter('deleteMessage')
     this.writes.push({ method: 'deleteMessage', args: [message] })
     const snapshot = [...this.snapshotsByKey.values()].find(s => s.events.some(e => e.remote?.id === message.id))
-    if (!snapshot) throw new Error(`Message ${message.id} is not seeded`)
-    snapshot.events = snapshot.events.filter(e => e.remote?.id !== message.id)
+    const event = snapshot?.events.find(e => e.remote?.id === message.id)
+    if (!snapshot || !event) throw new Error(`Message ${message.id} is not seeded`)
+    // As on GitHub, a thread goes with its last comment.
+    Object.assign(snapshot, withoutMessage(snapshot, event.id))
   }
 
   /** The PR's detail shows the change at once, as with a state change. */

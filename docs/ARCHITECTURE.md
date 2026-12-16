@@ -61,7 +61,7 @@ Pushes carry no `threadKey` and are merged into a thread's view at read time, so
 
 ## State derivation
 
-`deriveState(thread, ctx) → {state, reason}`. The first match wins, and `reason` powers the "why is this here?" affordance.
+A thread made only of the viewer's pending comments is **Pending**, whatever else is true. For any other, `deriveState(thread, ctx) → {state, reason}`. The first match wins, and `reason` powers the "why is this here?" affordance.
 
 1. **Override**, if no message is newer than it. Clearing is derived, so nothing is deleted. A Done override also gives way while GitHub says the thread is resolved, and applies again if it's unresolved.
 2. **Resolved**, if GitHub says so.

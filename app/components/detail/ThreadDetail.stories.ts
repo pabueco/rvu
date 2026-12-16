@@ -18,12 +18,14 @@ import {
   minutesAgo,
   onlyRestackedHistory,
   outdatedByARestack,
+  pendingThread,
   prs,
   questions,
   questionsHistory,
   rabbitLimitThread,
   rabbitThread,
   rateLimitWithCode,
+  reviewInProgress,
   reworkedWithoutAnswer,
   sam,
   sendingDraft,
@@ -55,6 +57,11 @@ const opened = (prKey: string, threadKey: string) =>
   withWorkspace({ selection: { kind: 'pr', prKey }, selectedThreadKey: threadKey })
 
 export const Conversation = meta.story({ decorators: [opened(prs.rateLimit.key, threads.rateMain.key)] })
+
+/** A comment of the review in progress, which has no reply box. */
+export const PendingThread = meta.story({
+  decorators: [withWorkspace({ snapshots: [reviewInProgress] }), opened(prs.rateLimit.key, pendingThread.key)],
+})
 
 export const CodeThread = meta.story({ decorators: [opened(prs.settingsLayout.key, threads.settingsCode.key)] })
 

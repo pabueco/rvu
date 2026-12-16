@@ -280,36 +280,39 @@ describe('the header', () => {
 describe('the pending review', () => {
   async function worldWithPendingReview() {
     const { world, pullRequest, thread, main } = await worldWithPr()
-    world.github.seed({
-      ...snapshot(pullRequest, { threads: [thread, main] }),
-      pendingReview: {
-        id: 'rv1',
-        comments: [
-          {
-            id: 'pc1',
-            threadKey: thread.key,
-            path: 'src/a.ts',
-            line: 3,
-            body: 'Rename',
-            bodyHtml: '',
-            url: 'https://x/c1',
-          },
-          { id: 'pc2', threadKey: null, path: 'src/b.ts', line: 1, body: 'Odd', bodyHtml: '', url: 'https://x/c2' },
-        ],
-      },
+    const own = codeThread(pullRequest, 'own', {
+      path: 'src/b.ts',
+      can: { reply: false, resolve: false, unresolve: false },
     })
-    return { world, thread }
+    const pending = (id: string, threadKey: string) => ({
+      ...comment(threadKey, pullRequest.key, me, '2026-01-02T00:00:00Z', 'Rename'),
+      id,
+      pending: true,
+    })
+    world.github.seed(
+      snapshot(pullRequest, {
+        threads: [thread, main, own],
+        events: [
+          comment(thread.key, pullRequest.key, anna, '2026-01-01T00:00:00Z'),
+          pending('pc1', thread.key),
+          pending('pc2', own.key),
+        ],
+        pendingReview: { id: 'rv1' },
+      }),
+    )
+    return { world, thread, own }
   }
 
-  it('a pending comment opens its thread, and one only on the host opens there', async () => {
-    const { world, thread } = await worldWithPendingReview()
+  it('a pending comment opens its thread, also one that so far exists only in the review', async () => {
+    const { world, thread, own } = await worldWithPendingReview()
     const app = await boot(world)
 
     await app.openPendingComment(1, 'pc1')
     expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1', threadKey: thread.key })
 
     await app.openPendingComment(1, 'pc2')
-    expect(world.opened).toEqual(['https://x/c2'])
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1', threadKey: own.key })
+    expect(world.opened).toEqual([])
   })
 
   it('discarding it deletes it on GitHub', async () => {

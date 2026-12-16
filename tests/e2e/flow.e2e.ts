@@ -93,7 +93,7 @@ describe('reply and resolve, end to end', () => {
       const body = `e2e pending ${Date.now()}`
       await adapter.replyToThread(view.thread.remoteId!, body, reviewId)
       const pending = await engine.refresh(view.pr.key)
-      expect(pending?.pendingReview).toMatchObject({ id: reviewId, comments: [{ threadKey: view.thread.key, body }] })
+      expect(pending?.pendingReview).toEqual({ id: reviewId })
       expect(pending?.events.find(e => e.body === body)).toMatchObject({ threadKey: view.thread.key, pending: true })
 
       const after = plain(threadsFor(login), 'code')

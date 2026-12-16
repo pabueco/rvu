@@ -17,6 +17,8 @@ export function settledOf(item: CommentItem): Settled {
 function threadSettled(thread: DiffThread): Settled {
   if (thread.resolved) return 'resolved'
   if (thread.done) return 'done'
+  // Still the viewer's to finish, whatever was pushed since.
+  if (thread.view.state === 'pending') return null
   // Outdated on its own PR, not merely without a line in the diff on screen, as a stack's can leave it.
   return isOutdated(thread) ? 'outdated' : null
 }

@@ -1,12 +1,11 @@
 import { placeOf, sideLines, type SideLines } from '../domain/codeLocation'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
-import type { Actor, CommentPlace, PendingReviewComment, PullSnapshot, Viewer } from '../domain/types'
+import type { Actor, CommentPlace, PullSnapshot } from '../domain/types'
 import { writtenOnOlderHead, type NewCommentDraft } from '../drafts/drafts'
 
 /** A review thread as a file's diff shows it. */
 export interface DiffThread {
-  /** The thread's key, or `pending:<comment id>` for a thread that exists only in the pending review. */
   key: string
   path: string
   place: CommentPlace | null
@@ -16,9 +15,7 @@ export interface DiffThread {
   needsYou: boolean
   /** One per comment, oldest first, the viewer's pending ones included. */
   authors: Actor[]
-  /** Null for a thread that so far exists only in the viewer's pending review. */
-  view: ThreadView | null
-  pending: PendingReviewComment | null
+  view: ThreadView
 }
 
 export type CommentFilter =
@@ -48,18 +45,10 @@ export interface CommentMenu extends AuthorCounts {
   files: number
 }
 
-/**
- * The PR's code threads, plus each comment that so far exists only in the viewer's pending
- * review. Logins the viewer ignores don't count as taking part.
- */
-export function diffThreadsOf(
-  snapshot: PullSnapshot,
-  views: ThreadView[],
-  viewer: Viewer,
-  ignoredLogins: string[],
-): DiffThread[] {
+/** The PR's code threads. Logins the viewer ignores don't count as taking part. */
+export function diffThreadsOf(snapshot: PullSnapshot, views: ThreadView[], ignoredLogins: string[]): DiffThread[] {
   const codeViews = views.filter(v => v.thread.prKey === snapshot.pr.key && v.thread.kind === 'code' && v.thread.path)
-  const threads = codeViews.map((view): DiffThread => ({
+  return codeViews.map(view => ({
     key: view.thread.key,
     path: view.thread.path!,
     place: placeOf(view.thread),
@@ -68,30 +57,14 @@ export function diffThreadsOf(
     needsYou: view.state === 'needs_you',
     authors: authorsOf(snapshot, view.thread.key, ignoredLogins),
     view,
-    pending: null,
   }))
-  const viewerActor: Actor = { login: viewer.login, kind: 'user' }
-  const pendingOnly = (snapshot.pendingReview?.comments ?? [])
-    .filter(c => c.threadKey === null)
-    .map((pending): DiffThread => ({
-      key: `pending:${pending.id}`,
-      path: pending.path,
-      place: pending.place ?? null,
-      resolved: false,
-      done: false,
-      needsYou: false,
-      authors: [viewerActor],
-      view: null,
-      pending,
-    }))
-  return [...threads, ...pendingOnly]
 }
 
 /**
  * Outdated on its own PR: GitHub no longer has its lines at the PR's head. Not the same as having
  * no place in the diff on screen, which a stack's combined diff can't always give it.
  */
-export const isOutdated = (thread: DiffThread) => thread.view !== null && placeOf(thread.view.thread) === null
+export const isOutdated = (thread: DiffThread) => placeOf(thread.view.thread) === null
 
 /** Hidden comments say nothing about who took part. */
 function authorsOf(snapshot: PullSnapshot, threadKey: string, ignoredLogins: string[]): Actor[] {

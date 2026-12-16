@@ -9,6 +9,7 @@ import {
   drafts,
   prs,
   quietSinceReview,
+  reviewInProgress,
   sessionStoreWithComments,
   snapshots,
   synced,
@@ -58,6 +59,16 @@ export const WithDrafts = meta.story({ decorators: [withWorkspace({ drafts })] }
 /** A PR's own threads, as PR view lists them. */
 export const OnePr = meta.story({
   decorators: [withWorkspace({ selection: { kind: 'pr', prKey: prs.rateLimit.key } })],
+})
+
+/** A comment of the review in progress, in a section of its own. */
+export const ReviewInProgress = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: [...snapshots.filter(s => s.pr.key !== reviewInProgress.pr.key), reviewInProgress],
+      selection: { kind: 'pr', prKey: reviewInProgress.pr.key },
+    }),
+  ],
 })
 
 export const Empty = meta.story({ decorators: [withWorkspace({ snapshots: [] })] })

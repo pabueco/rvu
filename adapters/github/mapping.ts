@@ -16,7 +16,6 @@ import type {
   Mergeable,
   MessageRemote,
   PendingReview,
-  PendingReviewComment,
   PrSignals,
   PullRequest,
   PullSnapshot,
@@ -547,32 +546,17 @@ export function mapPull(raw: RawPull): PullSnapshot {
     })
   }
 
-  // Only the viewer sees a pending review, so any here is theirs.
-  const pendingComments: PendingReviewComment[] = []
   // A discarded review's comments linger in their threads for a moment, still pending.
   const hasPendingReview = present(raw.reviews.nodes).some(r => r.state === 'PENDING')
 
   for (const t of present(raw.reviewThreads.nodes)) {
     const comments = present(t.comments.nodes).filter(c => hasPendingReview || c.state !== 'PENDING')
-    // A thread made only of pending comments isn't one anybody else can see yet.
-    const first = comments.find(c => c.state !== 'PENDING')
-    const key = first ? `${prKey}:t:${t.id}` : null
-    const place = placeFromRaw(t)
+    const first = comments[0]
+    if (!first) continue
 
-    for (const c of comments.filter(c => c.state === 'PENDING')) {
-      pendingComments.push({
-        id: c.id,
-        threadKey: key,
-        path: t.path,
-        line: t.line ?? t.originalLine,
-        place,
-        body: c.body,
-        bodyHtml: c.bodyHTML,
-        url: c.url,
-      })
-    }
-
-    if (!first || !key) continue
+    const key = `${prKey}:t:${t.id}`
+    // Until the review is submitted, nobody else sees the thread, so there's nothing to answer or resolve.
+    const isPosted = comments.some(c => c.state !== 'PENDING')
     threads.push({
       key,
       prKey,
@@ -585,10 +569,14 @@ export function mapPull(raw: RawPull): PullSnapshot {
         start: t.startLine ?? t.originalStartLine,
         end: t.line ?? t.originalLine,
       },
-      place,
+      place: placeFromRaw(t),
       originalRange: originalRangeFromRaw(t),
       diffHunk: first.diffHunk,
-      can: { reply: t.viewerCanReply, resolve: t.viewerCanResolve, unresolve: t.viewerCanUnresolve },
+      can: {
+        reply: isPosted && t.viewerCanReply,
+        resolve: isPosted && t.viewerCanResolve,
+        unresolve: isPosted && t.viewerCanUnresolve,
+      },
       url: first.url,
     })
 
@@ -617,8 +605,9 @@ export function mapPull(raw: RawPull): PullSnapshot {
 
   let pendingReview: PendingReview | null = null
   for (const r of present(raw.reviews.nodes)) {
+    // Only the viewer sees a pending review, so any here is theirs.
     if (r.state === 'PENDING') {
-      pendingReview = { id: r.id, comments: pendingComments }
+      pendingReview = { id: r.id }
       continue
     }
 

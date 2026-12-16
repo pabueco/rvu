@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deriveThreadViews, emptyLocalState } from '../domain/threadView'
-import type {
-  Actor,
-  ConvEvent,
-  NewCommentAnchor,
-  PendingReviewComment,
-  PullSnapshot,
-  ThreadRecord,
-  Viewer,
-} from '../domain/types'
+import type { Actor, ConvEvent, NewCommentAnchor, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { newCommentDraft } from '../drafts/drafts'
 import {
   commentItems,
@@ -51,7 +43,7 @@ function comment(threadKey: string, actor: Actor, extra: Partial<ConvEvent> = {}
   return { id: `c${commentCount++}`, kind: 'comment', prKey, threadKey, at, actor, body: 'b', ...extra }
 }
 
-function snapshot(threads: ThreadRecord[], events: ConvEvent[], pending: PendingReviewComment[] = []): PullSnapshot {
+function snapshot(threads: ThreadRecord[], events: ConvEvent[]): PullSnapshot {
   return {
     pr: {
       key: prKey,
@@ -82,25 +74,14 @@ function snapshot(threads: ThreadRecord[], events: ConvEvent[], pending: Pending
     detailUpdatedAt: '2025-12-31T00:00:00Z',
     pushActivity: [],
     pushActivityHead: null,
-    pendingReview: pending.length ? { id: 'R1', comments: pending } : null,
+    pendingReview: null,
   }
 }
 
 function threadsOf(s: PullSnapshot, ignoredLogins: string[] = [], local = emptyLocalState()): DiffThread[] {
   const views = deriveThreadViews({ snapshots: [s], viewer, local })
-  return diffThreadsOf(s, views, viewer, ignoredLogins)
+  return diffThreadsOf(s, views, ignoredLogins)
 }
-
-const pendingComment = (id: string, threadKey: string | null): PendingReviewComment => ({
-  id,
-  threadKey,
-  path: 'b.ts',
-  line: 3,
-  place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 3 },
-  body: 'pending',
-  bodyHtml: '<p>pending</p>',
-  url: 'u',
-})
 
 describe('diffThreadsOf', () => {
   it('takes only code threads', () => {
@@ -132,12 +113,10 @@ describe('diffThreadsOf', () => {
     expect(threadsOf(snapshot([t1], [comment(t1.key, ciBot)]), ['ci-bot'])).toHaveLength(1)
   })
 
-  it('turns a comment that exists only in the pending review into a thread of its own', () => {
+  it('takes a thread that so far exists only in the pending review', () => {
     const t1 = thread('t1')
-    const s = snapshot([t1], [comment(t1.key, jade)], [pendingComment('p1', null), pendingComment('p2', t1.key)])
-    const threads = threadsOf(s)
-    expect(threads.map(t => t.key)).toEqual([t1.key, 'pending:p1'])
-    expect(threads[1]).toMatchObject({ path: 'b.ts', view: null, authors: [me], pending: { id: 'p1' } })
+    const s = snapshot([t1], [comment(t1.key, me, { pending: true })])
+    expect(threadsOf(s)).toMatchObject([{ key: t1.key, authors: [me], needsYou: false, view: { state: 'pending' } }])
   })
 })
 
@@ -151,11 +130,6 @@ describe('isOutdated', () => {
     const t2 = thread('t2', { isOutdated: true })
     const [outdated] = threadsOf(snapshot([t2], [comment(t2.key, jade)]))
     expect(isOutdated(outdated!)).toBe(true)
-  })
-
-  it('says a pending comment is not outdated', () => {
-    const [pending] = threadsOf(snapshot([], [], [pendingComment('p1', null)]))
-    expect(isOutdated({ ...pending!, place: null })).toBe(false)
   })
 })
 

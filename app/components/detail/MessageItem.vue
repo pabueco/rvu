@@ -193,7 +193,11 @@ watch(descriptionEditRequest, request => {
               class="shrink-0"
             />
           </DetailInlineCommentsPopover>
-          <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
+          <!-- A thread that's all pending says so above its messages. -->
+          <AppTooltip
+            v-if="event.pending && view.state !== 'pending'"
+            text="In your review. Nobody sees it until you submit the review."
+          >
             <UBadge label="Pending" variant="soft" color="draft" />
           </AppTooltip>
           <span class="flex min-w-0 items-center gap-1 truncate text-muted">

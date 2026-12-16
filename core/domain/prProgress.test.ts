@@ -47,23 +47,12 @@ function snapshot({
       reviewRequests: requests,
       signals: signals && { ...noSignals, ...signals },
     } as unknown as PullRequest,
-    events,
+    events: [
+      ...events,
+      ...Array.from({ length: pendingComments }, () => ({ kind: 'comment', pending: true }) as ConvEvent),
+    ],
     reviewRequestedAt: requestedAt,
     detailUpdatedAt: loaded ? 't' : null,
-    pendingReview: pendingComments
-      ? {
-          id: 'PRR',
-          comments: Array.from({ length: pendingComments }, (_, i) => ({
-            id: `c${i}`,
-            threadKey: null,
-            path: 'a.ts',
-            line: 1,
-            body: '',
-            bodyHtml: '',
-            url: '',
-          })),
-        }
-      : null,
   } satisfies Partial<PullSnapshot>
 }
 

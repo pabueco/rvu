@@ -462,3 +462,23 @@ export const crowdedSnapshots: PullSnapshot[] = Array.from({ length: 28 }, (_, i
   const main = mainThread(p)
   return snapshot(p, { threads: [main], events: [said(main, author, hoursAgo(i + 1), 'Ready for another look.')] })
 })
+
+/** sam's comment on the rate-limit PR's line 10, so far only in their unsubmitted review. */
+export const pendingThread: ThreadRecord = {
+  ...codeThread(rateLimit, 'T112p', 'server/export.ts', 10, RATE_HUNK),
+  can: { reply: false, resolve: false, unresolve: false },
+}
+
+const pendingComment: ConvEvent = {
+  ...said(pendingThread, sam, minutesAgo(2), 'Could this log the token’s owner too, so we can see who runs into it?'),
+  pending: true,
+  remote: { kind: 'review_comment', id: 'T112p-1', can: { edit: true, delete: true, react: false } },
+}
+
+/** The rate-limit PR with that review in progress. */
+export const reviewInProgress: PullSnapshot = {
+  ...snapshotOf.rateLimit,
+  threads: [...snapshotOf.rateLimit.threads, pendingThread],
+  events: [...snapshotOf.rateLimit.events, pendingComment],
+  pendingReview: { id: 'R112p' },
+}

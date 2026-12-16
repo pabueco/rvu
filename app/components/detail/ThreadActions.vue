@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import { canToggleResolved } from '@core/domain/types'
+import { canMarkDone } from '~/composables/workspace/threadActions'
 import { errorText } from '~/lib/errorText'
 
 /**
@@ -39,7 +40,7 @@ async function toggleDone() {
     <UButton :label="resolved ? 'Unresolve' : 'Resolve'" variant="outline" color="neutral" @click="toggleResolved" />
   </AppTooltip>
   <AppTooltip
-    v-if="!resolved"
+    v-if="canMarkDone(view)"
     shortcut="markDone"
     :text="view.overridden ? undefined : 'Only for you: hides it until someone writes again. GitHub doesn’t change.'"
   >

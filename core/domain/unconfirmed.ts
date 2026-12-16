@@ -1,5 +1,6 @@
+import { pendingThreadKeys } from './pendingReview'
 import type { PrStateChange } from './prStatus'
-import type { Label, PullSnapshot, ReactionContent, ReviewRequest, ThreadRecord } from './types'
+import type { Label, PullSnapshot, ReactionContent, ReviewRequest } from './types'
 
 /** A write that GitHub hasn't confirmed yet, as a change to lay over its copy of the PR. */
 export interface UnconfirmedChange {
@@ -99,12 +100,14 @@ export function withPrState(s: PullSnapshot, changes: readonly PrStateChange[]):
 
 /** A code thread that existed only through its pending comments goes with them. */
 export function withoutPendingReview(s: PullSnapshot): PullSnapshot {
-  const events = s.events.filter(event => !event.pending)
-  const pendingKeys = new Set(s.events.filter(event => event.pending).map(event => event.threadKey))
-  const isEmptied = (thread: ThreadRecord) =>
-    thread.kind === 'code' && pendingKeys.has(thread.key) && !events.some(event => event.threadKey === thread.key)
+  const pendingOnly = pendingThreadKeys(s)
 
-  return { ...s, pendingReview: null, events, threads: s.threads.filter(thread => !isEmptied(thread)) }
+  return {
+    ...s,
+    pendingReview: null,
+    events: s.events.filter(event => !event.pending),
+    threads: s.threads.filter(thread => !pendingOnly.has(thread.key)),
+  }
 }
 
 /** A code thread has no reason to stay once its last comment is gone. The main thread always stays. */

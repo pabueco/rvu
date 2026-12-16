@@ -1,4 +1,5 @@
 import { approvalLabel, approvalStage, DEFAULT_APPROVAL_RULES, type ApprovalStage } from './approval'
+import { pendingComments } from './pendingReview'
 import { prState } from './prStatus'
 import { owesVerdict, reviewers, wrapsInlineCommentsOnly, type Reviewer } from './reviewers'
 import { isRequestedViaTeam, type PrRole } from './roles'
@@ -56,10 +57,7 @@ export interface ProgressContext {
   namesWaiting?: boolean
 }
 
-type ProgressInput = Pick<
-  PullSnapshot,
-  'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy' | 'pendingReview'
->
+type ProgressInput = Pick<PullSnapshot, 'pr' | 'events' | 'detailUpdatedAt' | 'reviewRequestedAt' | 'reviewRequestedBy'>
 
 const lower = (s: string) => s.toLowerCase()
 
@@ -175,7 +173,7 @@ function forAuthor(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, s
 
 function forReviewer(s: ProgressInput, people: Reviewer[], ctx: ProgressContext, status: Status): PrProgress | null {
   // Nobody else can see these, so only a reminder here keeps them from going stale.
-  const unsent = s.pendingReview?.comments.length ?? 0
+  const unsent = pendingComments(s).length
   if (unsent) return status('action', `${unsent} pending, not submitted`, null)
 
   const viewer = lower(ctx.viewer.login)

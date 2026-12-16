@@ -8,6 +8,8 @@ import {
   codeChangedByAPushHistory,
   onlyRestacked,
   onlyRestackedHistory,
+  pendingThread,
+  reviewInProgress,
   snapshots,
   threads,
 } from '../../../.storybook/fixtures'
@@ -17,26 +19,27 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import { useWorkspace } from '~/composables/useWorkspace'
 import DiffThreadCard from './DiffThreadCard.vue'
 
-// Its thread is the rate-limit PR's code thread as the diff derives it from the workspace, so it takes no args.
-const meta = preview.meta({
-  decorators: [inFrame('w-[760px] p-4')],
-  render: () => ({
-    setup() {
-      const { snapshots, threads: views, viewer, policy } = useWorkspace()
-      const thread = computed(() => {
-        const snapshot = snapshots.value.get(threads.rateCode.prKey)
-        if (!snapshot || !viewer.value) return null
-        return diffThreadsOf(snapshot, views.value, viewer.value, policy.value.ignoredLogins).find(
-          t => t.key === threads.rateCode.key,
-        )
-      })
+/** A thread of the rate-limit PR as the diff derives it from the workspace. */
+const cardOf = (threadKey: string) => ({
+  setup() {
+    const { snapshots, threads: views, policy } = useWorkspace()
+    const thread = computed(() => {
+      const snapshot = snapshots.value.get(threads.rateCode.prKey)
+      if (!snapshot) return null
+      return diffThreadsOf(snapshot, views.value, policy.value.ignoredLogins).find(t => t.key === threadKey)
+    })
 
-      return () => thread.value && h(DiffThreadCard, { thread: thread.value, collapsed: false, hasDraft: false })
-    },
-  }),
+    return () => thread.value && h(DiffThreadCard, { thread: thread.value, collapsed: false, hasDraft: false })
+  },
 })
 
-const seeded = (snapshot: PullSnapshot, history: StoryHistory) =>
+// The card comes from the workspace, so it takes no args.
+const meta = preview.meta({
+  decorators: [inFrame('w-[760px] p-4')],
+  render: () => cardOf(threads.rateCode.key),
+})
+
+const seeded = (snapshot: PullSnapshot, history?: StoryHistory) =>
   withWorkspace({
     repos: [API],
     snapshots: [...snapshots.filter(s => s.pr.key !== snapshot.pr.key), snapshot],
@@ -50,3 +53,9 @@ export const CodeChangedByAPush = meta.story({
 
 /** Pushes that only moved the base under the comment leave the card as it is. */
 export const OnlyRestacked = meta.story({ decorators: [seeded(onlyRestacked, onlyRestackedHistory)] })
+
+/** A comment in the viewer's unsubmitted review: theirs to edit or delete, and nobody's to answer yet. */
+export const Pending = meta.story({
+  decorators: [seeded(reviewInProgress)],
+  render: () => cardOf(pendingThread.key),
+})

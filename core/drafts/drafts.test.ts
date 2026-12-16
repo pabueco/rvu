@@ -265,7 +265,7 @@ describe('planSend', () => {
       ok: true,
       target: { kind: 'thread', review: { prNodeId: 'PR', pendingReviewId: null } },
     })
-    const withPending = { ...snap(), pendingReview: { id: 'PRR', comments: [] } }
+    const withPending = { ...snap(), pendingReview: { id: 'PRR' } }
     expect(planSend(draft(), withPending, 'review')).toMatchObject({
       target: { kind: 'thread', review: { pendingReviewId: 'PRR' } },
     })
@@ -282,8 +282,8 @@ describe('planSend', () => {
 
   it('submits the pending review, which lets a review without text go out with its comments', () => {
     const main = thread({ key: 'T', kind: 'main' })
-    const comment = { id: 'c', threadKey: null, path: 'a.ts', line: 1, body: 'nit', bodyHtml: '', url: '' }
-    const withPending = { ...snap(pr(), [main]), pendingReview: { id: 'PRR', comments: [comment] } }
+    const comment: ConvEvent = { id: 'c', kind: 'comment', prKey: 'o/r#1', at: 't', actor: null, pending: true }
+    const withPending = { ...snap(pr(), [main]), events: [comment], pendingReview: { id: 'PRR' } }
     expect(planSend(draft({ body: '', review: 'request_changes' }), withPending)).toMatchObject({
       ok: true,
       target: { kind: 'review', verdict: 'request_changes', pendingReviewId: 'PRR' },
@@ -690,7 +690,7 @@ describe('new comments', () => {
   })
 
   it('joins a pending review, as GitHub adds comments to it', () => {
-    const withPending = { ...snap(), pendingReview: { id: 'PRR', comments: [] } }
+    const withPending = { ...snap(), pendingReview: { id: 'PRR' } }
     expect(planSend(comment(), withPending)).toMatchObject({
       target: { kind: 'new_thread', review: { prNodeId: 'PR', pendingReviewId: 'PRR' } },
     })
@@ -701,7 +701,7 @@ describe('new comments', () => {
       ok: false,
       error: 'The PR changed since you wrote this. Send it on its own.',
     })
-    const movedWithPending = { ...moved, pendingReview: { id: 'PRR', comments: [] } }
+    const movedWithPending = { ...moved, pendingReview: { id: 'PRR' } }
     expect(planSend(comment(), movedWithPending)).toMatchObject({ ok: true, target: { review: null } })
   })
 
@@ -844,7 +844,7 @@ describe('sendDraft', () => {
 
   it('adds a reply to the pending review there is', async () => {
     const { value, calls } = deps()
-    await sendDraft(draft(), { ...snap(), pendingReview: { id: 'PRR', comments: [] } }, value, 'review')
+    await sendDraft(draft(), { ...snap(), pendingReview: { id: 'PRR' } }, value, 'review')
     expect(calls).toEqual(['reply:PRR', 'removed'])
   })
 

@@ -104,22 +104,33 @@ describe('threadProgress', () => {
   const thread = (kind: ThreadRecord['kind'], isResolved = false) => ({ kind, isResolved }) as ThreadRecord
 
   it('counts resolved code threads out of all of them', () => {
-    expect(threadProgress({ threads: [thread('code', true), thread('code'), thread('code', true)] })).toEqual({
+    expect(
+      threadProgress({ threads: [thread('code', true), thread('code'), thread('code', true)], events: [] }),
+    ).toEqual({
       resolved: 2,
       total: 3,
     })
   })
 
   it('leaves out threads that can’t be resolved', () => {
-    expect(threadProgress({ threads: [thread('main'), thread('review_summary'), thread('code', true)] })).toEqual({
+    expect(
+      threadProgress({ threads: [thread('main'), thread('review_summary'), thread('code', true)], events: [] }),
+    ).toEqual({
       resolved: 1,
       total: 1,
     })
   })
 
+  it('leaves out threads only the viewer sees, until their review is submitted', () => {
+    const own = { ...thread('code'), key: 'own' }
+    const s = { threads: [own], events: [{ threadKey: 'own', pending: true } as ConvEvent] }
+    expect(threadProgress(s)).toBeNull()
+    expect(threadProgress({ ...s, events: [{ threadKey: 'own' } as ConvEvent] })).toEqual({ resolved: 0, total: 1 })
+  })
+
   it('has no count without code threads, which is all an unloaded PR looks like', () => {
-    expect(threadProgress({ threads: [thread('main')] })).toBeNull()
-    expect(threadProgress({ threads: [] })).toBeNull()
+    expect(threadProgress({ threads: [thread('main')], events: [] })).toBeNull()
+    expect(threadProgress({ threads: [], events: [] })).toBeNull()
   })
 })
 
