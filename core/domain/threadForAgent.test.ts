@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { threadForAgent, threadsForAgent } from './threadForAgent'
+import { joinedForAgent, threadForAgent, threadsForAgent } from './threadForAgent'
 import type { ThreadView } from './threadView'
 
 type AgentView = Pick<ThreadView, 'thread' | 'pr' | 'messages'>
@@ -76,11 +76,33 @@ describe('threadForAgent', () => {
   })
 })
 
+describe('a thread without a place', () => {
+  const header = (kind: string) =>
+    threadForAgent({
+      ...view(),
+      thread: { kind, path: null, lineRange: null, diffHunk: null },
+    } as unknown as AgentView).split('\n')[0]
+
+  it('starts with the main thread', () => {
+    expect(header('main')).toBe('Main thread (PR #123, head abc1234)')
+  })
+
+  it('starts with the review', () => {
+    expect(header('review_summary')).toBe('Review (PR #123, head abc1234)')
+  })
+})
+
 describe('threadsForAgent', () => {
   it('joins threads with a rule', () => {
     const a = view()
     const b = view({ messages: [me] })
 
     expect(threadsForAgent([a, b] as ThreadView[])).toBe(threadForAgent(a) + '\n\n---\n\n' + threadForAgent(b))
+  })
+})
+
+describe('joinedForAgent', () => {
+  it('separates texts by a rule', () => {
+    expect(joinedForAgent(['a', 'b'])).toBe('a\n\n---\n\nb')
   })
 })

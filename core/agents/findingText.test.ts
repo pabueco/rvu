@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { finding, region, reviewPoint } from '../testing/builders'
 import type { Finding } from './findings'
-import { commentPlace, commentText, findingForAgent, findingPlace, findingsForAgent } from './findingText'
+import { commentPlace, commentText, findingForAgent, findingPlace } from './findingText'
 import type { Region } from './regions'
 
 /** A finding with the canvas's texts, on a changed region and an unchanged one. */
@@ -67,12 +67,6 @@ server/errors.ts:9 at head · not changed · catches this route's errors
       "server/export.ts:20-21 at head · changed in this PR · the route's response\n\nserver/errors.ts",
     )
     expect(text).not.toContain('```')
-  })
-})
-
-describe('findingsForAgent', () => {
-  it('separates several by a rule', () => {
-    expect(findingsForAgent(['a', 'b'])).toBe('a\n\n---\n\nb')
   })
 })
 

@@ -42,9 +42,6 @@ export function findingForAgent(
   )
 }
 
-/** Several, separated by a rule, as threadsForAgent does. */
-export const findingsForAgent = (texts: readonly string[]): string => texts.join('\n\n---\n\n')
-
 /** The title as a sentence, then Now: Comment on the PR's text. */
 export function commentText({ title, now }: Finding): string {
   const sentence = /[.!?]$/.test(title) ? title : `${title}.`

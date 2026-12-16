@@ -10,9 +10,10 @@ import {
   type FindingDraft,
   type FindingSection,
 } from '@core/agents/findings'
-import { commentPlace, commentText, findingForAgent, findingsForAgent, type RegionCode } from '@core/agents/findingText'
+import { commentPlace, commentText, findingForAgent, type RegionCode } from '@core/agents/findingText'
 import type { Region } from '@core/agents/regions'
 import { isAuthor } from '@core/domain/roles'
+import { joinedForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { findingOrder, foldedByDefault } from '@core/views/findingList'
@@ -172,7 +173,7 @@ async function copyAgreedForAgent(prKey: string) {
   const pr = prOf(prKey)
   const agreed = sortFindings(findingsOf(prKey).filter(finding => sectionOf(finding) === 'agreed'))
   const texts = await Promise.all(agreed.map(finding => textForAgent(finding, pr)))
-  await useCopy()(findingsForAgent(texts), 'agreed findings for an agent', { showText: false })
+  await useCopy()(joinedForAgent(texts), 'agreed findings for an agent', { showText: false })
 }
 
 /** The current PR's findings, as the list orders them. */
