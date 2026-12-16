@@ -23,9 +23,9 @@ async function removeReviewType(id: string) {
 <template>
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted">
-      Agents answer your questions and review PRs, in a worktree of rvu’s own. Each agent is a set of commands. rvu
-      passes the prompt on stdin, and the session, its tools and the PR’s data as
-      <code class="font-mono">RVU_*</code> variables.
+      Agents answer your questions, review PRs and run your prompts. Each agent is a set of commands, which get the
+      session, rvu’s tools and the PR as <code class="font-mono">RVU_*</code> variables. The prompt comes on stdin, or
+      in a terminal as <code class="font-mono">$RVU_PROMPT</code>.
     </p>
     <UButton
       label="Add agent…"

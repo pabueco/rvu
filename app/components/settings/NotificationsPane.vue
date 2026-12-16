@@ -61,7 +61,7 @@ const runOptions: { label: string; value: NotificationSettings['runs'] }[] = [
       />
     </SettingsRow>
 
-    <SettingsRow label="An action finishes" description="Runs that are on screen when they end stay quiet.">
+    <SettingsRow label="An action finishes" description="Also when one needs you. Runs that are on screen stay quiet.">
       <SegmentedControl
         :model-value="notificationSettings.runs"
         :items="runOptions"

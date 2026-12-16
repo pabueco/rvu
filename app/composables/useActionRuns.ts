@@ -408,7 +408,6 @@ export function useActionRuns() {
     openPanel,
     closePanel,
     togglePanel,
-    inActionsFolder,
     unread,
     starting,
     cancelling,

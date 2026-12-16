@@ -5,7 +5,7 @@ import { listenTo } from './tauri'
 export interface RunSpec {
   runId: string
   command: string
-  /** The repo's checkout. Rust checks it's a folder. */
+  /** Where it runs. Rust checks it's a folder. */
   cwd: string
   /** Over the user's terminal environment. */
   env: Record<string, string>
