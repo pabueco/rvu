@@ -7,6 +7,22 @@ export interface MarkedComment {
   places: SourceRange[]
 }
 
+/** What to show in the text. An empty change is where words were removed. */
+export interface DocumentMarks {
+  comments?: MarkedComment[]
+  changes?: SourceRange[]
+}
+
+/** What the text shows of the changes it was rendered with. */
+export interface ShownChanges {
+  /** Changed blocks next to each other are one. */
+  passages: number
+  /** The keys of the bands in `data-places`: `change/0`, `change/1` and so on. */
+  bands: string[]
+  /** The ids of the h2 and h3 headings they're under, null before the first. */
+  sections: (string | null)[]
+}
+
 /** One place of a comment. `key` is `<comment id>/<index of the place>`. */
 interface Place extends SourceRange {
   commentId: string
@@ -29,6 +45,8 @@ const BLOCK_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'pre'
 
 const overlaps = (a: SourceRange, b: SourceRange) => a.start < b.end && b.start < a.end
 const covers = (outer: SourceRange, inner: SourceRange) => outer.start <= inner.start && outer.end >= inner.end
+const lengthOf = (range: SourceRange) => range.end - range.start
+const overlapOf = (a: SourceRange, b: SourceRange) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start))
 
 function rangeOf(node: Text | Element): SourceRange | null {
   const start = node.position?.start.offset
@@ -115,18 +133,30 @@ const placeProperties = (places: Place[]) => ({
   dataPlaces: places.map(place => place.key).join(' '),
 })
 
-/** Splits a run's text where a mark starts or ends. Outside code blocks, each piece says which source it came from. */
-function splitRun(run: Run, places: Place[], source: string): ElementContent[] {
+const isPlace = (mark: SourceRange): mark is Place => 'commentId' in mark
+
+/** A comment and a change on the same words share their mark. */
+function markProperties(marks: SourceRange[]) {
+  const places = marks.filter(isPlace)
+  const isChanged = places.length < marks.length
+  return { ...(places.length > 0 ? placeProperties(places) : {}), ...(isChanged ? { dataChanged: '' } : {}) }
+}
+
+/**
+ * Splits a run's text where a mark starts or ends, which are places of comments and changes. Outside code blocks,
+ * each piece says which source it came from.
+ */
+function splitRun(run: Run, marks: SourceRange[], source: string): ElementContent[] {
   const { value } = run.text
   const text = source.slice(run.start, run.end)
   const aligned = alignToSource(value, text)
 
-  const spans = places
-    .filter(place => overlaps(run, place))
-    .map(place => ({
-      place,
-      from: valueIndexAt(aligned, place.start - run.start),
-      to: valueIndexAt(aligned, place.end - run.start),
+  const spans = marks
+    .filter(mark => overlaps(run, mark))
+    .map(mark => ({
+      mark,
+      from: valueIndexAt(aligned, mark.start - run.start),
+      to: valueIndexAt(aligned, mark.end - run.start),
     }))
   const inner = spans.flatMap(span => [span.from, span.to]).filter(index => index > 0 && index < value.length)
   const edges = [...new Set([0, ...inner, value.length])].sort((a, b) => a - b)
@@ -134,7 +164,7 @@ function splitRun(run: Run, places: Place[], source: string): ElementContent[] {
   return edges.slice(0, -1).map((from, i) => {
     const to = edges[i + 1]!
     const piece: Text = { type: 'text', value: value.slice(from, to) }
-    const here = spans.filter(span => span.from < to && from < span.to).map(span => span.place)
+    const here = spans.filter(span => span.from < to && from < span.to).map(span => span.mark)
     if (run.pre && here.length === 0) return piece
 
     const picked = sourceBetween(aligned, text, from, to)
@@ -147,7 +177,7 @@ function splitRun(run: Run, places: Place[], source: string): ElementContent[] {
     return {
       type: 'element',
       tagName: here.length > 0 ? 'mark' : 'span',
-      properties: { ...(run.pre ? {} : offsets), ...(here.length > 0 ? placeProperties(here) : {}) },
+      properties: { ...(run.pre ? {} : offsets), ...markProperties(here) },
       children: [piece],
     }
   })
@@ -187,11 +217,99 @@ function addInlineSlots(tree: Root, runs: Run[], comments: MarkedComment[]) {
   tree.children.unshift(...(slotsAfter.get(null) ?? []))
 }
 
+function blocksIn(parent: Root | Element): Element[] {
+  return parent.children.flatMap(child => {
+    if (child.type !== 'element') return []
+    return BLOCK_TAGS.has(child.tagName) ? [child, ...blocksIn(child)] : blocksIn(child)
+  })
+}
+
+/** Without the backticks around inline code, as a change to those has no words to mark. */
+function shownRange(run: Run, source: string): SourceRange {
+  if (run.pre || run.parent.tagName !== 'code') return run
+  const fence = /^`*/.exec(source.slice(run.start, run.end))![0].length
+  return { start: run.start + fence, end: run.end - fence }
+}
+
+/** How a changed block shows it: its changed words marked, or all of it in a band. */
+type ShownAs = 'words' | 'band'
+
+/**
+ * The blocks that changed, where a block's text is what isn't in a block inside it. One gets a band when at least
+ * half its text changed, or when there are no words to mark, as after a removal. One with unchanged blocks inside
+ * gets marks, as a band would lie behind those too.
+ */
+function changedBlocks(blocks: Element[], runs: Run[], changes: SourceRange[], source: string): Map<Element, ShownAs> {
+  const changedLength = (run: Run) =>
+    changes.reduce((sum, change) => sum + overlapOf(shownRange(run, source), change), 0)
+
+  const wordless = new Set(
+    changes
+      .filter(change => !runs.some(run => overlapOf(shownRange(run, source), change) > 0))
+      // Adding a step numbers the ones after it anew.
+      .filter(change => !/^\d+[.)]?$/.test(source.slice(change.start, change.end)))
+      .map(change => smallestAround(change, blocks)),
+  )
+
+  const shownAs = new Map<Element, ShownAs>()
+  // From the inside out, as a block's band depends on the ones inside it.
+  for (const block of blocks.toReversed()) {
+    const inBlock = runs.filter(run => run.blocks.includes(block))
+    const own = inBlock.filter(run => run.blocks.at(-1) === block)
+    const changed = own.reduce((sum, run) => sum + changedLength(run), 0)
+    const total = own.reduce((sum, run) => sum + lengthOf(shownRange(run, source)), 0)
+
+    if (changed === 0) {
+      if (wordless.has(block)) shownAs.set(block, 'band')
+      continue
+    }
+    const isWhole = inBlock.every(run => own.includes(run) || shownAs.get(run.blocks.at(-1)!) === 'band')
+    shownAs.set(block, isWhole && changed * 2 >= total ? 'band' : 'words')
+  }
+  return shownAs
+}
+
+function smallestAround(range: SourceRange, blocks: Element[]): Element | undefined {
+  // The last one around it, as the blocks inside a block come after it.
+  return blocks.findLast(block => {
+    const extent = rangeOf(block)
+    return extent !== null && covers(extent, range)
+  })
+}
+
+/** Gives each band its key on its blocks, and counts what there is to see. `blocks` are the ones with text. */
+function showPassages(blocks: Element[], shownAs: Map<Element, ShownAs>): ShownChanges {
+  const bands: string[] = []
+  const sections = new Set<string | null>()
+  let passages = 0
+  let section: string | null = null
+  let previous: ShownAs | undefined
+
+  for (const block of blocks) {
+    const { tagName, properties } = block
+    if ((tagName === 'h2' || tagName === 'h3') && typeof properties.id === 'string') section = properties.id
+
+    const shown = shownAs.get(block)
+    if (shown) sections.add(section)
+    if (shown && !previous) passages++
+    if (shown === 'band') {
+      if (previous !== 'band') bands.push(`change/${bands.length}`)
+      properties.dataPlaces = [properties.dataPlaces, bands.at(-1)].filter(Boolean).join(' ')
+    }
+    previous = shown
+  }
+  return { passages, bands, sections: [...sections] }
+}
+
 /**
  * Wraps the text in elements that know their source offsets, so a selection maps back to the source, and draws the
- * comments: marks on their words, or a band behind the blocks a place covers whole.
+ * comments and changes: marks on their words, or a band behind the blocks a place covers whole, or that mostly changed.
  */
-export function annotateDocument(tree: Root, source: string, comments: MarkedComment[]) {
+export function annotateDocument(
+  tree: Root,
+  source: string,
+  { comments = [], changes = [] }: DocumentMarks,
+): ShownChanges {
   const runs = collectRuns(tree, source)
   const extents = blockExtents(runs, source)
   const places: Place[] = comments.flatMap(({ id, places }) =>
@@ -206,13 +324,24 @@ export function annotateDocument(tree: Root, source: string, comments: MarkedCom
     for (const block of blocks ?? []) bands.set(block, [...(bands.get(block) ?? []), place])
   }
 
+  const blocks = blocksIn(tree)
+  const shownAs = changedBlocks(blocks, runs, changes, source)
+  const withText = new Set(runs.map(run => run.blocks.at(-1)))
+  const changedWords = changes.filter(change => lengthOf(change) > 0)
+
   for (const run of runs) {
     if (run.pre) Object.assign(run.pre.properties, { dataS: run.start, dataE: run.end })
-    replaceText(run, splitRun(run, marked, source))
+    const showsWords = shownAs.get(run.blocks.at(-1)!) === 'words'
+    replaceText(run, splitRun(run, showsWords ? [...marked, ...changedWords] : marked, source))
   }
   for (const [block, behind] of bands) {
     const { dataComments, dataPlaces } = placeProperties(behind)
     Object.assign(block.properties, { dataBand: dataComments, dataPlaces })
   }
+  const shown = showPassages(
+    blocks.filter(block => withText.has(block) || shownAs.has(block)),
+    shownAs,
+  )
   addInlineSlots(tree, runs, comments)
+  return shown
 }

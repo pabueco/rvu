@@ -257,6 +257,17 @@ describe('highlightCodeBlocks', () => {
     }
   })
 
+  it('keeps what changed marked', async () => {
+    const element = root(
+      '<pre><code class="language-ts">const a = <mark data-changed="">limitOf(token)</mark>\n</code></pre>',
+    )
+    await highlightCodeBlocks(element, THEME)
+
+    const marks = [...element.querySelectorAll('mark[data-changed]')]
+    expect(marks.map(mark => mark.textContent).join('')).toBe('limitOf(token)')
+    expect(colored(element).length).toBeGreaterThan(1)
+  })
+
   it('colors a block again in another theme', async () => {
     const element = root('<pre><code class="language-ts">const a = 1</code></pre>')
     await highlightCodeBlocks(element, THEME)

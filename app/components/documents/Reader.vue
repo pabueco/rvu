@@ -51,7 +51,7 @@ const rendered = computed(() => {
   if (!entry.value || content.value.state !== 'ready') return null
 
   const { text } = content.value
-  return { text, ...renderDocument(text, entry.value.path, comments.value) }
+  return { text, ...renderDocument(text, entry.value.path, { comments: comments.value }) }
 })
 
 const fileName = computed(() => (entry.value ? nameOf(entry.value.path) : ''))

@@ -8,7 +8,7 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
-import { annotateDocument, type MarkedComment } from './documentAnnotations'
+import { annotateDocument, type DocumentMarks, type ShownChanges } from './documentAnnotations'
 
 export interface DocumentHeading {
   depth: 2 | 3
@@ -24,6 +24,7 @@ export interface RenderedDocument {
    */
   title: string
   headings: DocumentHeading[]
+  changes: ShownChanges
 }
 
 const HEADING_DEPTHS: Record<string, 2 | 3 | undefined> = { h2: 2, h3: 3 }
@@ -77,7 +78,7 @@ function moveLocalImage(element: Element, documentPath: string) {
   delete element.properties.src
 }
 
-export function renderDocument(text: string, path: string, comments: MarkedComment[] = []): RenderedDocument {
+export function renderDocument(text: string, path: string, marks: DocumentMarks = {}): RenderedDocument {
   const processor = unified()
     .use(remarkParse)
     // Front matter is the file's metadata: otherwise it renders as a rule and a heading.
@@ -92,7 +93,7 @@ export function renderDocument(text: string, path: string, comments: MarkedComme
   const headings: DocumentHeading[] = []
   readDocument(tree, path, headings)
   // Last, so a comment without places goes above the first block that's left.
-  annotateDocument(tree, text, comments)
+  const changes = annotateDocument(tree, text, marks)
 
-  return { html: processor.stringify(tree), title: heading || nameOf(path), headings }
+  return { html: processor.stringify(tree), title: heading || nameOf(path), headings, changes }
 }

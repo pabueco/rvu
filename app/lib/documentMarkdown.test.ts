@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { alignToSource } from '@core/documents/sourceText'
+import { changesToMark } from '@core/documents/changes'
+import { alignToSource, type SourceRange } from '@core/documents/sourceText'
 import { sanitizeHtml } from '~/platform/sanitize'
 import type { MarkedComment } from './documentAnnotations'
 import { renderDocument } from './documentMarkdown'
@@ -110,9 +111,9 @@ describe('renderDocument', () => {
 })
 
 /** As the reader shows it, so these also prove that sanitizing keeps the annotations. */
-function shown(text: string, comments: MarkedComment[] = []): HTMLElement {
+function shown(text: string, comments: MarkedComment[] = [], changes: SourceRange[] = []): HTMLElement {
   const root = document.createElement('div')
-  root.innerHTML = sanitizeHtml(renderDocument(text, '/docs/plan.md', comments).html)
+  root.innerHTML = sanitizeHtml(renderDocument(text, '/docs/plan.md', { comments, changes }).html)
   return root
 }
 
@@ -286,9 +287,136 @@ describe('room for inline comments', () => {
 
   it('comes first for a comment with no place left, below the title', () => {
     const text = '# Plan\n\nIntro.'
-    const { html, title } = renderDocument(text, '/docs/plan.md', [{ id: 'c1', places: [] }])
+    const { html, title } = renderDocument(text, '/docs/plan.md', { comments: [{ id: 'c1', places: [] }] })
 
     expect(title).toBe('Plan')
     expect(html).toMatch(/^\s*<div class="doc-inline-comments" data-comments="c1"><\/div>/)
+  })
+})
+
+describe('changes', () => {
+  const BEFORE =
+    '## Approach\n\nEach **token** gets 10 exports a minute, counted in Redis with a sliding window.\n\nRequests over the limit get a `429` with a `Retry-After` header. The limit lives in `rateLimit.ts` next to the other middleware, so it’s easy to find.\n\n## Steps\n\n1. Return `429`.\n2. Test the limit and the header.\n\n## Open questions\n\n- Should admins be exempt?\n- Do we need a per-account limit as well?\n'
+  const AFTER =
+    '## Approach\n\nEach **token** gets `EXPORT_LIMIT` exports a minute (10 unless set), counted in the `rate_limits` table with a sliding window.\n\nThe limit lives in `rateLimit.ts`.\n\n## Steps\n\n1. Return `429`.\n2. Test the limit and the header.\n3. Document `EXPORT_LIMIT` in the ops runbook.\n\n## Open questions\n\n- Admins and the export bot are exempt.\n- Do we need a per-account limit as well?\n'
+
+  const changesIn = (before: string, after: string) =>
+    renderDocument(after, '/docs/plan.md', { changes: changesToMark(before, after) }).changes
+
+  const after = (before: string, text: string, comments: MarkedComment[] = []) =>
+    shown(text, comments, changesToMark(before, text))
+
+  const changedWords = (root: Element) => [...root.querySelectorAll('mark[data-changed]')].map(mark => mark.textContent)
+
+  /** The blocks in a band of changes, with their keys. */
+  const bandsIn = (root: Element) =>
+    [...root.querySelectorAll<HTMLElement>('[data-places*="change/"]')].map(block => [
+      block.textContent.trim().split('\n')[0],
+      block.dataset.places,
+    ])
+
+  it('mark the new words of a block that changed in part', () => {
+    const root = after(BEFORE, AFTER)
+
+    expect(changedWords(root).join('|')).toBe('EXPORT_LIMIT|(10 unless set)|the |rate_limits| table')
+    expect(new Set([...root.querySelectorAll('mark[data-changed]')].map(mark => mark.closest('p')))).toHaveLength(1)
+  })
+
+  it('put the blocks that mostly changed, or only lost words, in a band', () => {
+    expect(bandsIn(after(BEFORE, AFTER))).toEqual([
+      ['The limit lives in rateLimit.ts.', 'change/0'],
+      ['Document EXPORT_LIMIT in the ops runbook.', 'change/1'],
+      ['Admins and the export bot are exempt.', 'change/2'],
+    ])
+  })
+
+  it('count as one passage when their blocks are next to each other, and know their sections', () => {
+    expect(changesIn(BEFORE, AFTER)).toEqual({
+      passages: 3,
+      bands: ['change/0', 'change/1', 'change/2'],
+      sections: ['doc-approach', 'doc-steps', 'doc-open-questions'],
+    })
+  })
+
+  it('share a band between new blocks in a row', () => {
+    const before = 'One.\n\nFour.\n'
+    const text = 'One.\n\nTwo is new.\n\nThree is too.\n\nFour.\n'
+
+    expect(bandsIn(after(before, text))).toEqual([
+      ['Two is new.', 'change/0'],
+      ['Three is too.', 'change/0'],
+    ])
+    expect(changesIn(before, text)).toEqual({ passages: 1, bands: ['change/0'], sections: [null] })
+  })
+
+  it('put a paragraph in a band when words were only removed from it', () => {
+    const root = after('Steps run daily at noon for all.', 'Steps run for all.')
+
+    expect(bandsIn(root)).toEqual([['Steps run for all.', 'change/0']])
+    expect(changedWords(root)).toEqual([])
+  })
+
+  it('leave the steps after a new one alone, though their numbers changed', () => {
+    const before = '1. Count requests.\n2. Return an error.\n3. Add the header.\n4. Test it all.\n'
+    const text = '1. Count requests.\n2. Log the client.\n3. Return an error.\n4. Add the header.\n5. Test it all.\n'
+
+    expect(bandsIn(after(before, text))).toEqual([['Log the client.', 'change/0']])
+    expect(changesIn(before, text).passages).toBe(1)
+  })
+
+  it('put a paragraph in a band when only a link’s target changed', () => {
+    const root = after('See [the plan](a.md) first.', 'See [the plan](b.md) first.')
+
+    expect(bandsIn(root)).toEqual([['See the plan first.', 'change/0']])
+  })
+
+  it('leave the item around a changed one out', () => {
+    const before = '- Outer item.\n  - Inner one.\n- Last item.\n'
+    const root = after(before, before.replace('Inner one.', 'Something else entirely.'))
+
+    expect(bandsIn(root)).toEqual([['Something else entirely.', 'change/0']])
+  })
+
+  it('mark the words of a changed item when the items in it stayed', () => {
+    const before = '- Outer item.\n  - Inner one.\n- Last item.\n'
+    const root = after(before, before.replace('Outer item', 'Wholly different words'))
+
+    expect(bandsIn(root)).toEqual([])
+    expect(changedWords(root)).toEqual(['Wholly different words'])
+  })
+
+  it('share one mark with a comment on the same words', () => {
+    const text = 'Each token is counted in a table with a sliding window.'
+    const root = after('Each token is counted in Redis with a sliding window.', text, [
+      { id: 'c1', places: [placeOf(text, 'a table')] },
+    ])
+    const marks = root.querySelectorAll<HTMLElement>('mark')
+
+    expect(marks).toHaveLength(1)
+    expect(marks[0]!.dataset).toMatchObject({ comments: 'c1', places: 'c1/0', changed: '' })
+  })
+
+  it('share a block with a comment on all of it', () => {
+    const root = after('One.\n', 'One.\n\nTwo is new.\n', [
+      { id: 'c1', places: [placeOf('One.\n\nTwo is new.\n', 'Two is new.')] },
+    ])
+
+    expect(root.querySelector<HTMLElement>('[data-band]')!.dataset).toMatchObject({
+      band: 'c1',
+      places: 'c1/0 change/0',
+    })
+  })
+
+  it('mark the lines that changed in a code block', () => {
+    const code = (limit: string) => `\`\`\`ts\nconst perMinute = ${limit}\nconst header = 'Retry-After'\n\`\`\`\n`
+    const root = after(code('10'), code('limitOf(token)'))
+
+    expect(changedWords(root).join('')).toBe('limitOf(token)')
+    expect(root.querySelector('pre')!.contains(root.querySelector('mark'))).toBe(true)
+  })
+
+  it('leave the text as it was without any', () => {
+    expect(shown(AFTER).innerHTML).not.toContain('chang')
+    expect(renderDocument(AFTER, '/docs/plan.md').changes).toEqual({ passages: 0, bands: [], sections: [] })
   })
 })
