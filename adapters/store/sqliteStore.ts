@@ -15,6 +15,14 @@ import type { Db, SqlValue, Statement } from './db'
 
 const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null : String(v))
 
+type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items'>
+
+/** What a run was given, kept as JSON. Runs from before it was kept were given nothing. */
+function runInput(row: Record<string, SqlValue>): RunInput {
+  if (row.input === null || row.input === undefined) return { folder: null, agent: null, note: '', items: [] }
+  return JSON.parse(String(row.input)) as RunInput
+}
+
 /** A run's end is spread over columns, so each status only reads the ones it has. */
 function runEnd(row: Record<string, SqlValue>): RunEnd | null {
   const at = String(row.ended_at)
@@ -315,6 +323,7 @@ export class SqliteStore implements Store {
       mode: String(r.mode) as ActionMode,
       prKey: String(r.pr_key),
       prTitle: String(r.pr_title),
+      ...runInput(r),
       startedAt: String(r.started_at),
       end: runEnd(r),
       readAt: text(r.read_at),
@@ -328,8 +337,8 @@ export class SqliteStore implements Store {
       runs.map(r => ({
         sql: `INSERT OR REPLACE INTO action_run (
               id, action_id, action_name, command, mode, pr_key, pr_title, started_at,
-              end_status, ended_at, exit_code, error, read_at, dismissed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              end_status, ended_at, exit_code, error, read_at, dismissed, input
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
           r.id,
           r.actionId,
@@ -345,6 +354,7 @@ export class SqliteStore implements Store {
           r.end?.status === 'failed' ? r.end.error : null,
           r.readAt,
           r.dismissed ? 1 : 0,
+          JSON.stringify({ folder: r.folder, agent: r.agent, note: r.note, items: r.items }),
         ],
       })),
     )

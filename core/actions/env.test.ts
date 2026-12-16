@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest } from '../domain/types'
-import { BACKGROUND_ENV, prEnv } from './env'
+import { BACKGROUND_ENV, prEnv, usesVariable } from './env'
 
 const pr = {
   key: 'acme/web#1234',
@@ -34,5 +34,14 @@ describe('BACKGROUND_ENV', () => {
   // Nobody presses q in a background run, so a pager would wait forever.
   it('turns pagers off', () => {
     expect(BACKGROUND_ENV).toMatchObject({ GIT_PAGER: 'cat', GH_PAGER: 'cat', PAGER: 'cat' })
+  })
+})
+
+describe('usesVariable', () => {
+  it('finds the plain and the braced form, and not a longer name', () => {
+    expect(usesVariable('fix "$RVU_ITEMS"', 'RVU_ITEMS')).toBe(true)
+    expect(usesVariable('fix "${RVU_ITEMS}"', 'RVU_ITEMS')).toBe(true)
+    expect(usesVariable('echo $RVU_ITEMS_COUNT', 'RVU_ITEMS')).toBe(false)
+    expect(usesVariable('echo RVU_ITEMS', 'RVU_ITEMS')).toBe(false)
   })
 })

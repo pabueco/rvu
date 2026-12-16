@@ -5,7 +5,7 @@ import { newComment, sentInRound, type DocumentComment } from '../../core/docume
 import { withOpened, type DocumentEntry } from '../../core/documents/documents'
 import type { Finding } from '../../core/agents/findings'
 import type { Review } from '../../core/agents/review'
-import { review as reviewOf } from '../../core/testing/builders'
+import { newRun, review as reviewOf } from '../../core/testing/builders'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
@@ -474,22 +474,21 @@ describe('SqliteStore', () => {
   })
 
   it('round-trips runs in every state, newest first', async () => {
-    const action = { id: 'a', name: 'Test', command: 'pnpm test', mode: 'interactive' as const }
-    const pr = { key: 'o/r#1', title: 'Fix it' }
-    const running = startRun(action, pr, 'r1', '2026-11-09T10:00:00Z')
+    const action = newRun({ mode: 'terminal', prTitle: 'Fix it' })
+    const running = startRun(action, 'r1', '2026-11-09T10:00:00Z')
     const failed = endRun(
-      startRun(action, pr, 'r2', '2026-11-09T10:01:00Z'),
+      startRun(action, 'r2', '2026-11-09T10:01:00Z'),
       { status: 'failed', at: '2026-11-09T10:02:00Z', exitCode: 2, error: null },
       false,
     )
     const unstarted = endRun(
-      startRun(action, pr, 'r3', '2026-11-09T10:03:00Z'),
+      startRun(action, 'r3', '2026-11-09T10:03:00Z'),
       { status: 'failed', at: '2026-11-09T10:03:00Z', exitCode: null, error: 'no folder' },
       false,
     )
     const cancelled = {
       ...endRun(
-        startRun(action, pr, 'r4', '2026-11-09T10:04:00Z'),
+        startRun(action, 'r4', '2026-11-09T10:04:00Z'),
         { status: 'cancelled', at: '2026-11-09T10:05:00Z' },
         false,
       ),
@@ -501,13 +500,63 @@ describe('SqliteStore', () => {
     expect(await store.listRuns()).toEqual([cancelled, unstarted, failed, running])
   })
 
-  it('updates and deletes runs', async () => {
+  it('keeps what a run was given and where it ran', async () => {
     const run = startRun(
-      { id: 'a', name: 'Test', command: 'true', mode: 'background' },
-      { key: 'o/r#1', title: 'T' },
+      newRun({
+        folder: '/code/web',
+        agent: { id: 'claude', name: 'Claude Code', sessionId: null },
+        note: 'Mind the cache',
+        items: [
+          { kind: 'comment', key: 'o/r#1:c1' },
+          { kind: 'finding', key: 'f1' },
+        ],
+      }),
       'r1',
       '2026-11-09T10:00:00Z',
     )
+    await store.saveRuns([run])
+    expect(await store.listRuns()).toEqual([run])
+  })
+
+  it('reads a run saved before runs kept their input', async () => {
+    const db = nodeDb()
+    const before = MIGRATIONS.findIndex(statements =>
+      statements.some(sql => sql.includes('action_run ADD COLUMN input')),
+    )
+    for (const statements of MIGRATIONS.slice(0, before)) await db.batch(statements.map(sql => ({ sql })))
+    await db.batch([
+      { sql: `PRAGMA user_version = ${before}` },
+      {
+        sql: `INSERT INTO action_run (id, action_id, action_name, command, mode, pr_key, pr_title, started_at, dismissed)
+              VALUES ('r1', 'a', 'Dev', 'pnpm dev', 'interactive', 'o/r#1', 'T', '2026-11-09T10:00:00Z', 0)`,
+      },
+    ])
+
+    await migrate(db)
+
+    expect(await new SqliteStore(db).listRuns()).toEqual([
+      {
+        id: 'r1',
+        actionId: 'a',
+        actionName: 'Dev',
+        command: 'pnpm dev',
+        mode: 'terminal',
+        prKey: 'o/r#1',
+        prTitle: 'T',
+        folder: null,
+        agent: null,
+        note: '',
+        items: [],
+        startedAt: '2026-11-09T10:00:00Z',
+        end: null,
+        readAt: null,
+        dismissed: false,
+      },
+    ])
+  })
+
+  it('updates and deletes runs', async () => {
+    const run = startRun(newRun({ command: 'true' }), 'r1', '2026-11-09T10:00:00Z')
     await store.saveRuns([run])
     const ended = endRun(run, { status: 'succeeded', at: '2026-11-09T10:01:00Z' }, true)
     await store.saveRuns([ended])

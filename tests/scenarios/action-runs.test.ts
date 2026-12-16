@@ -7,8 +7,24 @@ import { addRepoToDb, addRunsToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
 
-const test: Action = { id: 'test', name: 'Test', command: 'pnpm test', mode: 'background', repos: null }
-const watch: Action = { id: 'watch', name: 'Watch', command: 'pnpm dev', mode: 'background', repos: null }
+const test: Action = {
+  id: 'test',
+  name: 'Test',
+  does: 'command',
+  command: 'pnpm test',
+  mode: 'background',
+  checksOutPr: false,
+  repos: null,
+}
+const watch: Action = {
+  id: 'watch',
+  name: 'Watch',
+  does: 'command',
+  command: 'pnpm dev',
+  mode: 'background',
+  checksOutPr: false,
+  repos: null,
+}
 
 /** PR 1 on GitHub, and the actions defined. Opens the app with a checkout set, unless told not to. */
 async function openApp(options: { checkout?: boolean; world?: ReturnType<typeof createWorld> } = {}) {

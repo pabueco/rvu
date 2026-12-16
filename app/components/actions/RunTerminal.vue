@@ -39,7 +39,7 @@ onMounted(() => {
   if (!host.value) return
   const runId = props.run.id
   setTerminalFont(contentTextSize.value, fontFamily.value)
-  entry = terminalFor(runId, props.run.mode === 'interactive', () => {
+  entry = terminalFor(runId, props.run.mode === 'terminal', () => {
     const current = runs.value.find(run => run.id === runId)
     return Boolean(current && isRunning(current))
   })

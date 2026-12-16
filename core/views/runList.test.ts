@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { endRun, startRun, type ActionRun } from '../actions/run'
 import type { Part } from '../agents/parts'
 import { endReview, interruptReview, withFinish, type Review } from '../agents/review'
-import { review as reviewOf } from '../testing/builders'
+import { newRun, review as reviewOf } from '../testing/builders'
 import type { PrRole } from '../domain/roles'
 import {
   entryRoleCounts,
@@ -15,10 +15,9 @@ import {
   type FolderEntry,
 } from './runList'
 
-const action = { id: 'a', name: 'Run tests', command: 'pnpm test', mode: 'background' as const }
 const at = (minute: number) => `2026-11-09T10:${String(minute).padStart(2, '0')}:00.000Z`
 const run = (id: string, prKey: string, minute: number): ActionRun =>
-  startRun(action, { key: prKey, title: 'T' }, id, at(minute))
+  startRun(newRun({ actionName: 'Run tests', prKey, prTitle: 'T' }), id, at(minute))
 const review = (id: string, prKey: string, minute: number): Review =>
   reviewOf({ id, prKey, runId: `run-${id}`, base: 'b', head: 'h', startedAt: at(minute) })
 

@@ -11,13 +11,13 @@ import {
   startRun,
   type ActionRun,
 } from './run'
+import { newRun } from '../testing/builders'
 
-const action = { id: 'a', name: 'Run tests', command: 'pnpm test', mode: 'background' as const }
-const pr = { key: 'o/r#1', title: 'Fix it' }
+const input = newRun({ actionId: 'a', actionName: 'Run tests', prTitle: 'Fix it' })
 const T0 = '2026-11-09T10:00:00.000Z'
 const T1 = '2026-11-09T10:01:00.000Z'
 
-const running = (id = 'r1', startedAt = T0) => startRun(action, pr, id, startedAt)
+const running = (id = 'r1', startedAt = T0) => startRun(input, id, startedAt)
 
 describe('startRun', () => {
   it('keeps the action as it was, running and unread', () => {
@@ -29,6 +29,10 @@ describe('startRun', () => {
       mode: 'background',
       prKey: 'o/r#1',
       prTitle: 'Fix it',
+      folder: null,
+      agent: null,
+      note: '',
+      items: [],
       startedAt: T0,
       end: null,
       readAt: null,

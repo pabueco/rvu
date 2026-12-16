@@ -1,4 +1,4 @@
-import type { ActionRun } from '@core/actions/run'
+import type { ActionRun, NewRun } from '@core/actions/run'
 import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
 import { newReview, type Review } from '@core/agents/review'
@@ -92,16 +92,28 @@ export function draft(threadKey: string, prKey: string, extra: Partial<Draft> = 
   return { ...newDraft(threadKey, prKey, '2026-01-01T00:00:00Z'), ...extra }
 }
 
-/** A run that succeeded and was read, as one the app stored in an earlier session. */
-export function finishedRun(id: string, startedAt: string, extra: Partial<ActionRun> = {}): ActionRun {
+/** What a run starts from: a command in the background, as no agent or input. */
+export function newRun(extra: Partial<NewRun> = {}): NewRun {
   return {
-    id,
     actionId: 'a1',
     actionName: 'Test',
     command: 'pnpm test',
     mode: 'background',
     prKey: 'o/r#1',
     prTitle: '',
+    folder: null,
+    agent: null,
+    note: '',
+    items: [],
+    ...extra,
+  }
+}
+
+/** A run that succeeded and was read, as one the app stored in an earlier session. */
+export function finishedRun(id: string, startedAt: string, extra: Partial<ActionRun> = {}): ActionRun {
+  return {
+    ...newRun(),
+    id,
     startedAt,
     end: { status: 'succeeded', at: startedAt },
     readAt: startedAt,

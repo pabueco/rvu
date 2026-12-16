@@ -235,13 +235,13 @@ export function useActionRuns() {
 
   /**
    * Selects it, unless that would take the viewer away from a program they're typing
-   * into. An interactive run opens the panel and takes the keyboard. A background one
+   * into. A terminal run opens the panel and takes the keyboard. A background one
    * stays out of the way, with a toast if its panel is closed.
    */
   function reveal(run: ActionRun) {
     const selected = findRun(selectedRunId.value)
-    const busy = selected && isRunning(selected) && selected.mode === 'interactive'
-    if (run.mode === 'interactive') {
+    const busy = selected && isRunning(selected) && selected.mode === 'terminal'
+    if (run.mode === 'terminal') {
       showRun(run)
       focusRequest.value = { runId: run.id }
       return
@@ -252,8 +252,29 @@ export function useActionRuns() {
     }
   }
 
-  async function launch(action: Pick<Action, 'id' | 'name' | 'command' | 'mode'>, pr: PullRequest) {
-    const run = startRun(action, pr, crypto.randomUUID(), nowIso())
+  async function launch(action: Action, pr: PullRequest) {
+    // Starting a prompt comes with the agents' terminals.
+    if (action.does === 'prompt') {
+      toast.add({ title: `${action.name} is a prompt, which can’t be started yet.`, color: 'error' })
+      return
+    }
+
+    const run = startRun(
+      {
+        actionId: action.id,
+        actionName: action.name,
+        command: action.command,
+        mode: action.mode,
+        prKey: pr.key,
+        prTitle: pr.title,
+        folder: null,
+        agent: null,
+        note: '',
+        items: [],
+      },
+      crypto.randomUUID(),
+      nowIso(),
+    )
     // Before it's listed, since being listed can put its terminal on screen.
     starting.value = new Set([...starting.value, run.id])
     try {
@@ -268,6 +289,7 @@ export function useActionRuns() {
     try {
       const cwd = await folderOf(pr)
       if (!cwd) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
+      await save([{ ...run, folder: cwd }])
       const { cols, rows } = lastTerminalSize()
       await runStart({
         runId: run.id,
@@ -290,7 +312,7 @@ export function useActionRuns() {
     if (running) {
       if (running.dismissed) await save([{ ...running, dismissed: false }])
       showRun(running)
-      if (running.mode === 'interactive') focusRequest.value = { runId: running.id }
+      if (running.mode === 'terminal') focusRequest.value = { runId: running.id }
       return
     }
     await launch(action, pr)
@@ -303,11 +325,14 @@ export function useActionRuns() {
       toast.add({ title: 'That PR isn’t stored any more, so it can’t run again.', color: 'error' })
       return
     }
-    const action = actions.value.find(a => a.id === run.actionId) ?? {
+    const action: Action = actions.value.find(a => a.id === run.actionId) ?? {
       id: run.actionId,
       name: run.actionName,
+      does: 'command',
       command: run.command,
       mode: run.mode,
+      checksOutPr: false,
+      repos: null,
     }
     await launch(action, pr)
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { validateAction, type Action, type ActionMode } from '@core/actions/action'
+import { validateAction, type ActionMode, type CommandAction } from '@core/actions/action'
 import { PR_VARIABLES } from '@core/actions/env'
 import { ACTION_MODES } from '~/lib/actionModes'
 import { ACTION_PRESETS } from '~/lib/actionPresets'
@@ -15,6 +15,8 @@ const toast = useToast()
 const name = ref('')
 const command = ref('')
 const mode = ref<ActionMode>('background')
+/** Kept as it was, since this editor doesn't change it. */
+const checksOutPr = ref(false)
 /** Empty means every repo. */
 const scope = ref<string[]>([])
 /** The example the fields were last filled from, by name. */
@@ -36,15 +38,17 @@ watch(
   edit => {
     if (!edit) return
     name.value = edit.action?.name ?? ''
-    command.value = edit.action?.command ?? ''
+    // Until prompts can be edited, only a command's fields are shown.
+    command.value = edit.action?.does === 'command' ? edit.action.command : ''
     mode.value = edit.action?.mode ?? 'background'
+    checksOutPr.value = edit.action?.checksOutPr ?? false
     scope.value = [...(edit.action?.repos ?? [])]
     presetName.value = undefined
   },
   { immediate: true },
 )
 
-const modeItems = (['background', 'interactive'] as const).map(value => ({
+const modeItems = (['background', 'terminal'] as const).map(value => ({
   value,
   label: ACTION_MODES[value].menuLabel,
   description: ACTION_MODES[value].description,
@@ -81,19 +85,25 @@ function insertVariable(variable: string) {
   })
 }
 
-const problem = computed(() => validateAction({ name: name.value, command: command.value }))
+function actionToSave(id: string): CommandAction {
+  return {
+    id,
+    name: name.value.trim(),
+    does: 'command',
+    command: command.value,
+    mode: mode.value,
+    checksOutPr: checksOutPr.value,
+    repos: scope.value.length ? [...scope.value] : null,
+  }
+}
+
+const problem = computed(() => validateAction(actionToSave('')))
 
 async function save() {
   if (problem.value || saving.value) return
   saving.value = true
   const id = actionEdit.value?.action?.id ?? crypto.randomUUID()
-  const action: Action = {
-    id,
-    name: name.value.trim(),
-    command: command.value,
-    mode: mode.value,
-    repos: scope.value.length ? [...scope.value] : null,
-  }
+  const action = actionToSave(id)
   try {
     await setActions(
       editing.value

@@ -1,4 +1,4 @@
-import type { Action } from '@core/actions/action'
+import { storedActions, type Action } from '@core/actions/action'
 import { storedAgents, type Agent } from '@core/agents/agent'
 import type { ReviewType } from '@core/agents/reviewType'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
@@ -154,7 +154,7 @@ export const codeDisplayPreference = persistedSetting<CodeDisplay>('codeDisplay'
 export const notificationsPreference = persistedSetting('notifications', DEFAULT_NOTIFICATION_SETTINGS, {
   fromStored: stored => ({ ...DEFAULT_NOTIFICATION_SETTINGS, ...stored }),
 })
-export const actionsPreference = persistedSetting<Action[]>('actions', [])
+export const actionsPreference = persistedSetting<Action[]>('actions', [], { fromStored: storedActions })
 export const runPanelCollapsedPreference = persistedSetting('runPanelCollapsed', false)
 /** The Agent tab's last segment, which every PR opens on. */
 export const agentSegmentPreference = persistedSetting<AgentSegment>('agentSegment', 'findings')

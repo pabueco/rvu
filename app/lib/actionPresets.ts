@@ -22,13 +22,13 @@ export const ACTION_PRESETS: readonly ActionPreset[] = [
     name: 'Review with Claude Code',
     description: 'Opus at high effort reviews the diff with you',
     command: `claude --model opus --effort high "${REVIEW_PROMPT}"`,
-    mode: 'interactive',
+    mode: 'terminal',
   },
   {
     name: 'Review with Codex',
     description: 'Codex at high reasoning effort reviews the diff with you',
     command: `codex -m gpt-6.2-sol -c model_reasoning_effort=high "${REVIEW_PROMPT}"`,
-    mode: 'interactive',
+    mode: 'terminal',
   },
   {
     name: 'Summarize with Claude Code',

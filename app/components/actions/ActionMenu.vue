@@ -2,7 +2,7 @@
 import { actionsForRepo } from '@core/actions/action'
 import { isRunning } from '@core/actions/run'
 import type { PullRequest } from '@core/domain/types'
-import { ACTION_MODES } from '~/lib/actionModes'
+import { actionIcon } from '~/lib/actionModes'
 
 const props = defineProps<{ pr: PullRequest }>()
 
@@ -57,10 +57,10 @@ const items = computed(() => {
   return [
     forRepo.value.map(action => ({
       label: action.name,
-      icon: ACTION_MODES[action.mode].icon,
+      icon: actionIcon(action),
       running: runningHere.value.has(action.id),
       onSelect: () => {
-        focusesTerminal = action.mode === 'interactive'
+        focusesTerminal = action.mode === 'terminal'
         void start(action, props.pr)
       },
     })),

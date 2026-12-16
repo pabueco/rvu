@@ -6,7 +6,15 @@ import { addRepoToDb, createWorld, type World } from './harness/world'
 
 const VERSION = '1.4.0'
 const OFFER = `rvu ${VERSION} is available`
-const watch: Action = { id: 'watch', name: 'Watch', command: 'pnpm dev', mode: 'background', repos: null }
+const watch: Action = {
+  id: 'watch',
+  name: 'Watch',
+  does: 'command',
+  command: 'pnpm dev',
+  mode: 'background',
+  checksOutPr: false,
+  repos: null,
+}
 
 const shown = (world: World) => world.toasts.map(toast => toast.title)
 

@@ -158,7 +158,7 @@ Features ask `core/llm/queue.ts` and never see a provider. The queue runs one re
 
 ## PR actions
 
-An action is a command in the `actions` setting. A run is one execution of it on one PR, kept in the `action_run` table. `core/actions/` holds the rules, `useActionRuns` the reactive glue, and `src-tauri/src/runs.rs` the processes. The workspace never reads from `useActionRuns`.
+An action in the `actions` setting is either a shell command or a prompt for an AI agent, and runs in the background or in a terminal. A run is one execution of it on one PR, kept in the `action_run` table with what it was given (folder, agent, note, items) as JSON in `input`. `core/actions/` holds the rules, `useActionRuns` the reactive glue, and `src-tauri/src/runs.rs` the processes. The workspace never reads from `useActionRuns`.
 
 **The PR as variables, never as text.** The checkout is usually on some other branch, so a command can't work out which PR it runs on by itself. Every run gets `RVU_*` variables from `core/actions/env.ts`, and the command text runs exactly as written. A branch name is other people's text and may contain `$(…)`, but a shell never runs an expanded variable as code, so there's no injection by construction, and `"$NAME"` reads the same in every shell.
 

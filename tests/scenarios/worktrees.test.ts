@@ -136,7 +136,15 @@ describe("rvu's own worktrees", () => {
       { id: 'in_use', rows: [{ path: CHECKOUT, branch: 'main', changes: 0, pr: null, cached: false }] },
     ])
 
-    const test: Action = { id: 'test', name: 'Test', command: 'pnpm test', mode: 'background', repos: null }
+    const test: Action = {
+      id: 'test',
+      name: 'Test',
+      does: 'command',
+      command: 'pnpm test',
+      mode: 'background',
+      checksOutPr: false,
+      repos: null,
+    }
     await app.defineActions([test])
     await app.runAction('test', 1)
     expect(world.runs.started[0]).toMatchObject({ cwd: CHECKOUT })

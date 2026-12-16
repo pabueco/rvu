@@ -100,6 +100,11 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE document_round (document_id TEXT NOT NULL, round INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (document_id, round))`,
     `CREATE TABLE document_comment (document_id TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (document_id, id))`,
   ],
+  [
+    // What the run was given and where it ran, as JSON. Null on runs from before this was kept.
+    'ALTER TABLE action_run ADD COLUMN input TEXT',
+    `UPDATE action_run SET mode = 'terminal' WHERE mode = 'interactive'`,
+  ],
 ]
 
 export const CACHE_VERSION = 13

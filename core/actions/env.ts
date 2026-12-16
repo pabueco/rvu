@@ -35,3 +35,8 @@ export const BACKGROUND_ENV: Record<string, string> = {
   GH_PAGER: 'cat',
   PAGER: 'cat',
 }
+
+/** Whether a command reads the variable, as `$NAME` or `${NAME}` and not as the start of a longer name. */
+export function usesVariable(command: string, name: string): boolean {
+  return new RegExp(`\\$\\{${name}\\}|\\$${name}(?![A-Za-z0-9_])`).test(command)
+}

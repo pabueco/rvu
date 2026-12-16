@@ -13,7 +13,10 @@ function unquoted(command: string): string {
 
 describe('ACTION_PRESETS', () => {
   it('every preset can be saved', () => {
-    for (const preset of ACTION_PRESETS) expect(validateAction(preset)).toBeNull()
+    for (const preset of ACTION_PRESETS)
+      expect(
+        validateAction({ ...preset, id: preset.name, does: 'command', checksOutPr: false, repos: null }),
+      ).toBeNull()
   })
 
   it('names are unique', () => {

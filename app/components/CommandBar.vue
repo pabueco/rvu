@@ -9,7 +9,7 @@ import {
   type CommandBarPerson,
   type CommandBarPr,
 } from '@core/views/commandBar'
-import { ACTION_MODES } from '~/lib/actionModes'
+import { actionIcon } from '~/lib/actionModes'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/lib/badges'
 import { APP_COMMANDS, findShortcut, PR_COMMANDS, STACK_COMMANDS, type ShortcutId } from '~/lib/shortcuts'
@@ -165,7 +165,7 @@ const runItems = computed(() => {
   }
   return forRepo.map(action => ({
     label: `Run: ${action.name}`,
-    icon: ACTION_MODES[action.mode].icon,
+    icon: actionIcon(action),
     onSelect: () => run(() => void start(action, pr)),
   }))
 })

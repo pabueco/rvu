@@ -6,8 +6,24 @@ import { minutesAgo } from './time'
 
 /** The viewer's actions, as Settings › Actions keeps them. */
 export const actions: Action[] = [
-  { id: 'test', name: 'Test', command: 'pnpm test', mode: 'background', repos: null },
-  { id: 'dev', name: 'Dev server', command: 'pnpm dev', mode: 'interactive', repos: ['acme/web'] },
+  {
+    id: 'test',
+    name: 'Test',
+    does: 'command',
+    command: 'pnpm test',
+    mode: 'background',
+    checksOutPr: false,
+    repos: null,
+  },
+  {
+    id: 'dev',
+    name: 'Dev server',
+    does: 'command',
+    command: 'pnpm dev',
+    mode: 'terminal',
+    checksOutPr: false,
+    repos: ['acme/web'],
+  },
 ]
 
 const onRateLimit = { prKey: prs.rateLimit.key, prTitle: prs.rateLimit.title }
@@ -25,7 +41,7 @@ export const runs: ActionRun[] = [
     actionId: 'dev',
     actionName: 'Dev server',
     command: 'pnpm dev',
-    mode: 'interactive',
+    mode: 'terminal',
     end: null,
     readAt: null,
   }),

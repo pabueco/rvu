@@ -1,5 +1,6 @@
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
-import type { Action } from './action'
+import type { ActionMode } from './action'
+import type { ItemRef } from './items'
 
 export type RunEnd =
   | { status: 'succeeded'; at: string }
@@ -11,17 +12,32 @@ export type RunEnd =
 
 export type RunStatus = 'running' | RunEnd['status']
 
+/** The agent a run talks to. */
+export interface RunAgent {
+  id: string
+  name: string
+  /** Null until rvu knows it. */
+  sessionId: string | null
+}
+
 /** One execution of an action on one PR. */
 export interface ActionRun {
   id: string
   actionId: string
   /** As it was when it ran, like the command and mode. */
   actionName: string
+  /** What was run: for a prompt, the agent's command. */
   command: string
-  mode: Action['mode']
+  mode: ActionMode
   prKey: string
   /** For history once the PR is no longer cached. */
   prTitle: string
+  /** Where it ran. Null when unknown. */
+  folder: string | null
+  /** For a prompt. */
+  agent: RunAgent | null
+  note: string
+  items: ItemRef[]
   startedAt: string
   /** Null while running. */
   end: RunEnd | null
@@ -44,25 +60,11 @@ export interface LiveRun extends RunExit {
 
 export const MAX_RUNS = 200
 
-export function startRun(
-  action: Pick<Action, 'id' | 'name' | 'command' | 'mode'>,
-  pr: { key: string; title: string },
-  id: string,
-  at: string,
-): ActionRun {
-  return {
-    id,
-    actionId: action.id,
-    actionName: action.name,
-    command: action.command,
-    mode: action.mode,
-    prKey: pr.key,
-    prTitle: pr.title,
-    startedAt: at,
-    end: null,
-    readAt: null,
-    dismissed: false,
-  }
+/** What a run starts from: all of it but what happens as it goes. */
+export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'>
+
+export function startRun(run: NewRun, id: string, at: string): ActionRun {
+  return { ...run, id, startedAt: at, end: null, readAt: null, dismissed: false }
 }
 
 export const isRunning = (run: ActionRun) => run.end === null
