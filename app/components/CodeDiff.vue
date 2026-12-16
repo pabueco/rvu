@@ -66,6 +66,13 @@ const APP_SURFACE = `
   --diffs-bg-separator-override: var(--ui-bg-elevated);
 }`
 
+/**
+ * Keeps a split diff's columns equal. Pierre's can't get narrower than what's in them, so a
+ * comment's one-line summary would widen its side. Pierre sets this itself on a diff it hasn't filled in yet.
+ */
+const EQUAL_COLUMNS = `
+[data-diff] { --diffs-code-grid: var(--diffs-grid-number-column-width) minmax(0, 1fr); }`
+
 // The find bar's match colors from `main.css`, which page styles can't carry into the shadow root.
 const FIND_HIGHLIGHTS = `
 ::highlight(find-match) { background-color: var(--color-yellow-200); color: var(--color-zinc-900); }
@@ -140,7 +147,12 @@ const options = computed((): FileDiffOptions<Annotation, undefined> => ({
   ),
   loadDiffFiles: props.loadContents && loaderOf(props.loadContents),
   expandUnchanged: props.wholeFile,
-  unsafeCSS: (codeDisplay.value.themeBackground ? '' : APP_SURFACE) + FIND_HIGHLIGHTS + marksCss.value,
+  unsafeCSS: [
+    codeDisplay.value.themeBackground ? '' : APP_SURFACE,
+    EQUAL_COLUMNS,
+    FIND_HIGHLIGHTS,
+    marksCss.value,
+  ].join(''),
   enableGutterUtility: props.commenting,
   onGutterUtilityClick: (range: SelectedLineRange) => emit('comment', rangeOf(range)),
   renderAnnotation: annotationTarget,
