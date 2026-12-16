@@ -1,4 +1,5 @@
 import { HEADING_ID_PREFIX, localPath } from '@core/documents/links'
+import type { SourceRange } from '@core/documents/sourceText'
 import { nameOf } from '@core/views/fileTree'
 import type { Element, Root, RootContent } from 'hast'
 import rehypeSlug from 'rehype-slug'
@@ -8,7 +9,7 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
-import { annotateDocument, type DocumentMarks, type ShownChanges } from './documentAnnotations'
+import { annotateDocument, rangeOf, type DocumentMarks, type ShownChanges } from './documentAnnotations'
 
 export interface DocumentHeading {
   depth: 2 | 3
@@ -51,13 +52,13 @@ function readDocument(tree: Root, documentPath: string, headings: DocumentHeadin
   visit(tree)
 }
 
-/** Takes the leading h1 out of the tree and gives its text. */
-function takeTitle(tree: Root): string | null {
+/** Takes the leading h1 out of the tree. */
+function takeTitle(tree: Root): Element | null {
   const first = tree.children.find((node): node is Element => node.type === 'element')
   if (first?.tagName !== 'h1') return null
 
   tree.children = tree.children.filter(node => node !== first)
-  return plainText(first)
+  return first
 }
 
 function collectHeading(element: Element, headings: DocumentHeading[]) {
@@ -78,6 +79,13 @@ function moveLocalImage(element: Element, documentPath: string) {
   delete element.properties.src
 }
 
+/** The reader shows the title above the text, where nothing is marked, so it counts for the part before the first heading. */
+function withTitleChange(shown: ShownChanges, title: Element, changes: SourceRange[]): ShownChanges {
+  const range = rangeOf(title)
+  const isChanged = range !== null && changes.some(({ start, end }) => start <= range.end && end >= range.start)
+  return isChanged ? { ...shown, sections: [...new Set([null, ...shown.sections])] } : shown
+}
+
 export function renderDocument(text: string, path: string, marks: DocumentMarks = {}): RenderedDocument {
   const processor = unified()
     .use(remarkParse)
@@ -89,11 +97,16 @@ export function renderDocument(text: string, path: string, marks: DocumentMarks 
     .use(rehypeStringify)
 
   const tree = processor.runSync(processor.parse(text))
-  const heading = takeTitle(tree)
+  const title = takeTitle(tree)
   const headings: DocumentHeading[] = []
   readDocument(tree, path, headings)
   // Last, so a comment without places goes above the first block that's left.
-  const changes = annotateDocument(tree, text, marks)
+  const shown = annotateDocument(tree, text, marks)
 
-  return { html: processor.stringify(tree), title: heading || nameOf(path), headings, changes }
+  return {
+    html: processor.stringify(tree),
+    title: (title && plainText(title)) || nameOf(path),
+    headings,
+    changes: title ? withTitleChange(shown, title, marks.changes ?? []) : shown,
+  }
 }

@@ -370,6 +370,32 @@ describe('changes', () => {
     expect(bandsIn(root)).toEqual([['See the plan first.', 'change/0']])
   })
 
+  it('put a paragraph in a band when only a number in a link’s target changed', () => {
+    const root = after('See [the PR](https://x.y/pull/12).', 'See [the PR](https://x.y/pull/13).')
+
+    expect(bandsIn(root)).toEqual([['See the PR.', 'change/0']])
+  })
+
+  it('leave the steps after a dropped one alone', () => {
+    const before = '1. Count requests.\n2. Log the client.\n3. Return an error.\n4. Test it all.\n'
+    const text = '1. Count requests.\n2. Return an error.\n3. Test it all.\n'
+
+    expect(changesIn(before, text)).toEqual({ passages: 0, bands: [], sections: [] })
+  })
+
+  it('put a paragraph in a band when its last sentence was removed', () => {
+    const root = after('It is in one file. It is easy to find.\n\nNext.\n', 'It is in one file.\n\nNext.\n')
+
+    expect(bandsIn(root)).toEqual([['It is in one file.', 'change/0']])
+  })
+
+  it('in the title count for the part before the first heading', () => {
+    const text = '# Our plan\n\nIntro.\n\n## Goal\n\nOne login.\n'
+
+    expect(changesIn(text.replace('Our plan', 'Plan'), text)).toEqual({ passages: 0, bands: [], sections: [null] })
+    expect(changesIn(text.replace('Intro.', 'Hello.'), text).sections).toEqual([null])
+  })
+
   it('leave the item around a changed one out', () => {
     const before = '- Outer item.\n  - Inner one.\n- Last item.\n'
     const root = after(before, before.replace('Inner one.', 'Something else entirely.'))

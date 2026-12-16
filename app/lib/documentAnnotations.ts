@@ -48,7 +48,7 @@ const covers = (outer: SourceRange, inner: SourceRange) => outer.start <= inner.
 const lengthOf = (range: SourceRange) => range.end - range.start
 const overlapOf = (a: SourceRange, b: SourceRange) => Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start))
 
-function rangeOf(node: Text | Element): SourceRange | null {
+export function rangeOf(node: Text | Element): SourceRange | null {
   const start = node.position?.start.offset
   const end = node.position?.end.offset
   return start === undefined || end === undefined ? null : { start, end }
@@ -246,8 +246,6 @@ function changedBlocks(blocks: Element[], runs: Run[], changes: SourceRange[], s
   const wordless = new Set(
     changes
       .filter(change => !runs.some(run => overlapOf(shownRange(run, source), change) > 0))
-      // Adding a step numbers the ones after it anew.
-      .filter(change => !/^\d+[.)]?$/.test(source.slice(change.start, change.end)))
       .map(change => smallestAround(change, blocks)),
   )
 

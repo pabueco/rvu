@@ -9,7 +9,7 @@ import type NewCommentComponent from '~/components/documents/NewComment.vue'
 import type ReaderComponent from '~/components/documents/Reader.vue'
 import type SelectionMenuComponent from '~/components/documents/SelectionMenu.vue'
 import { localImageMarkdown } from '@core/compose/attachments'
-import type { CommentPlace } from '@core/documents/comments'
+import { NEW_COMMENT_ID, type CommentPlace } from '@core/documents/comments'
 import type { MarkedComment } from '~/lib/documentAnnotations'
 import type { PickedWords } from '~/platform/documentSelection'
 import { boot, type App } from './harness/driver'
@@ -606,6 +606,46 @@ describe('commenting on documents', () => {
     // Their offsets mean nothing in another text.
     await page.setProps({ text: 'New. Steps for login.' })
     expect(page.findComponent(Menu).exists()).toBe(false)
+  })
+
+  it('keeps the cursor in a card between the blocks when the text around it changes', async () => {
+    const { app } = await worldWithPlanShown()
+    const text = (await import('~/components/documents/CommentedText.vue')) as {
+      default: typeof CommentedTextComponent
+    }
+    stubResizeObserver()
+    const htmlWith = (words: string) =>
+      `<p>${words}</p><div class="doc-inline-comments" data-comments="${NEW_COMMENT_ID}"></div>`
+    const page = mount(text.default, {
+      attachTo: document.body,
+      props: {
+        documentId: 'd1',
+        text: 'Steps.',
+        html: htmlWith('Steps.'),
+        title: 'Plan',
+        facts: '',
+        comments: [{ id: NEW_COMMENT_ID, places: [] }],
+        changeBands: [],
+      },
+      global: {
+        stubs: {
+          DocumentsCommentById: defineComponent(
+            () => () => h('div', { contenteditable: 'true', tabindex: 0 }, 'A thought'),
+          ),
+        },
+      },
+    })
+    onTestFinished(() => page.unmount())
+    await app.passTime(10)
+    const editor = document.querySelector<HTMLElement>('[contenteditable]')!
+    editor.focus()
+    window.getSelection()!.collapse(editor.firstChild, 2)
+
+    await page.setProps({ text: 'New steps.', html: htmlWith('New steps.') })
+    await app.passTime(10)
+
+    expect(document.activeElement).toBe(editor)
+    expect(window.getSelection()).toMatchObject({ focusNode: editor.firstChild, focusOffset: 2 })
   })
 
   it('keeps what was typed into a comment when its card goes and comes back', async () => {

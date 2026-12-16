@@ -12,39 +12,50 @@ interface Replacement {
 const linesOf = (text: string) => text.split(/(?<=\n)/)
 const wordsOf = (text: string) => text.match(/\s+|[\p{L}\p{M}\p{N}_]+|[^\s]/gu) ?? []
 
-/** Whitespace only says how the text is laid out. Compared as it is, wrapping a line elsewhere would read as moving a word. */
-const isSameWord = (a: string, b: string) => a === b || !(a.trim() || b.trim())
+/** Dropping a step numbers the ones after it anew, which are still the same steps. */
+const withoutStepNumber = (line: string) => line.replace(/^(\s*)\d+(?=[.)]\s)/, '$1')
 
-/** What's replaced from one list of pieces to the other, each stretch as one. `offset` is where the first piece starts. */
+/** Whitespace only says how the text is laid out. Compared as it is, wrapping a line elsewhere would read as moving a word. */
+const withoutLayout = (word: string) => word.trim()
+
+/**
+ * What's replaced from one list of pieces to the other: pieces that differ in a row as one, and a piece that differs
+ * only in what `comparedAs` leaves out on its own. `offset` is where the first piece starts.
+ */
 function replacementsIn(
   before: string[],
   after: string[],
-  isSame: (a: string, b: string) => boolean,
+  comparedAs: (piece: string) => string,
   offset = 0,
 ): Replacement[] {
   const replacements: Replacement[] = []
   let at = offset
   let beforeIndex = 0
   let afterIndex = 0
+  let open: Replacement | null = null
 
-  const take = (removed: string, added: string) => {
-    const start = at
-    at += removed.length
-    if (removed === added) return
+  for (const { added, removed, count } of diffArrays(before.map(comparedAs), after.map(comparedAs))) {
+    const olds = added ? [] : before.slice(beforeIndex, beforeIndex + count)
+    const news = removed ? [] : after.slice(afterIndex, afterIndex + count)
+    beforeIndex += olds.length
+    afterIndex += news.length
 
-    const last = replacements.at(-1)
-    if (last?.to === start) {
-      last.to = at
-      last.insert += added
-    } else {
-      replacements.push({ from: start, to: at, insert: added })
+    if (added || removed) {
+      if (!open) {
+        open = { from: at, to: at, insert: '' }
+        replacements.push(open)
+      }
+      at += olds.join('').length
+      open.to = at
+      open.insert += news.join('')
+      continue
     }
-  }
 
-  for (const { added, removed, count } of diffArrays(before, after, { comparator: isSame })) {
-    // Pieces that count as the same can still differ in their whitespace.
-    for (let i = 0; i < count; i++) {
-      take(added ? '' : before[beforeIndex++]!, removed ? '' : after[afterIndex++]!)
+    open = null
+    for (const [index, old] of olds.entries()) {
+      const insert = news[index]!
+      if (old !== insert) replacements.push({ from: at, to: at + old.length, insert })
+      at += old.length
     }
   }
   return replacements
@@ -72,17 +83,19 @@ function joinAcrossSpaces(replacements: Replacement[], before: string): Replacem
  * little in common takes too long.
  */
 export function textChanges(before: string, after: string): ChangeSet {
-  const lines = replacementsIn(linesOf(before), linesOf(after), (a, b) => a === b)
+  const lines = replacementsIn(linesOf(before), linesOf(after), withoutStepNumber)
   const words = lines.flatMap(({ from, to, insert }) =>
-    replacementsIn(wordsOf(before.slice(from, to)), wordsOf(insert), isSameWord, from),
+    joinAcrossSpaces(replacementsIn(wordsOf(before.slice(from, to)), wordsOf(insert), withoutLayout, from), before),
   )
 
   // By default CodeMirror counts `\r\n` as one character, which would shift every offset after it.
-  return ChangeSet.of(joinAcrossSpaces(words, before), before.length, '\n')
+  return ChangeSet.of(words, before.length, '\n')
 }
 
 /** Inside replaced words, it goes to their far edge, so the range takes in what replaced them. */
-function carry(at: number, side: 1 | -1, changes: ChangeSet): number {
+function carry(offset: number, side: 1 | -1, changes: ChangeSet): number {
+  // Places saved before comments were carried can lie beyond the text, which `mapPos` throws on.
+  const at = Math.min(offset, changes.length)
   const isReplaced = changes.mapPos(at, side, MapMode.TrackDel) === null
   return changes.mapPos(at, isReplaced ? -side : side)
 }
@@ -101,14 +114,20 @@ const unwrapped = (text: string) => text.trim().replace(/\s+/g, ' ')
 /** Whether two texts read the same, however their lines are wrapped. */
 export const sameWords = (a: string, b: string): boolean => unwrapped(a) === unwrapped(b)
 
+/** The number of a step, which changes when one before it is added or dropped. */
+function isStepNumber(text: string, start: number, end: number): boolean {
+  const lineBefore = text.slice(text.lastIndexOf('\n', start - 1) + 1, start)
+  return !lineBefore.trim() && /^\d+[.)]\s$/.test(text.slice(start, end + 2))
+}
+
 /** What to mark in `after`. An empty range is where words were removed inside a line. */
 export function changesToMark(before: string, after: string): SourceRange[] {
   const ranges: SourceRange[] = []
 
-  textChanges(before, after).iterChanges((fromBefore, toBefore, fromAfter, toAfter) => {
+  const mark = (fromBefore: number, toBefore: number, fromAfter: number, toAfter: number) => {
     const removed = before.slice(fromBefore, toBefore)
     const added = after.slice(fromAfter, toAfter)
-    if (sameWords(removed, added)) return
+    if (sameWords(removed, added) || isStepNumber(after, fromAfter, toAfter)) return
 
     const words = added.trim()
     if (words) {
@@ -117,8 +136,11 @@ export function changesToMark(before: string, after: string): SourceRange[] {
       return
     }
 
-    const isWholeLines = removed.endsWith('\n')
+    const isWholeLines = removed.endsWith('\n') && (fromBefore === 0 || before[fromBefore - 1] === '\n')
     if (!isWholeLines) ranges.push({ start: fromAfter, end: fromAfter })
-  })
+  }
+
+  // One by one, as a dropped step and the next one's number are otherwise one change.
+  textChanges(before, after).iterChanges(mark, true)
   return ranges
 }

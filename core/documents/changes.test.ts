@@ -75,6 +75,21 @@ describe('carryRange', () => {
     expect(later.start).toBe(later.end)
   })
 
+  it('tells the steps of a list apart when one of them is dropped', () => {
+    const before = '1. Create the table\n2. Add the route\n3. Test the route\n4. Write the docs\n'
+    const after = '1. Create the table\n2. Test the route\n3. Write the docs\n'
+
+    expect(carried(before, after, 'Create the table')).toBe('Create the table')
+    expect(carried(before, after, 'Add the route')).toBe('')
+    expect(carried(before, after, '2. Add the route')).toBe('')
+    expect(carried(before, after, 'Test the route')).toBe('Test the route')
+    expect(carried(before, after, 'Write the docs')).toBe('Write the docs')
+  })
+
+  it('takes a place from beyond the text to its end', () => {
+    expect(carryRange({ start: 4, end: 500 }, textChanges('One two', 'One two three'))).toEqual({ start: 4, end: 7 })
+  })
+
   it('counts Windows line breaks as they are', () => {
     expect(carried('Redis.\r\n', 'New.\r\n\r\nRedis.\r\n', 'Redis')).toBe('Redis')
   })
@@ -99,6 +114,30 @@ describe('changesToMark', () => {
       'Admins and the export bot are',
       '.',
     ])
+  })
+
+  it.each([
+    ['a paragraph', 'It is in one file. It is easy to find.\n\nNext.\n', 'It is in one file.\n\nNext.\n', 18],
+    ['a wrapped paragraph', 'It is in one file. It is\neasy to find.\n\nNext.\n', 'It is in one file.\n\nNext.\n', 18],
+    ['a list item', '- Cache it, maybe in Redis\n- Test it\n', '- Cache it\n- Test it\n', 10],
+  ])('finds where the end of %s was removed', (_block, before, after, end) => {
+    expect(changesToMark(before, after)).toEqual([{ start: end, end }])
+  })
+
+  it.each([
+    ['the first', 'One.\n2. Two.\n3. Three.\n', '1. Two.\n2. Three.\n'],
+    ['a middle', 'One.\n2. Two.\n3. Three.\n', '1. One.\n2. Three.\n'],
+    ['the last', 'One.\n2. Two.\n3. Three.\n', '1. One.\n2. Two.\n'],
+  ])('finds nothing when %s step of a list is dropped', (_which, before, after) => {
+    expect(changesToMark(`1. ${before}`, after)).toEqual([])
+  })
+
+  it('finds a number that isn’t a step’s', () => {
+    const after = 'Wait 20 seconds.\n12 in a row.\n'
+
+    expect(
+      changesToMark('Wait 10 seconds.\n11 in a row.\n', after).map(range => after.slice(range.start, range.end)),
+    ).toEqual(['20', '12'])
   })
 
   it.each([

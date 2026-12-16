@@ -15,6 +15,8 @@ mockNuxtImport('useToast', () => fake.useToast)
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime('2026-01-01T00:00:00Z')
+  // An app opens in the background. jsdom's document keeps the focus once any test has focused something.
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false)
 })
 
 afterEach(() => {

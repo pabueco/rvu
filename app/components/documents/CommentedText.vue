@@ -63,6 +63,29 @@ const shownChangeBands = computed(() =>
 /** Where each card goes between the blocks. Rendering the text anew replaces them, and the cards move along. */
 const inlineSlots = shallowRef(new Map<string, Element>())
 
+/** The focus in a card between the blocks, with the cursor in its editor, to put back once the card has moved. */
+function cardFocus(): (() => void) | null {
+  const focused = document.activeElement
+  if (!(focused instanceof HTMLElement) || !focused.closest('.doc-inline-comments')) return null
+
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = window.getSelection()!
+  return () => {
+    focused.focus({ preventScroll: true })
+    if (anchorNode && focusNode)
+      window.getSelection()!.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset)
+  }
+}
+
+// A card leaves the page with the old text and loses the focus, before it's put into the new one.
+watch(
+  () => props.html,
+  async () => {
+    const putBack = cardFocus()
+    await nextTick()
+    putBack?.()
+  },
+)
+
 // After rendering, so the text's new marks are on the page.
 watch(
   [article, () => props.html],
