@@ -52,7 +52,7 @@ import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type FindingComponent from '~/components/agent/Finding.vue'
 import type PartComponent from '~/components/agent/Part.vue'
 import type QuestionDetailComponent from '~/components/agent/QuestionDetail.vue'
-import { createWorld, setWorld, type World } from './world'
+import { addSettingToDb, createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
 export const SIZE_BOUNDS = { UI_ZOOM, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH }
@@ -896,6 +896,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   // A fresh module graph, so module-level state starts over as it does when the app opens.
   vi.resetModules()
   setWorld(world)
+  if (world.defaultActionsAdded) await addSettingToDb(world, 'defaultActionsAdded', true)
 
   // The window outlives the module graph, so every listener the app adds, at boot or later,
   // is taken off again on shutdown. Restoring the spy forgets what it recorded, so this runs once.

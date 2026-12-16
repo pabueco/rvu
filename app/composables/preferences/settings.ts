@@ -152,6 +152,8 @@ export const notificationsPreference = persistedSetting('notifications', DEFAULT
   fromStored: stored => ({ ...DEFAULT_NOTIFICATION_SETTINGS, ...stored }),
 })
 export const actionsPreference = persistedSetting<Action[]>('actions', [], { fromStored: storedActions })
+/** Review and Explain came once, so deleting them is for good. */
+export const defaultActionsAddedPreference = persistedSetting('defaultActionsAdded', false)
 /** Whether the run panel is open on every PR. A run in a terminal opens it for its PR on its own. */
 export const runPanelOpenPreference = persistedSetting('runPanelOpen', false)
 /** The Agent tab's last segment, which every PR opens on. */

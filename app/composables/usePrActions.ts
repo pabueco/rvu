@@ -20,7 +20,9 @@ import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
+import { DEFAULT_ACTIONS } from '~/lib/actionPresets'
 import { errorText } from '~/lib/errorText'
+import { defaultActionsAddedPreference } from './preferences/settings'
 import { useActionRuns, type LaunchOptions } from './useActionRuns'
 import { useAgentFindings } from './useAgentFindings'
 import { useAgentRuns, type FolderSetup } from './useAgentRuns'
@@ -29,6 +31,7 @@ import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { resetWaitingActions, startKey, useWaitingActions } from './useWaitingActions'
 import { useWorktrees } from './useWorktrees'
+import { whenReady } from './workspace/services'
 
 /**
  * The starts whose run isn't listed yet, by PR and action, each with the id its run gets: finding the
@@ -95,8 +98,30 @@ function inputFor(
 
 const codeRead = ({ base, head, own }: FolderSetup): CodeVersion => ({ base, head, snapshot: own })
 
+/** Once, for new and existing users alike, beside the actions they have. */
+async function addDefaultActions() {
+  await defaultActionsAddedPreference.load()
+  if (defaultActionsAddedPreference.ref.value) return
+
+  const { actions, setActions } = usePreferences()
+  const added = DEFAULT_ACTIONS.map(action => ({ ...action, id: crypto.randomUUID(), repos: null }))
+  await setActions([...actions.value, ...added])
+  await defaultActionsAddedPreference.set(true)
+}
+
+let initialized = false
+
+function init() {
+  if (initialized) return
+  initialized = true
+  // Started first, as they load the saved actions.
+  useActionRuns()
+  whenReady(addDefaultActions)
+}
+
 /** What can run on a PR, and the one way to start it. */
 export function usePrActions() {
+  init()
   const { actions, agents, defaultAgentId, checkouts } = usePreferences()
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { findingOf, findingsOf, textForAgent } = useAgentFindings()

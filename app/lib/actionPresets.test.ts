@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { validateAction } from '@core/actions/action'
-import { ACTION_PRESETS } from './actionPresets'
+import { ACTION_PRESETS, DEFAULT_ACTIONS } from './actionPresets'
 
-const [address, test, checkOut] = ACTION_PRESETS.map(preset => preset.action)
+const [review, explain, address, test, checkOut] = ACTION_PRESETS.map(preset => preset.action)
 
 describe('ACTION_PRESETS', () => {
   it('offers these, and each can be saved as it is', () => {
     expect(ACTION_PRESETS.map(preset => preset.action.name)).toEqual([
+      'Review',
+      'Explain this PR',
       'Address comments',
       'Test',
       'Check out with Claude',
@@ -15,6 +17,20 @@ describe('ACTION_PRESETS', () => {
     for (const { action } of ACTION_PRESETS) {
       expect(validateAction({ ...action, id: action.name, repos: null })).toBeNull()
     }
+  })
+
+  it('reviews and explains with the default agent, in the background, and gives everyone these two', () => {
+    for (const action of [review, explain]) {
+      expect(action).toMatchObject({
+        does: 'prompt',
+        mode: 'background',
+        takesItems: false,
+        agentId: null,
+        checksOutPr: false,
+      })
+    }
+
+    expect(DEFAULT_ACTIONS).toEqual([review, explain])
   })
 
   it('addresses the ticked comments with a prompt', () => {
@@ -34,7 +50,7 @@ describe('ACTION_PRESETS', () => {
   it('names no variable in a prompt', () => {
     const prompts = ACTION_PRESETS.flatMap(({ action }) => (action.does === 'prompt' ? [action.prompt] : []))
 
-    expect(prompts).toHaveLength(2)
+    expect(prompts).toHaveLength(4)
     for (const prompt of prompts) expect(prompt).not.toContain('RVU_')
   })
 })

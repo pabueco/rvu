@@ -3,11 +3,11 @@ import type { Agent } from '@core/agents/agent'
 import type { ToolReply } from '@core/agents/mcp'
 import type { CodeVersion } from '@core/agents/references'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { fileChange, me, promptAction } from '@core/testing/builders'
+import { fileChange, me, pr, promptAction, snapshot } from '@core/testing/builders'
 import { describe, expect, it, vi } from 'vitest'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
-import type { App } from './harness/driver'
-import type { World } from './harness/world'
+import { boot, type App } from './harness/driver'
+import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
 const PR_FOLDER = '/src/r-1'
 const RVUS_COPY = '/data/worktrees/o/r/1'
@@ -730,5 +730,40 @@ describe('a prompt in the background', () => {
 
     expect(runOf(reloaded, silent).status).toBe('failed')
     expect(runOf(reloaded, reporting).status).toBe('succeeded')
+  })
+})
+
+describe('Review and Explain', () => {
+  /** A start of the app that hasn't added them yet, for someone with an action of their own. */
+  async function openBefore() {
+    const world = createWorld()
+    world.defaultActionsAdded = false
+    world.github.seed(snapshot(pr(1)))
+    await addRepoToDb(world, 'o/r')
+    await addSettingToDb(world, 'actions', [count])
+    const app = await boot(world)
+    await app.defineAgents([claude])
+    return app
+  }
+
+  const names = (app: App) => app.actionsOn(1).map(({ name }) => name)
+
+  it("the two come once, beside the user's own actions", async () => {
+    const app = await openBefore()
+    expect(app.actionsOn(1)).toEqual([
+      { name: 'Count', going: false, problem: null },
+      { name: 'Explain this PR', going: false, problem: null },
+      { name: 'Review', going: false, problem: null },
+    ])
+
+    expect(names(await app.restart())).toEqual(['Count', 'Explain this PR', 'Review'])
+  })
+
+  it('one that was deleted stays gone after a restart', async () => {
+    const app = await openBefore()
+    const { usePreferences } = await import('~/composables/usePreferences')
+    await app.defineActions(usePreferences().actions.value.filter(({ name }) => name !== 'Review'))
+
+    expect(names(await app.restart())).toEqual(['Count', 'Explain this PR'])
   })
 })
