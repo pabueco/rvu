@@ -162,6 +162,8 @@ An action in the `actions` setting is either a shell command or a prompt for an 
 
 **The PR as variables, never as text.** The checkout is usually on some other branch, so a command can't work out which PR it runs on by itself. Every run gets `RVU_*` variables from `core/actions/env.ts`, and the command text runs exactly as written. A branch name is other people's text and may contain `$(…)`, but a shell never runs an expanded variable as code, so there's no injection by construction, and `"$NAME"` reads the same in every shell.
 
+**One way to start a run.** `workspace/runProcess.ts` starts every process, in a PTY for actions or with the prompt on stdin for questions and reviews. It writes the run's folder, opens the run's own address for rvu's tools and closes it when the run ends. An action's address offers no tools yet, but a command that starts an agent can already pass it on. What a run means, its record and its news, stays in `useActionRuns` and `useAgentRuns`.
+
 **Where a run happens.** In the PR's worktree, from `folderOf` in `useWorktrees` (see Worktrees), and otherwise in the configured checkout.
 
 **The login environment.** An app opened from Finder gets launchd's minimal environment, which lacks what mise, nvm or `AWS_PROFILE` set up. `shell_env.rs` asks the login shell once, the way VS Code does: `$SHELL -l -i -c` prints a marker and then `env -0`, so rc-file noise before the marker is skipped and NUL separators keep values with newlines whole. It has a 10 s timeout and falls back to the app's own environment with the usual tool folders on `PATH`. Commands then run in a plain `$SHELL -c`, which skips the rc files' time on every run. That's also why aliases aren't loaded.

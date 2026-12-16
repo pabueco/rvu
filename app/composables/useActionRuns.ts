@@ -1,5 +1,5 @@
 import type { Action } from '@core/actions/action'
-import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
+import { BACKGROUND_ENV } from '@core/actions/env'
 import {
   endRun,
   failedToStart,
@@ -20,7 +20,7 @@ import { groupByStackAndPr } from '@core/views/threadGroups'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
 import { errorText } from '~/lib/errorText'
-import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
+import { onRunEnded, runCancel, runsList, runsPrune, type RunEnded } from '~/platform/runs'
 import { nowIso } from '~/lib/time'
 import { actionsPreference, runPanelCollapsedPreference } from './preferences/settings'
 import { allReviews } from './useAgentReviews'
@@ -30,6 +30,7 @@ import { usePreferences } from './usePreferences'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
+import { processEnded, startProcess } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 const {
@@ -141,6 +142,8 @@ async function clearFinished(prKey: string) {
 }
 
 async function onEnded({ runId, exitCode, signal }: RunEnded) {
+  await processEnded(runId)
+
   const run = findRun(runId)
   if (!run || !isRunning(run)) return
 
@@ -287,17 +290,19 @@ export function useActionRuns() {
     }
     reveal(run)
     try {
-      const cwd = await folderOf(pr)
-      if (!cwd) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
-      await save([{ ...run, folder: cwd }])
-      const { cols, rows } = lastTerminalSize()
-      await runStart({
+      const folder = await folderOf(pr)
+      if (!folder) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
+      await save([{ ...run, folder }])
+      await startProcess({
         runId: run.id,
+        pr,
         command: run.command,
-        cwd,
-        env: { ...prEnv(pr), ...(run.mode === 'background' ? BACKGROUND_ENV : {}) },
-        cols,
-        rows,
+        folder,
+        sessionId: crypto.randomUUID(),
+        tools: [],
+        files: {},
+        env: run.mode === 'background' ? BACKGROUND_ENV : {},
+        input: { kind: 'terminal', ...lastTerminalSize() },
       })
     } catch (e) {
       await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])

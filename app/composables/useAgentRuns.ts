@@ -1,25 +1,19 @@
-import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
+import { BACKGROUND_ENV } from '@core/actions/env'
 import { changedLines, type ChangedLines } from '@core/agents/diff'
-import { mcpConfig, reportedSession, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { reportedSession, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import type { RegionInput, RegionSource, Version } from '@core/agents/regions'
 import { prDataFiles, type PrData } from '@core/agents/runFolder'
-import { agentEnv } from '@core/agents/variables'
 import type { FileChange } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
 import {
   agentRunCancel,
-  agentRunDirWrite,
   agentRunOutput,
   agentRunsPrune,
-  agentRunStart,
   agentSnapshot,
   agentWorktreePrepare,
   agentWorktreeRemove,
   agentWorktreesList,
-  mcpClose,
-  mcpOpen,
-  mcpPort,
   mcpReply,
   onAgentRunEnded,
   onMcpCall,
@@ -30,6 +24,7 @@ import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
+import { processEnded, startProcess } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 /** Where a run works, at which head, and the diff from the merge base. */
@@ -70,7 +65,6 @@ export interface AgentLaunch {
 /** A run this page started that hasn't ended. */
 interface LiveRun {
   prKey: string
-  token: string
   sessionId: string
   onCall: AgentLaunch['onCall']
   onSession: AgentLaunch['onSession']
@@ -116,12 +110,6 @@ function onWorktree<T>(prKey: string, call: () => Promise<T>): Promise<T> {
 }
 
 export const needsCheckout = (repo: string) => `Needs a local checkout of ${repo}`
-
-/** 32 random bytes as hex: the run's MCP URL is all an agent needs to call rvu's tools. */
-function newToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-}
 
 /**
  * Prepares the PR's worktree, has `build` say what to run there, and starts it. Throws an Error whose
@@ -211,50 +199,41 @@ function prData({ pr, files }: RunSetup): PrData {
 /** True once the process started; false when the run was no longer wanted. */
 async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean> {
   const { runId, pr } = setup
-  const token = newToken()
-  const mcpUrl = `http://127.0.0.1:${await mcpPort()}/mcp/${token}`
-  const runDir = await agentRunDirWrite(runId, {
-    ...prDataFiles(prData(setup)),
-    ...launch.files,
-    'mcp.json': mcpConfig(mcpUrl),
-  })
-  await mcpOpen(token, runId, launch.tools)
 
-  if (!launch.onStart()) {
-    await mcpClose(token)
-    return false
+  function onStart(): boolean {
+    if (!launch.onStart()) return false
+
+    // Before it starts, so neither its first call nor a quick end can come too early.
+    live.set(runId, {
+      prKey: pr.key,
+      sessionId: launch.sessionId,
+      onCall: launch.onCall,
+      onSession: launch.onSession,
+      onEnd: launch.onEnd,
+      sessionHeard: false,
+      stopping: false,
+    })
+    return true
   }
 
-  // Before it starts, so neither its first call nor a quick end can come too early.
-  live.set(runId, {
-    prKey: pr.key,
-    token,
-    sessionId: launch.sessionId,
-    onCall: launch.onCall,
-    onSession: launch.onSession,
-    onEnd: launch.onEnd,
-    sessionHeard: false,
-    stopping: false,
-  })
   try {
-    await agentRunStart({
+    return await startProcess({
       runId,
+      // The worktree's head, which is the PR's only when no other run held it, or the snapshot.
+      pr: { ...pr, headOid: setup.head },
       command: launch.command,
-      cwd: setup.worktree,
-      env: {
-        // The worktree's head, which is the PR's only when no other run held it, or the snapshot.
-        ...prEnv({ ...pr, headOid: setup.head }),
-        ...BACKGROUND_ENV,
-        ...agentEnv({ sessionId: launch.sessionId, mcpUrl, mcpConfig: `${runDir}/mcp.json`, runDir }),
-      },
-      stdin: launch.prompt(runDir),
+      folder: setup.worktree,
+      sessionId: launch.sessionId,
+      tools: launch.tools,
+      files: { ...prDataFiles(prData(setup)), ...launch.files },
+      env: BACKGROUND_ENV,
+      input: { kind: 'stdin', text: launch.prompt },
+      onStart,
     })
   } catch (e) {
     live.delete(runId)
-    await mcpClose(token)
     throw e
   }
-  return true
 }
 
 async function stopRun(runId: string): Promise<void> {
@@ -318,7 +297,7 @@ async function onEnded({ runId, exitCode }: RunEnded) {
 
   live.delete(runId)
   release(run.prKey)
-  await mcpClose(run.token)
+  await processEnded(runId)
   run.onEnd({ exitCode, stopped: run.stopping })
   cleanUpWorktrees()
 }
@@ -351,14 +330,18 @@ const closedPrs = computed(() =>
     .join(' '),
 )
 
-/** Keeps the run folders of every stored question and review, and deletes the rest. */
+/** Keeps the run folders of every stored question, review and action run, and deletes the rest. */
 async function pruneRuns() {
   const { store } = services()
-  const [conversations, reviews] = await Promise.all([store.listConversations(), store.listReviews()])
+  const [conversations, reviews, actionRuns] = await Promise.all([
+    store.listConversations(),
+    store.listReviews(),
+    store.listRuns(),
+  ])
   const turns = conversations.flatMap(conversation => conversation.turns)
   const turnRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
 
-  await agentRunsPrune([...turnRuns, ...reviews.map(review => review.runId)])
+  await agentRunsPrune([...turnRuns, ...reviews.map(review => review.runId), ...actionRuns.map(run => run.id)])
 }
 
 async function listen() {
@@ -378,7 +361,7 @@ function init() {
   whenReady(listen)
 }
 
-/** How an agent's run happens: the worktree, the run folder, the MCP token and the process. */
+/** How an agent's run happens: the worktree, what its run folder says, its tool calls and its end. */
 export function useAgentRuns() {
   init()
   return {

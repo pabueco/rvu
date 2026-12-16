@@ -56,7 +56,7 @@ export const agentRunCancel = (runId: string): Promise<void> => invoke('agent_ru
 /** The last part of what the run printed, decoded with replacement characters. */
 export const agentRunOutput = (runId: string): Promise<string> => invoke('agent_run_output', { runId })
 
-/** Deletes the logs and run folders of every agent run not in `keep`. */
+/** Deletes the agents' logs and every run's folder, except of the runs in `keep`. */
 export const agentRunsPrune = (keep: string[]): Promise<void> => invoke('agent_runs_prune', { keep })
 
 /** Writes the files into the run's folder, and gives the folder's path. */

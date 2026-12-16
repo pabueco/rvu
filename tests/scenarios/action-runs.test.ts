@@ -73,6 +73,20 @@ describe('starting a run', () => {
     const run = await start(app, 'test')
 
     expect(run).toMatchObject({ status: 'failed', error: 'The folder is gone' })
+    expect(world.agents.open.size).toBe(0)
+  })
+
+  it("gives every action an address for rvu's tools, for as long as it runs", async () => {
+    const { app, world } = await openApp()
+    const run = await start(app, 'test')
+    const { env } = world.runs.started[0]!
+    expect([...world.agents.open.values()]).toEqual([{ runId: run.id, tools: [] }])
+    expect(env.RVU_MCP_CONFIG).toContain(run.id)
+    expect(env.RVU_SESSION_ID).toBeTruthy()
+
+    world.runs.end(run.id, 0)
+    await app.settle()
+    expect(world.agents.open.size).toBe(0)
   })
 
   it('starting an action already running on that PR shows it instead of starting another', async () => {
@@ -208,6 +222,17 @@ describe('after a restart', () => {
     const restarted = await boot(world)
 
     expect(restarted.runs()).toEqual([expect.objectContaining({ id: run.id, status: 'failed', unread: true })])
+  })
+
+  it('a finished run in the history keeps its folder', async () => {
+    const { app, world } = await openApp()
+    const run = await start(app, 'test')
+    world.runs.end(run.id, 0)
+    await app.settle()
+
+    await app.restart()
+
+    expect(world.agents.pruned.at(-1)).toContain(run.id)
   })
 
   it('old runs are pruned and their logs deleted', async () => {

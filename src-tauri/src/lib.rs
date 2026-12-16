@@ -404,7 +404,7 @@ async fn agent_run_output(runs: State<'_, AgentRuns>, run_id: String) -> Result<
     runs.0.output(&run_id, agent_runs::OUTPUT_TAIL)
 }
 
-/// Deletes the logs and run folders of every agent run not in `keep`.
+/// Deletes the agents' logs and every run's folder, except of the runs in `keep`.
 #[tauri::command]
 async fn agent_runs_prune(
     runs: State<'_, AgentRuns>,
