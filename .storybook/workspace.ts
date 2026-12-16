@@ -6,7 +6,7 @@ import type { Conversation } from '@core/agents/conversation'
 import type { Finding } from '@core/agents/findings'
 import type { Review } from '@core/agents/review'
 import type { MentionableUser } from '@core/compose/editing'
-import type { DocumentComment } from '@core/documents/comments'
+import type { DocumentComment, DocumentRound } from '@core/documents/comments'
 import type { DocumentEntry } from '@core/documents/documents'
 import type { SeenHeads } from '@core/domain/startingPoint'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
@@ -76,6 +76,8 @@ export interface WorkspaceSeed {
   documents?: DocumentEntry[]
   /** The comments on them. */
   documentComments?: DocumentComment[]
+  /** Each document's last round. Its entry needs the same one as its `lastRound`. */
+  documentRounds?: DocumentRound[]
   /** What reading a document answers, by its path. A path without one isn't there. */
   documentTexts?: Record<string, string>
   /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
@@ -135,6 +137,7 @@ export function resetWorkspace() {
   workspace.repoLabels.value = {}
   workspace.documents.value = []
   workspace.documentComments.value = []
+  workspace.documentRounds.value = []
 
   closeDialogs()
   const find = useFind()
@@ -253,6 +256,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.history) answerHistoryWith(seed.history)
   if (seed.documents) workspace.documents.value = seed.documents
   if (seed.documentComments) workspace.documentComments.value = seed.documentComments
+  if (seed.documentRounds) workspace.documentRounds.value = seed.documentRounds
   if (seed.documentTexts) for (const [path, text] of Object.entries(seed.documentTexts)) storyDocuments.set(path, text)
   seed.setup?.()
 }

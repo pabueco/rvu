@@ -24,7 +24,7 @@ import { useEditor } from './useEditor'
 import { useWindowFocus } from './useWindowFocus'
 import { select, stepToDocument } from './workspace/navigation'
 import { services, whenReady } from './workspace/services'
-import { documentComments, documents, selection } from './workspace/state'
+import { documentComments, documentRounds, documents, selection } from './workspace/state'
 
 export type DocumentContent =
   { state: 'loading' } | { state: 'ready'; text: string; modifiedMs: number } | { state: 'error'; message: string }
@@ -94,6 +94,7 @@ async function removeDocument(id: string) {
   await services().store.deleteDocument(id)
   documents.value = documents.value.filter(doc => doc.id !== id)
   documentComments.value = documentComments.value.filter(comment => comment.documentId !== id)
+  documentRounds.value = documentRounds.value.filter(round => round.documentId !== id)
 
   const current = selection.value
   if (current.kind === 'document' && current.id === id) select({ kind: 'folder', id: 'documents' })

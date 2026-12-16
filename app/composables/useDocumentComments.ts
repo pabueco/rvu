@@ -10,6 +10,7 @@ import {
   withBody,
   withPlace,
   type DocumentComment,
+  type DocumentRound,
 } from '@core/documents/comments'
 import { agentFeedback } from '@core/documents/feedback'
 import type { SourceRange } from '@core/documents/sourceText'
@@ -23,7 +24,7 @@ import { useCopy } from './useCopy'
 import { changeDocument, useDocuments } from './useDocuments'
 import { usePreferences } from './usePreferences'
 import { services } from './workspace/services'
-import { documentComments, documents } from './workspace/state'
+import { documentComments, documentRounds, documents } from './workspace/state'
 
 /** The comment whose words and card stand out, or `NEW_COMMENT_ID` for the one being written. */
 const selectedId = ref<string | null>(null)
@@ -61,7 +62,7 @@ function toggleFold(id: string) {
   if (comment) folds.value = { ...folds.value, [id]: !isFolded(comment) }
 }
 
-/** Puts changed or new comments in place of what was there, once they're saved. */
+/** Puts changed or new comments in place of what was there. */
 function publish(changed: DocumentComment[]) {
   const ids = new Set(changed.map(comment => comment.id))
   documentComments.value = [...documentComments.value.filter(comment => !ids.has(comment.id)), ...changed]
@@ -70,6 +71,26 @@ function publish(changed: DocumentComment[]) {
 async function save(comment: DocumentComment) {
   await services().store.saveDocumentComments([comment])
   publish([comment])
+}
+
+/**
+ * Sends the comments copied, as they are now, as the file may have been revised during the copy. Shown before it's
+ * saved, so a revision that lands meanwhile builds on it.
+ */
+async function startRound(started: DocumentRound, copied: DocumentComment[]) {
+  const { documentId, round, copiedAt } = started
+  const entry = entryOf(documentId)
+  if (!entry) return
+
+  const copiedIds = new Set(copied.map(comment => comment.id))
+  const stillUnsent = unsentOf(documentId).filter(comment => copiedIds.has(comment.id))
+  const sent = sentInRound(stillUnsent, round, copiedAt)
+  const sentEntry = { ...entry, lastRound: { round, copiedAt }, unread: false }
+
+  documents.value = documents.value.map(doc => (doc.id === documentId ? sentEntry : doc))
+  documentRounds.value = [...documentRounds.value.filter(other => other.documentId !== documentId), started]
+  publish(sent)
+  await services().store.saveDocumentRound(started, sentEntry, sent)
 }
 
 /** For stories, which each start with nothing selected or folded. */
@@ -186,14 +207,7 @@ export function useDocumentComments() {
     const copied = await copy(feedback, `${plural(comments.length, 'comment')} for round ${round}`, { showText: false })
     if (!copied) return
 
-    const copiedAt = nowIso()
-    const sent = sentInRound(comments, round, copiedAt)
-    const sentEntry = { ...entry, lastRound: { round, copiedAt } }
-    await attempt(async () => {
-      await services().store.saveDocumentRound({ documentId, round, text, copiedAt }, sentEntry, sent)
-      documents.value = documents.value.map(doc => (doc.id === documentId ? sentEntry : doc))
-      publish(sent)
-    }, sendFailed)
+    await attempt(() => startRound({ documentId, round, text, copiedAt: nowIso() }, comments), sendFailed)
   }
 
   async function setShowResolved(documentId: string, shown: boolean) {

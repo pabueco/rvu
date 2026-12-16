@@ -26,6 +26,7 @@ import { runReadyCallbacks, setServices } from './workspace/services'
 import {
   arrivedAt,
   documentComments,
+  documentRounds,
   documents,
   failure,
   local,
@@ -157,9 +158,22 @@ async function load() {
   await store.pruneClosed(new Date(Date.now() - CLOSED_RETENTION_MS).toISOString())
   publish(await engine.load())
   repos.value = await store.listRepos()
-  documents.value = await store.listDocuments()
-  documentComments.value = await store.listDocumentComments()
+  await loadDocuments(store)
   await restoreLastView()
+}
+
+/**
+ * All at once: setting the documents starts reading their files, and a new text taken without the comments would
+ * leave them behind.
+ */
+async function loadDocuments(store: SqliteStore) {
+  const entries = await store.listDocuments()
+  const comments = await store.listDocumentComments()
+  const rounds = await store.listLastDocumentRounds()
+
+  documentComments.value = comments
+  documentRounds.value = rounds
+  documents.value = entries
 }
 
 /**

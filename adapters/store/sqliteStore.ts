@@ -407,10 +407,27 @@ export class SqliteStore implements Store {
     await this.db.batch(comments.map(saveDocumentComment))
   }
 
+  /** At once, so the places and the text they point into never part. */
+  async saveDocumentRevision(document: DocumentEntry, comments: DocumentComment[]) {
+    await this.db.batch([saveDocument(document), ...comments.map(saveDocumentComment)])
+  }
+
   async deleteDocumentComment(documentId: string, id: string) {
     await this.db.batch([
       { sql: 'DELETE FROM document_comment WHERE document_id = ? AND id = ?', params: [documentId, id] },
     ])
+  }
+
+  /** Each document's newest. */
+  async listLastDocumentRounds(): Promise<DocumentRound[]> {
+    const rows = await this.db.select(
+      `SELECT document_id, round, data FROM document_round AS r
+       WHERE round = (SELECT MAX(round) FROM document_round WHERE document_id = r.document_id)`,
+    )
+    return rows.map(r => {
+      const rest = JSON.parse(String(r.data)) as Omit<DocumentRound, 'documentId' | 'round'>
+      return { documentId: String(r.document_id), round: Number(r.round), ...rest }
+    })
   }
 
   /** At once: the round's text, the document with it as its last round, and the comments now sent. */

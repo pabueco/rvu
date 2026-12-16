@@ -581,6 +581,34 @@ describe('SqliteStore', () => {
     expect(await documentRounds()).toEqual([{ documentId: 'd1', round: 1, data: { text: '# Plan', copiedAt } }])
   })
 
+  it('lists each document’s newest round', async () => {
+    const roundOf = (documentId: string, round: number, text: string) => ({
+      documentId,
+      round,
+      text,
+      copiedAt: `2026-12-14T12:0${round}:00Z`,
+    })
+    const rounds = [roundOf('d1', 1, 'First'), roundOf('d1', 2, 'Second'), roundOf('d2', 1, 'Other')]
+    for (const round of rounds) await store.saveDocumentRound(round, document(round.documentId), [])
+
+    const last = await store.listLastDocumentRounds()
+
+    expect(last).toHaveLength(2)
+    expect(last).toEqual(expect.arrayContaining([rounds[1], rounds[2]]))
+  })
+
+  it('saves a revision’s document and comments together', async () => {
+    await store.saveDocument(document('d1'))
+    await store.saveDocumentComments([documentComment('d1', 'c1'), documentComment('d1', 'c2')])
+    const revised = { ...document('d1'), seenText: 'New.\n\n# Plan', unread: true }
+    const moved = { ...documentComment('d1', 'c1'), body: 'Moved' }
+
+    await store.saveDocumentRevision(revised, [moved])
+
+    expect(await store.listDocuments()).toEqual([revised])
+    expect(await store.listDocumentComments()).toEqual(expect.arrayContaining([moved, documentComment('d1', 'c2')]))
+  })
+
   it('deletes a document with its comments and rounds, and nothing of another one', async () => {
     const copiedAt = '2026-12-14T12:00:00Z'
     for (const id of ['d1', 'd2']) {
