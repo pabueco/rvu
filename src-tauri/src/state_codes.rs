@@ -59,7 +59,7 @@ impl StateCodes {
                     }
                 }
                 (_, ESC) => Reading::Escape,
-                (Reading::Escape, b']') => Reading::Command(Vec::new()),
+                (Reading::Escape | Reading::CommandEscape(_), b']') => Reading::Command(Vec::new()),
                 _ => Reading::Outside,
             };
         }
@@ -126,5 +126,17 @@ mod tests {
         output.extend(vec![b'a'; 5000]);
         output.extend(b"\x1b]7501;state=done\x1b\\");
         assert_eq!(reader.read(&output), [state("state=done")]);
+    }
+
+    #[test]
+    fn reads_a_code_right_after_a_cut_off_one() {
+        let cut_off_title = b"\x1b]0;cut\x1b]7501;state=done\x1b\\";
+        assert_eq!(
+            StateCodes::default().read(cut_off_title),
+            [state("state=done")]
+        );
+
+        let cut_off_state = b"\x1b]7501;state=wor\x1b]7501;?\x1b\\";
+        assert_eq!(StateCodes::default().read(cut_off_state), [Code::Question]);
     }
 }

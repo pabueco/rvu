@@ -922,8 +922,8 @@ mod tests {
         let dir = temp_dir("question");
         let runs = Runs::new(dir.join("logs"));
         // Raw, as a full-screen program sets it, so the answer arrives without a line break.
-        let command =
-            r"stty raw -echo; printf '\033]7501;?\033\\'; dd bs=1 count=10 2>/dev/null | od -An -c";
+        // It reads what comes in the next second, so a second answer would show too.
+        let command = r"stty raw -echo min 0 time 10; printf '\033]7501;?\033\\'; dd bs=1 count=64 2>/dev/null | od -An -c";
         let ended = start(&runs, spec("question", command, &dir, &[]));
         assert_eq!(
             ended
@@ -933,7 +933,7 @@ mod tests {
             Some(0)
         );
         let log = std::fs::read_to_string(dir.join("logs/question.log")).unwrap();
-        assert!(log.contains("7   5   0   1   ;   ?"), "{log:?}");
+        assert_eq!(log.matches("7   5   0   1   ;   ?").count(), 1, "{log:?}");
 
         let (channel, seen) = collecting_channel();
         runs.attach("question", channel).unwrap();
