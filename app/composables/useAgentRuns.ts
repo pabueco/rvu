@@ -75,7 +75,7 @@ const live = new Map<string, LiveRun>()
 /** Each PR's runs from the start of their prepare until they end or don't start, so its worktree stays still. */
 const reservations = new Map<string, number>()
 
-/** Each PR's last worktree call, so two git commands never work in one worktree at once. */
+/** Each PR's last worktree call: runs get ready in the order they came, and no two git commands work in it at once. */
 const worktreeCalls = new Map<string, Promise<unknown>>()
 
 const runningOn = (prKey: string) => (reservations.get(prKey) ?? 0) > 0
@@ -146,18 +146,14 @@ async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<FolderS
   const checkout = checkouts.value[pr.repo]
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
-  const ownFolder = await ownFolderOf(pr)
-  const { folder, code } = ownFolder
-    ? { folder: ownFolder, code: await codeIn(pr, ownFolder) }
-    : await prepareWorktree(pr, checkout, moveToHead)
-
+  const { folder, own, code } = await onWorktree(pr.key, () => prepareFolder(pr, checkout, moveToHead))
   const { base, head } = code
   const files = await historyOf(pr.repo).diff(base, head)
 
   return {
     pr,
     worktree: folder,
-    own: ownFolder !== null,
+    own,
     base,
     head,
     files,
@@ -192,20 +188,23 @@ async function codeIn(pr: PullRequest, folder: string): Promise<CodeVersion> {
   return { base: await mergeBaseOf(pr, head), head, snapshot: true }
 }
 
-/** rvu's worktree of the PR, at its head unless another run or a session holds it. */
-async function prepareWorktree(
+/**
+ * The viewer's own folder, or else rvu's worktree of the PR, at its head unless another run or a session holds it. All of
+ * it in the run's turn: a later run that's ready sooner would overtake it, and have the worktree moved under it.
+ */
+async function prepareFolder(
   pr: PullRequest,
   checkout: string,
   moveToHead: boolean,
-): Promise<{ folder: string; code: CodeVersion }> {
-  const { path, head } = await onWorktree(pr.key, async () => {
-    // Fetched in its turn: a later run whose commits are there would overtake it, and have the folder moved under it.
-    await ensureCommits(pr, [pr.headOid, pr.baseOid])
-    const moves = moveToHead && !(await hasSessionInCopy(pr.key))
-    return agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moves)
-  })
+): Promise<{ folder: string; own: boolean; code: CodeVersion }> {
+  const ownFolder = await ownFolderOf(pr)
+  if (ownFolder) return { folder: ownFolder, own: true, code: await codeIn(pr, ownFolder) }
 
-  return { folder: path, code: { base: await mergeBaseOf(pr, head), head, snapshot: false } }
+  await ensureCommits(pr, [pr.headOid, pr.baseOid])
+  const moves = moveToHead && !(await hasSessionInCopy(pr.key))
+  const { path, head } = await agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moves)
+
+  return { folder: path, own: false, code: { base: await mergeBaseOf(pr, head), head, snapshot: false } }
 }
 
 /** True once the process started; false when the run was no longer wanted. */

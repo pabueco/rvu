@@ -29,7 +29,15 @@ async function openEditor(action: Action | null, agents: Agent[] = [claude]) {
   onTestFinished(() => wrapper.unmount())
   await app.passTime(200)
 
-  return { editor: editorOn(app), saved: () => usePreferences().actions.value }
+  /** Closes the editor without saving, then opens it on the same again. */
+  async function reopen() {
+    useAppDialogs().actionEdit.value = null
+    await app.passTime(200)
+    useAppDialogs().actionEdit.value = { action }
+    await app.passTime(200)
+  }
+
+  return { editor: editorOn(app), saved: () => usePreferences().actions.value, reopen }
 }
 
 /** What the viewer sees and does in the dialog, by the labels its fields have. */
@@ -129,6 +137,28 @@ describe('the action editor', () => {
         takesItems: false,
         mode: 'background',
       }),
+    ])
+  })
+
+  it('starts a new action from the defaults, whatever was picked for one that was never saved', async () => {
+    const { editor, saved, reopen } = await openEditor(null)
+    await editor.pick('In the background')
+    await editor.pick('Command')
+    await editor.pick('In a terminal')
+    await reopen()
+
+    await editor.type('Name', 'Explain')
+    await editor.type('Prompt', 'Explain this PR')
+    await editor.save('Add')
+    await reopen()
+    await editor.pick('Command')
+    await editor.type('Name', 'Test')
+    await editor.type('Command', 'pnpm test')
+    await editor.save('Add')
+
+    expect(saved()).toMatchObject([
+      { does: 'prompt', mode: 'terminal' },
+      { does: 'command', mode: 'background' },
     ])
   })
 

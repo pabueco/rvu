@@ -222,13 +222,13 @@ export function usePrActions() {
     }
 
     const launchIn = async (folder: string, setup: FolderSetup | null): Promise<string | null> => {
-      const { run, options } = await prepare(folder, setup, action, program, pr, given)
+      const prepared = await prepare(folder, setup, action, program, pr, given)
 
       donePreparing(key)
       // Started directly, it has nothing left to wait for.
       stopWaiting(key)
       // Lists the run before it awaits anything, so it's going from here on.
-      return launch(run, pr, options)
+      return launch(prepared.run, pr, prepared.options)
     }
 
     const prepareAndLaunch = async (): Promise<string | null> => {

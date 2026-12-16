@@ -29,7 +29,8 @@ interface ActionForm {
   repos: string[]
 }
 
-const EMPTY_FORM: ActionForm = {
+/** A new one each time, as the fields write into it. */
+const emptyForm = (): ActionForm => ({
   id: '',
   name: '',
   does: 'prompt',
@@ -40,9 +41,9 @@ const EMPTY_FORM: ActionForm = {
   agentId: null,
   checksOutPr: false,
   repos: [],
-}
+})
 
-const form = ref<ActionForm>({ ...EMPTY_FORM })
+const form = ref(emptyForm())
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
 const saving = ref(false)
@@ -68,10 +69,9 @@ watch(
   actionEdit,
   edit => {
     if (!edit) return
-    form.value = {
-      ...(edit.action ? filledWith(EMPTY_FORM, edit.action) : EMPTY_FORM),
-      repos: [...(edit.action?.repos ?? [])],
-    }
+    form.value = edit.action
+      ? { ...filledWith(emptyForm(), edit.action), repos: [...(edit.action.repos ?? [])] }
+      : emptyForm()
     presetName.value = undefined
   },
   { immediate: true },

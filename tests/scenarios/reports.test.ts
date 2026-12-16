@@ -655,6 +655,25 @@ describe('a prompt in the background', () => {
     expect(world.agents.started[0]!.env.RVU_HEAD_SHA).toBe('h2')
   })
 
+  it("leaves rvu's copy to the first on the viewer's own PR too, however long finding its folder takes", async () => {
+    const { app, world } = await openReview({ mine: true })
+    world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'base', branch: 'main' }])
+    const found = world.git.holdWorktrees()
+    const first = app.runAction('review', 1)
+    await app.settle()
+    // Only the first lookup is slow.
+    world.git.holdWorktrees()()
+    await push(app, 'h2')
+
+    const second = app.runAction('explain', 1)
+    await app.settle()
+    found()
+    await Promise.all([first, second])
+
+    expect(moves(world)).toEqual([true, false])
+    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h1'])
+  })
+
   it('that can’t be prepared says so, and can be started again', async () => {
     const { app, world } = await openReview({ unfetched: ['h1'] })
     world.git.failFetch('fatal: unable to access github.com')
