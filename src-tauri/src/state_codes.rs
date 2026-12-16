@@ -10,8 +10,8 @@ const BEL: u8 = 0x07;
 pub const ANSWER: &[u8] = b"\x1b]7501;?\x1b\\";
 
 /// A longer code is no state, and is dropped, so a stray `ESC ]` can't make a run's
-/// whole output pile up here.
-const MAX_CODE: usize = 4 * 1024;
+/// whole output pile up here. A state's message can hold a whole command.
+const MAX_CODE: usize = 64 * 1024;
 
 #[derive(Debug, PartialEq)]
 pub enum Code {
@@ -120,10 +120,20 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_state_with_a_long_message() {
+        let code = format!("state=blocked:msg={}", "a".repeat(5000));
+        let output = format!("\x1b]7501;{code}\x1b\\");
+        assert_eq!(
+            StateCodes::default().read(output.as_bytes()),
+            [state(&code)]
+        );
+    }
+
+    #[test]
     fn drops_a_code_that_never_ends_and_reads_the_next() {
         let mut reader = StateCodes::default();
         let mut output = b"\x1b]7501;".to_vec();
-        output.extend(vec![b'a'; 5000]);
+        output.extend(vec![b'a'; MAX_CODE]);
         output.extend(b"\x1b]7501;state=done\x1b\\");
         assert_eq!(reader.read(&output), [state("state=done")]);
     }

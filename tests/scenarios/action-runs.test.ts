@@ -90,6 +90,18 @@ describe('starting a run', () => {
     expect(world.agents.open.size).toBe(0)
   })
 
+  it("closes the address also when the run's end can't be saved", async () => {
+    const { app, world } = await openApp()
+    const run = await start(app, 'test')
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    vi.spyOn(world.db, 'batch').mockRejectedValueOnce(new Error('disk full'))
+
+    world.runs.end(run.id, 0)
+    await app.settle()
+
+    expect(world.agents.open.size).toBe(0)
+  })
+
   it('a working run is shown again, unless there is a note or another is asked for', async () => {
     const { app, world } = await openApp()
     const noted = commandAction({ id: 'noted', command: 'say "$RVU_NOTE"' })

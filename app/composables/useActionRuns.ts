@@ -144,9 +144,15 @@ const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : nu
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs and reviews. */
 const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value, news.value))
 
+/** Another PR's run would only take away the terminal on screen. Its own PR selects it on the next visit. */
+function selectIfOnScreen(run: ActionRun) {
+  const onScreen = inActionsFolder.value || useWorkspace().currentPr.value?.key === run.prKey
+  if (onScreen) selectedRunId.value = run.id
+}
+
 /** Selects the run and opens the panel for its PR, which is where it shows outside the Actions folder. */
 function showRun(run: ActionRun) {
-  selectedRunId.value = run.id
+  selectIfOnScreen(run)
   openedFor.value = new Set(openedFor.value).add(run.prKey)
 }
 
@@ -219,7 +225,11 @@ function onState({ runId, code }: RunStateCode) {
 
 async function onEnded(ended: RunEnded) {
   const run = findRun(ended.runId)
-  if (run && isRunning(run)) await recordEnd(run, ended)
+  try {
+    if (run && isRunning(run)) await recordEnd(run, ended)
+  } catch (e) {
+    console.error('Couldn’t save how a run ended', e)
+  }
 
   await processEnded(ended.runId)
 }
@@ -340,7 +350,7 @@ export function useActionRuns() {
       focusRequest.value = { runId: run.id }
       return
     }
-    if (!busy) selectedRunId.value = run.id
+    if (!busy) selectIfOnScreen(run)
     if (!panelOpenFor(run.prKey) && !inActionsFolder.value) {
       toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: () => showRun(run) }] })
     }

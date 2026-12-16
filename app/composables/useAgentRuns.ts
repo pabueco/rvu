@@ -25,7 +25,7 @@ import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
-import { processEnded, startProcess } from './workspace/runProcess'
+import { OUTSIDE_RUN, processEnded, startProcess } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 /** Where a run works, at which head, and the diff from the merge base. */
@@ -346,7 +346,7 @@ const closedPrs = computed(() =>
     .join(' '),
 )
 
-/** Keeps the run folders of every stored question, review and action run, and deletes the rest. */
+/** Keeps the run folders of every stored question, review and action run, and the one for outside. Deletes the rest. */
 async function pruneRuns() {
   const { store } = services()
   const [conversations, reviews, actionRuns] = await Promise.all([
@@ -357,7 +357,12 @@ async function pruneRuns() {
   const turns = conversations.flatMap(conversation => conversation.turns)
   const turnRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
 
-  await agentRunsPrune([...turnRuns, ...reviews.map(review => review.runId), ...actionRuns.map(run => run.id)])
+  await agentRunsPrune([
+    ...turnRuns,
+    ...reviews.map(review => review.runId),
+    ...actionRuns.map(run => run.id),
+    OUTSIDE_RUN,
+  ])
 }
 
 async function listen() {

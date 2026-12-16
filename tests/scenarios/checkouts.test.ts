@@ -219,6 +219,32 @@ describe('an action on a PR that is not checked out', () => {
     expect(world.runs.started[1]!.env.RVU_PROMPT).toContain('Note: Be thorough')
   })
 
+  it('leaves the terminal on screen alone when you are on another PR by then', async () => {
+    const { app, world } = await openApp()
+    // One runs in a terminal, the other in the background.
+    for (const action of ['address', 'test']) {
+      await app.runAction(action, 1)
+      await app.answerCheckout('New worktree')
+    }
+    const checkout = app.runs()[0]!.id
+    await app.openPr(2)
+    await app.runAction('free', 2)
+    const onScreen = app.runs().find(run => run.actionId === 'free')!.id
+    // Ended, as a background run never takes the place of a terminal that's going.
+    world.runs.end(onScreen, 0)
+
+    checkedOut(world)
+    world.runs.end(checkout, 0)
+    await app.settle()
+
+    expect(started(world).slice(2)).toHaveLength(2)
+    expect(app.runPanel()).toEqual({ runs: [onScreen], shown: onScreen })
+
+    await app.openPr(1)
+    expect(app.runPanelShown()).toBe(true)
+    expect(app.runPanel().shown).toBe(app.runPanel().runs[0])
+  })
+
   it('goes on waiting when it is asked for again and the branch may not be switched', async () => {
     const { app, world } = await openApp()
     world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'h2', branch: 'b2' }])

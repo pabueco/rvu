@@ -685,20 +685,21 @@ describe('continuing a session in a terminal', () => {
     expect(world.agents.open.size).toBe(0)
   })
 
-  it("a copied command's tools are in a folder of its own, which goes at the next start", async () => {
+  it('a copied command still works after a restart', async () => {
     const preset = AGENT_PRESETS[0]!.agent
     const { app, world, first } = await openApp({ agents: [{ ...preset, id: 'claude' }] })
     const { id } = await answered(app, { threadKey: first.key })
-    const before = [...world.agents.runDirs.keys()]
 
+    // Every copy names the same folder, so they don't pile up.
     await app.copySessionCommand(id)
+    await app.copySessionCommand(id)
+    for (const command of world.copied) {
+      expect(command).toContain('--mcp-config "/data/agent-runs/outside/mcp.json"')
+      expect(command).not.toContain('$RVU_')
+    }
 
-    const folder = [...world.agents.runDirs.keys()].find(runId => !before.includes(runId))!
-    expect(world.copied[0]).toContain(`--mcp-config "/data/agent-runs/${folder}/mcp.json"`)
-    expect(world.copied[0]).not.toContain('$RVU_')
     await app.restart()
-    expect(world.agents.pruned.at(-1)).toContain(runIdOf(app, 0))
-    expect(world.agents.pruned.at(-1)).not.toContain(folder)
+    expect(world.agents.pruned.at(-1)!.sort()).toEqual([runIdOf(app, 0), 'outside'].sort())
   })
 
   it("continue in terminal goes on with the question's session, in its folder, in the run panel", async () => {

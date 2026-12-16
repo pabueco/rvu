@@ -41,12 +41,12 @@ async function writeRunDir(runId: string, sessionId: string, files: Record<strin
   return { token, values }
 }
 
-/**
- * What a session that goes on outside rvu gets: an address that's never opened, as rvu hears nothing of it.
- * No run has the folder's id, so it's deleted at the next start, as other old run folders are.
- */
+/** In place of a run's id, for the folder that sessions outside rvu share. It's kept, as a copied command names it. */
+export const OUTSIDE_RUN = 'outside'
+
+/** What a session that goes on outside rvu gets: an address that's never opened, as rvu hears nothing of it. */
 export async function outsideValues(sessionId: string): Promise<AgentRunValues> {
-  const { values } = await writeRunDir(crypto.randomUUID(), sessionId, {})
+  const { values } = await writeRunDir(OUTSIDE_RUN, sessionId, {})
   return values
 }
 
