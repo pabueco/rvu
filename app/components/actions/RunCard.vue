@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { isRunning, type ActionRun } from '@core/actions/run'
+import { sessionOf } from '@core/actions/session'
 import { runCard, STATUS_LABELS } from '@core/views/runList'
+import type { ContextMenuItem } from '@nuxt/ui'
+import { CONTINUE_ICON } from '~/lib/badges'
 
 const props = defineProps<{
   run: ActionRun
@@ -15,45 +18,56 @@ const props = defineProps<{
 defineEmits<{ select: [] }>()
 
 const { cancel, dismiss, markRead, markUnread, cancelling, states, hasNews } = useActionRuns()
-const { runAgain, canRunAgain } = usePrActions()
+const { runAgain, canRunAgain, continueSession } = usePrActions()
+const { copySessionCommand } = useSessionActions()
+const { agents } = usePreferences()
 const copy = useCopy()
 
 const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
 const isCancelling = computed(() => cancelling.value.has(props.run.id))
 const nameClass = computed(() => (card.value.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'))
 
-const menu = computed(() => [
-  ...(canRunAgain(props.run)
-    ? [[{ label: 'Run again', icon: 'i-lucide-rotate-cw', onSelect: () => void runAgain(props.run) }]]
-    : []),
-  [
+const menu = computed((): ContextMenuItem[][] => {
+  const { run, inFolder } = props
+  const session = sessionOf(run, agents.value)
+
+  const goOn: ContextMenuItem[] = []
+  if (session) {
+    goOn.push({ label: 'Continue', icon: CONTINUE_ICON, onSelect: () => void continueSession(session) })
+  }
+  if (canRunAgain(run)) {
+    goOn.push({ label: 'Run again', icon: 'i-lucide-rotate-cw', onSelect: () => void runAgain(run) })
+  }
+
+  const about: ContextMenuItem[] = [
     card.value.unread
-      ? { label: 'Mark as read', icon: 'i-lucide-mail-open', onSelect: () => void markRead(props.run) }
+      ? { label: 'Mark as read', icon: 'i-lucide-mail-open', onSelect: () => void markRead(run) }
       : {
           label: 'Mark as unread',
           icon: 'i-lucide-mail',
-          disabled: isRunning(props.run),
-          onSelect: () => void markUnread(props.run),
+          disabled: isRunning(run),
+          onSelect: () => void markUnread(run),
         },
     {
       label: 'Copy command',
       icon: 'i-lucide-copy',
-      onSelect: () => void copy(props.run.command, 'command', { showText: false }),
+      onSelect: () => void copy(run.command, 'command', { showText: false }),
     },
-  ],
-  ...(props.inFolder
+  ]
+  if (session) {
+    about.push({
+      label: 'Copy session command',
+      icon: 'i-lucide-terminal',
+      onSelect: () => void copySessionCommand(session),
+    })
+  }
+
+  const dismissing: ContextMenuItem[] = inFolder
     ? []
-    : [
-        [
-          {
-            label: 'Dismiss',
-            icon: 'i-lucide-x',
-            disabled: isRunning(props.run),
-            onSelect: () => void dismiss(props.run),
-          },
-        ],
-      ]),
-])
+    : [{ label: 'Dismiss', icon: 'i-lucide-x', disabled: isRunning(run), onSelect: () => void dismiss(run) }]
+
+  return [goOn, about, dismissing].filter(group => group.length > 0)
+})
 
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.selected)

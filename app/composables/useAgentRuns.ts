@@ -1,4 +1,5 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
+import { isRunning } from '@core/actions/run'
 import { changedLines, type ChangedLines } from '@core/agents/diff'
 import { reportedSession, type McpTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import type { RegionInput, RegionSource, Version } from '@core/agents/regions'
@@ -109,6 +110,16 @@ function onWorktree<T>(prKey: string, call: () => Promise<T>): Promise<T> {
   return next
 }
 
+/**
+ * Whether a continued session goes on in rvu's copy of the PR. From the store, where a run is saved before
+ * it starts, so one that outlived a reload of the page counts too.
+ */
+async function hasSessionInCopy(prKey: string): Promise<boolean> {
+  const { isOwnCopy } = useWorktrees()
+  const actionRuns = await services().store.listRuns()
+  return actionRuns.some(run => run.prKey === prKey && isRunning(run) && isOwnCopy(run.folder))
+}
+
 export const needsCheckout = (repo: string) => `Needs a local checkout of ${repo}`
 
 /**
@@ -179,10 +190,14 @@ async function snapshotFolder(pr: PullRequest, folder: string): Promise<AgentWor
   return { path: folder, head: await agentSnapshot(folder) }
 }
 
-/** rvu's worktree of the PR, at its head unless another run holds it. */
+/** rvu's worktree of the PR, at its head unless another run or a session holds it. */
 async function prepareWorktree(pr: PullRequest, checkout: string, moveToHead: boolean): Promise<AgentWorktree> {
   await ensureCommits(pr, [pr.headOid, pr.baseOid])
-  return onWorktree(pr.key, () => agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moveToHead))
+
+  return onWorktree(pr.key, async () => {
+    const moves = moveToHead && !(await hasSessionInCopy(pr.key))
+    return agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moves)
+  })
 }
 
 /** What the run folder says about the PR, from the local data. */
@@ -302,7 +317,7 @@ async function onEnded({ runId, exitCode }: RunEnded) {
   cleanUpWorktrees()
 }
 
-/** rvu's worktrees of PRs that closed or are gone, unless a run on the PR is still going. */
+/** rvu's worktrees of PRs that closed or are gone, unless a run or a session is still going there. */
 async function removeFinishedWorktrees() {
   const { snapshots } = useWorkspace()
   for (const { repo, number } of await agentWorktreesList()) {
@@ -312,7 +327,8 @@ async function removeFinishedWorktrees() {
 
     // Checked once it's this call's turn: a run may have begun preparing meanwhile.
     await onWorktree(prKey, async () => {
-      if (!runningOn(prKey)) await agentWorktreeRemove(checkout, repo, number)
+      if (runningOn(prKey) || (await hasSessionInCopy(prKey))) return
+      await agentWorktreeRemove(checkout, repo, number)
     })
   }
 }
@@ -358,6 +374,8 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
+  // Started first, so it knows rvu's own worktrees by the time `listen` looks for sessions in them.
+  useWorktrees()
   whenReady(listen)
 }
 

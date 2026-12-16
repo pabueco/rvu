@@ -647,24 +647,30 @@ describe('using an answer', () => {
 describe('continuing a session in a terminal', () => {
   const withTerminal: Agent = { ...claude, terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"' }
 
+  /** PR 1 on screen with an answered question, whose session can go on in a terminal. */
+  async function openAnswered() {
+    const opened = await openApp({ agents: [withTerminal] })
+    await opened.app.openPr(1)
+    const { id } = await answered(opened.app, { threadKey: opened.first.key })
+    return { ...opened, id, sessionId: opened.world.agents.started[0]!.env.RVU_SESSION_ID! }
+  }
+
   it("copy session command fills in the session in rvu's worktree", async () => {
-    const { app, world, first } = await openApp({ agents: [withTerminal] })
-    const { id } = await answered(app, { threadKey: first.key })
-    const sessionId = world.agents.started[0]!.env.RVU_SESSION_ID
+    const { app, world, id, sessionId } = await openAnswered()
 
     await app.copySessionCommand(id)
 
-    expect(world.copied).toEqual([`cd '${WORKTREE}' && claude --resume "${sessionId}"`])
+    expect(world.copied).toEqual([`cd ${WORKTREE} && claude --resume "${sessionId}"`])
   })
 
-  it("without a terminal command there's no session command", async () => {
+  it("without a terminal command there's nothing to continue", async () => {
     const { app, first } = await openApp()
     const { id } = await answered(app, { threadKey: first.key })
 
-    expect(app.sessionCommandOf(id)).toBeNull()
+    expect(app.sessionActions(id)).toEqual([])
   })
 
-  it('the session command names the session the agent reported', async () => {
+  it("the session command names the session the agent reported, and an address that doesn't answer", async () => {
     const codex = { ...AGENT_PRESETS.find(preset => preset.name === 'Codex')!.agent, id: 'codex' }
     const { app, world, first } = await openApp({ agents: [codex] })
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
@@ -673,33 +679,101 @@ describe('continuing a session in a terminal', () => {
 
     await app.copySessionCommand(id)
 
-    expect(world.copied).toEqual([
-      `cd '${WORKTREE}' && env -u OPENAI_API_KEY codex resume -c mcp_servers.rvu.url="$RVU_MCP_URL" "codex-thread-1"`,
-    ])
+    expect(world.copied[0]).toMatch(
+      /^cd \S+ && env -u OPENAI_API_KEY codex resume -c mcp_servers\.rvu\.url="http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{64}" "codex-thread-1"$/,
+    )
+    expect(world.agents.open.size).toBe(0)
   })
 
-  it('session actions without a terminal command offer only copying', async () => {
-    const { app, first } = await openApp({ agents: [withTerminal] })
+  it("a copied command's tools are in a folder of its own, which goes at the next start", async () => {
+    const preset = AGENT_PRESETS[0]!.agent
+    const { app, world, first } = await openApp({ agents: [{ ...preset, id: 'claude' }] })
     const { id } = await answered(app, { threadKey: first.key })
+    const before = [...world.agents.runDirs.keys()]
 
-    expect(app.sessionActions(id)).toEqual(['Copy session command'])
+    await app.copySessionCommand(id)
 
-    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
+    const folder = [...world.agents.runDirs.keys()].find(runId => !before.includes(runId))!
+    expect(world.copied[0]).toContain(`--mcp-config "/data/agent-runs/${folder}/mcp.json"`)
+    expect(world.copied[0]).not.toContain('$RVU_')
+    await app.restart()
+    expect(world.agents.pruned.at(-1)).toContain(runIdOf(app, 0))
+    expect(world.agents.pruned.at(-1)).not.toContain(folder)
+  })
 
+  it("continue in terminal goes on with the question's session, in its folder, in the run panel", async () => {
+    const { app, world, id, sessionId } = await openAnswered()
     expect(app.sessionActions(id)).toEqual(['Copy session command', 'Continue in terminal'])
-  })
-
-  it('continuing a question in the terminal runs the set command with the session command', async () => {
-    const { app, world, first } = await openApp({ agents: [withTerminal] })
-    const { id } = await answered(app, { threadKey: first.key })
-    const sessionId = world.agents.started[0]!.env.RVU_SESSION_ID
-    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
 
     await app.runSessionAction(id, 'Continue in terminal')
 
-    expect(world.editorLaunches).toEqual([{ kind: 'shell', command: 'open-terminal "$RVU_SESSION_COMMAND"' }])
-    expect(world.opened).toEqual([WORKTREE])
-    expect(world.editorEnvs).toEqual([{ RVU_SESSION_COMMAND: `cd '${WORKTREE}' && claude --resume "${sessionId}"` }])
+    expect(world.runs.started).toHaveLength(1)
+    expect(world.runs.started[0]).toMatchObject({
+      command: withTerminal.terminalContinueCommand,
+      cwd: WORKTREE,
+      env: { RVU_SESSION_ID: sessionId },
+    })
+    const run = app.runs()[0]!
+    expect(run).toMatchObject({
+      name: 'Question · a.ts:3',
+      folder: WORKTREE,
+      agent: { id: 'claude', name: 'Claude Code', sessionId },
+    })
+    expect(app.canRunAgain(run.id)).toBe(false)
+    expect(app.runPanelShown()).toBe(true)
+  })
+
+  it('a session that is still open is shown instead of started twice', async () => {
+    const { app, world, id } = await openAnswered()
+    await app.runSessionAction(id, 'Continue in terminal')
+    world.runs.report(app.runs()[0]!.id, 'state=idle')
+    await app.closeRunPanel()
+
+    await app.runSessionAction(id, 'Continue in terminal')
+    expect(app.runs()).toHaveLength(1)
+    expect(app.runPanelShown()).toBe(true)
+
+    world.runs.end(app.runs()[0]!.id, 0)
+    await app.settle()
+    await app.runSessionAction(id, 'Continue in terminal')
+    expect(app.runs()).toHaveLength(2)
+  })
+
+  it("a question leaves rvu's copy of the PR where it is while a session goes on there", async () => {
+    const { app, world, id, second } = await openAnswered()
+    const moved = () => world.agents.prepared.at(-1)!.moveToHead
+    await app.runSessionAction(id, 'Continue in terminal')
+
+    const { id: another } = await answered(app, { threadKey: second.key }, 1)
+    expect(moved()).toBe(false)
+
+    // Reloading the page leaves the program running.
+    const reloaded = await app.restart()
+    await reloaded.askAgain(another, 'And this?')
+    expect(moved()).toBe(false)
+    await end(reloaded, runIdOf(reloaded, 2), 0)
+
+    world.runs.end(reloaded.runs()[0]!.id, 0)
+    await reloaded.settle()
+    await reloaded.askAgain(another, 'Sure?')
+    expect(moved()).toBe(true)
+  })
+
+  it("a merged PR's copy stays while a session goes on there", async () => {
+    const { app, world, id } = await openAnswered()
+    await app.runSessionAction(id, 'Continue in terminal')
+    const at = '2026-01-02T00:00:00Z'
+    world.github.updatePullRequest('o/r#1', { status: 'closed', merged: true, closedAt: at, updatedAt: at })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    expect(world.agents.removed).toEqual([])
+
+    const reloaded = await app.restart()
+    expect(world.agents.removed).toEqual([])
+
+    world.runs.end(reloaded.runs()[0]!.id, 0)
+    await reloaded.settle()
+    await reloaded.restart()
+    expect(world.agents.removed).toEqual(['o/r#1'])
   })
 })
 

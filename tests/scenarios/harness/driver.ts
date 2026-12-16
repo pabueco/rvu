@@ -11,6 +11,7 @@ import type { ReviewType } from '@core/agents/reviewType'
 import type { ItemRef } from '@core/actions/items'
 import type { RunAgent, StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
+import { sessionOf, type TerminalSession } from '@core/actions/session'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import {
@@ -31,7 +32,6 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
-import { sessionCommand } from '@core/agents/variables'
 import { filesOf } from '@core/views/fileTree'
 import { partOrder, type PartGroup } from '@core/views/partList'
 import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
@@ -323,6 +323,7 @@ export interface App {
   runs(): {
     id: string
     actionId: string
+    name: string
     status: RunStatus
     error: string | null
     unread: boolean
@@ -335,6 +336,10 @@ export interface App {
   runAgain(runId: string): Promise<void>
   /** Whether the run's card and header offer Run again. */
   canRunAgain(runId: string): boolean
+  /** Continue, on an ended run's card or header. */
+  continueRun(runId: string): Promise<void>
+  /** Copy session command in an ended run's menu. */
+  copyRunSessionCommand(runId: string): Promise<void>
   /** Asks the run to stop. */
   cancelRun(runId: string): Promise<void>
   dismissRun(runId: string): Promise<void>
@@ -403,16 +408,12 @@ export interface App {
   useInComment(conversationId: string, turnId: string): Promise<void>
   /** Delete in a question's ⋯ menu. */
   deleteQuestion(conversationId: string): Promise<void>
-  /** The command Copy session command copies, or null when the question has none to offer. */
-  sessionCommandOf(conversationId: string): string | null
   /** Copy session command. */
   copySessionCommand(conversationId: string): Promise<void>
   /** The session actions a question's ⋯ menu offers, by label. */
   sessionActions(conversationId: string): string[]
   /** Picks one of them. */
   runSessionAction(conversationId: string, label: string): Promise<void>
-  /** Settings › Agents › Open a session in a terminal. */
-  setTerminalCommand(command: string): Promise<void>
   /** What Show output shows for a message whose run ended without an answer. */
   questionOutput(conversationId: string, turnId: string): Promise<string>
   /** The person's review types, as Settings defines them. */
@@ -1034,6 +1035,12 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     }
   }
 
+  function sessionOfRun(runId: string): TerminalSession {
+    const session = sessionOf(runOf(runId), preferences.agents.value)
+    if (!session) throw new Error(`Run ${runId} has no session to continue`)
+    return session
+  }
+
   /** Picks a session action of the question's, as its ⋯ menu does. */
   async function runSessionAction(conversationId: string, label: string) {
     const items = sessionActions.sessionItems(agentQuestions.terminalSession(conversationId))
@@ -1493,6 +1500,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       actionRuns.runs.value.map(run => ({
         id: run.id,
         actionId: run.actionId,
+        name: run.actionName,
         status: runStatus(run, actionRuns.states.value.get(run.id)),
         error: run.end?.status === 'failed' ? run.end.error : null,
         unread: actionRuns.hasNews(run),
@@ -1508,6 +1516,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
+    async continueRun(runId) {
+      // Not awaited, as it can ask about the folder first.
+      void prActions.continueSession(sessionOfRun(runId))
+      await settle()
+    },
+    async copyRunSessionCommand(runId) {
+      await sessionActions.copySessionCommand(sessionOfRun(runId))
+      await settle()
+    },
     async cancelRun(runId) {
       await actionRuns.cancel(runOf(runId))
       await settle()
@@ -1618,20 +1635,12 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await agentQuestions.remove(conversationId)
       await settle()
     },
-    sessionCommandOf(conversationId) {
-      const session = agentQuestions.terminalSession(conversationId)
-      return session && sessionCommand(session)
-    },
     async copySessionCommand(conversationId) {
       await runSessionAction(conversationId, 'Copy session command')
     },
     sessionActions: conversationId =>
       sessionActions.sessionItems(agentQuestions.terminalSession(conversationId)).map(item => item.label),
     runSessionAction,
-    async setTerminalCommand(command) {
-      await preferences.setTerminalCommand(command)
-      await settle()
-    },
     questionOutput(conversationId, turnId) {
       const turn = agentQuestions.conversations.value
         .find(conversation => conversation.id === conversationId)
@@ -1685,7 +1694,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async continueFindingInTerminal(number, key) {
-      await agentReviews.continueInTerminal(findingOf(number, key))
+      // Not awaited, as it can ask about the folder first.
+      void sessionActions.continueInTerminal(findingOf(number, key))
       await settle()
     },
     async copyFindingForAgent(number, key) {

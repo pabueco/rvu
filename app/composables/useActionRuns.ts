@@ -358,6 +358,7 @@ export function useActionRuns() {
       await save([run])
     } catch (e) {
       starting.value = new Set([...starting.value].filter(id => id !== run.id))
+      runs.value = runs.value.filter(({ id }) => id !== run.id)
       toast.add({ title: `Couldn’t start ${run.actionName}: ${errorText(e)}`, color: 'error' })
       return null
     }

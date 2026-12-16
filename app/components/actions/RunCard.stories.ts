@@ -1,6 +1,17 @@
+import { fireEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { asksPermission, runs, session } from '../../../.storybook/fixtures'
+import {
+  API,
+  actions,
+  agents,
+  asksPermission,
+  checkouts,
+  minutesAgo,
+  runs,
+  session,
+} from '../../../.storybook/fixtures'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { actionsPreference, agentsPreference } from '~/composables/preferences/settings'
 import RunCard from './RunCard.vue'
 
 const [succeeded, failed, running] = runs
@@ -24,3 +35,19 @@ export const Idle = meta.story({
 })
 
 export const Selected = meta.story({ args: { run: failed!, selected: true } })
+
+/** An ended session, with its menu open: it can go on, or start over. */
+export const Continuable = meta.story({
+  args: { run: { ...session, folder: checkouts[API], end: { status: 'succeeded', at: minutesAgo(1) } } },
+  decorators: [
+    withWorkspace({
+      setup: () => {
+        void actionsPreference.set(actions)
+        void agentsPreference.set(agents)
+      },
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    await fireEvent.contextMenu(within(canvasElement).getByText(session.actionName), { clientX: 160, clientY: 30 })
+  },
+})

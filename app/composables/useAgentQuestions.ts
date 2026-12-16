@@ -1,3 +1,4 @@
+import { continuedBy, type TerminalSession } from '@core/actions/session'
 import { defaultAgent } from '@core/agents/agent'
 import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer } from '@core/agents/answer'
 import {
@@ -26,7 +27,6 @@ import {
 } from '@core/agents/conversation'
 import { findingForAgent, findingPlace } from '@core/agents/findingText'
 import { partForAgent } from '@core/agents/partText'
-import type { TerminalSession } from '@core/agents/variables'
 import type { ToolCall, ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
@@ -348,10 +348,14 @@ function placeOf({ subject, prKey }: Conversation): string {
 function terminalSession(conversationId: string): TerminalSession | null {
   const conversation = find(conversationId)
   const session = conversation && latestSession(conversation)
-  const resumeCommand = agents.value.find(agent => agent.id === session?.agentId)?.terminalContinueCommand
-  if (!session || !resumeCommand) return null
+  if (!session) return null
 
-  return { worktree: session.worktree, resumeCommand, sessionId: session.sessionId }
+  return continuedBy(agents.value, session.agentId, session.sessionId, {
+    folder: session.worktree,
+    prKey: conversation.prKey,
+    name: `Question · ${placeOf(conversation)}`,
+    run: null,
+  })
 }
 
 /** A message whose run hasn't started ends as stopped, and its run never starts. */

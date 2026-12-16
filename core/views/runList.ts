@@ -1,5 +1,6 @@
 import { shortAgo } from '../domain/preview'
 import type { PrRole } from '../domain/roles'
+import { plural } from '../domain/words'
 import type { ActionRun } from '../actions/run'
 import { runStatus, type RunState, type RunStatus } from '../actions/runState'
 import { isReviewUnread, reviewNews, type Review, type ReviewStatus } from '../agents/review'
@@ -92,6 +93,13 @@ export function runCard(run: ActionRun, state: RunState | undefined, hasNews: bo
     time: timeOf(run.startedAt, run.end?.at ?? null, now),
     unread: hasNews,
   }
+}
+
+/** "Claude Code · 3 items · note": the agent and what it got. Null for a command. */
+export function sessionLine({ agent, items, note }: Pick<ActionRun, 'agent' | 'items' | 'note'>): string | null {
+  if (!agent) return null
+
+  return [agent.name, ...(items.length ? [plural(items.length, 'item')] : []), ...(note ? ['note'] : [])].join(' · ')
 }
 
 /** A review in a run's words: done is a success, and stopping it a cancel. */

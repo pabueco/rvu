@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest } from '../domain/types'
-import { BACKGROUND_ENV, prEnv, usesVariable } from './env'
+import { BACKGROUND_ENV, fillVariables, prEnv, usesVariable } from './env'
 
 const pr = {
   key: 'acme/web#1234',
@@ -43,5 +43,19 @@ describe('usesVariable', () => {
     expect(usesVariable('fix "${RVU_ITEMS}"', 'RVU_ITEMS')).toBe(true)
     expect(usesVariable('echo $RVU_ITEMS_COUNT', 'RVU_ITEMS')).toBe(false)
     expect(usesVariable('echo RVU_ITEMS', 'RVU_ITEMS')).toBe(false)
+  })
+})
+
+describe('fillVariables', () => {
+  it('fills in the plain and the braced form, and leaves other variables alone', () => {
+    const values = { RVU_SESSION_ID: 'id-1' }
+
+    expect(fillVariables('x "$RVU_SESSION_ID" ${RVU_SESSION_ID} $RVU_SESSION_IDS $HOME', values)).toBe(
+      'x "id-1" id-1 $RVU_SESSION_IDS $HOME',
+    )
+  })
+
+  it('puts a value in as it is, whatever it looks like', () => {
+    expect(fillVariables('$A $B', { A: '$B $&', B: 'b' })).toBe('$B $& b')
   })
 })

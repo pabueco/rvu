@@ -14,7 +14,7 @@ import {
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
-import { agentsPreference, terminalCommandPreference } from '~/composables/preferences/settings'
+import { agentsPreference } from '~/composables/preferences/settings'
 import QuestionDetail from './QuestionDetail.vue'
 
 const meta = preview.meta({
@@ -42,18 +42,8 @@ const showing = (conversation: (typeof questions)[keyof typeof questions]) => ({
 
 export const Asking = meta.story(showing(questions.asking))
 
+/** Its agent has a command to continue in a terminal, so its session can go on there. */
 export const Answered = meta.story(showing(questions.answeredOnThread))
-
-/** With a terminal command set, the session can be continued in a terminal too. */
-export const AnsweredWithTerminalCommand = meta.story({
-  args: { conversation: questions.answeredOnThread },
-  decorators: [
-    withWorkspace({
-      questions: [questions.answeredOnThread],
-      setup: () => void terminalCommandPreference.set('open -na Ghostty --args -e "$RVU_SESSION_COMMAND"'),
-    }),
-  ],
-})
 
 export const Queued = meta.story(showing(questions.queued))
 

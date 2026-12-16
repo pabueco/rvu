@@ -17,18 +17,6 @@ export const TERMINAL_START_VARIABLES: readonly CommandVariable[] = [
   { name: 'RVU_PROMPT', description: 'The prompt to start with' },
 ]
 
-/** What the user's command for opening a session in a terminal gets. */
-export const TERMINAL_COMMAND_VARIABLES: readonly CommandVariable[] = [
-  { name: 'RVU_SESSION_COMMAND', description: 'The command that continues the session, in its folder' },
-]
-
-/** A session that can be continued in a terminal: where it ran, and its agent's command to continue it. */
-export interface TerminalSession {
-  worktree: string
-  resumeCommand: string
-  sessionId: string
-}
-
 export interface AgentRunValues {
   sessionId: string
   mcpUrl: string
@@ -43,13 +31,4 @@ export function agentEnv(values: AgentRunValues): Record<string, string> {
     RVU_MCP_CONFIG: values.mcpConfig,
     RVU_RUN_DIR: values.runDir,
   }
-}
-
-const SESSION_VARIABLE = /\$\{RVU_SESSION_ID\}|\$RVU_SESSION_ID(?![A-Za-z0-9_])/g
-
-/** `cd '<worktree>' && <command>`, with $RVU_SESSION_ID and ${RVU_SESSION_ID} filled in. */
-export function sessionCommand({ worktree, resumeCommand, sessionId }: TerminalSession): string {
-  // fish, zsh and bash all read '\'' as a quote inside single quotes.
-  const folder = `'${worktree.replaceAll("'", `'\\''`)}'`
-  return `cd ${folder} && ${resumeCommand.replace(SESSION_VARIABLE, () => sessionId)}`
 }

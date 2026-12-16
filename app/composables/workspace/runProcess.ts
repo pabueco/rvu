@@ -1,6 +1,6 @@
 import { prEnv } from '@core/actions/env'
 import { mcpConfig, type McpTool } from '@core/agents/mcp'
-import { agentEnv } from '@core/agents/variables'
+import { agentEnv, type AgentRunValues } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
 import { agentRunDirWrite, agentRunStart, mcpClose, mcpOpen, mcpPort } from '~/platform/agents'
 import { runStart } from '~/platform/runs'
@@ -31,12 +31,29 @@ function newToken(): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/** Writes the run's folder, whose `mcp.json` names an address for rvu's tools. Nothing answers there until it's opened. */
+async function writeRunDir(runId: string, sessionId: string, files: Record<string, string>) {
+  const token = newToken()
+  const mcpUrl = `http://127.0.0.1:${await mcpPort()}/mcp/${token}`
+  const runDir = await agentRunDirWrite(runId, { ...files, 'mcp.json': mcpConfig(mcpUrl) })
+  const values: AgentRunValues = { sessionId, mcpUrl, mcpConfig: `${runDir}/mcp.json`, runDir }
+
+  return { token, values }
+}
+
+/**
+ * What a session that goes on outside rvu gets: an address that's never opened, as rvu hears nothing of it.
+ * No run has the folder's id, so it's deleted at the next start, as other old run folders are.
+ */
+export async function outsideValues(sessionId: string): Promise<AgentRunValues> {
+  const { values } = await writeRunDir(crypto.randomUUID(), sessionId, {})
+  return values
+}
+
 /** Opens the run's address for rvu's tools, writes its folder and starts it. False when it wasn't wanted any more. */
 export async function startProcess(start: ProcessStart): Promise<boolean> {
   const { runId } = start
-  const token = newToken()
-  const mcpUrl = `http://127.0.0.1:${await mcpPort()}/mcp/${token}`
-  const runDir = await agentRunDirWrite(runId, { ...start.files, 'mcp.json': mcpConfig(mcpUrl) })
+  const { token, values } = await writeRunDir(runId, start.sessionId, start.files)
   await mcpOpen(token, runId, start.tools)
   tokens.set(runId, token)
 
@@ -46,7 +63,7 @@ export async function startProcess(start: ProcessStart): Promise<boolean> {
   }
 
   try {
-    await spawn(start, mcpUrl, runDir)
+    await spawn(start, values)
   } catch (e) {
     await processEnded(runId)
     throw e
@@ -54,7 +71,7 @@ export async function startProcess(start: ProcessStart): Promise<boolean> {
   return true
 }
 
-function spawn(start: ProcessStart, mcpUrl: string, runDir: string): Promise<void> {
+function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
   const { runId, command, input } = start
   const spec = {
     runId,
@@ -62,14 +79,14 @@ function spawn(start: ProcessStart, mcpUrl: string, runDir: string): Promise<voi
     cwd: start.folder,
     env: {
       ...prEnv(start.pr),
-      ...agentEnv({ sessionId: start.sessionId, mcpUrl, mcpConfig: `${runDir}/mcp.json`, runDir }),
+      ...agentEnv(values),
       ...start.env,
     },
   }
 
   return input.kind === 'terminal'
     ? runStart({ ...spec, cols: input.cols, rows: input.rows })
-    : agentRunStart({ ...spec, stdin: input.text(runDir) })
+    : agentRunStart({ ...spec, stdin: input.text(values.runDir) })
 }
 
 /** Closes the run's address for rvu's tools. For every run that ended, however it was started. */

@@ -1,10 +1,11 @@
 import { prEnv } from '@core/actions/env'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
+import type { Agent } from '@core/agents/agent'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { anna, commandAction, finishedRun, pr, snapshot } from '@core/testing/builders'
-import { CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
+import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import { boot, MAX_RUNS, type App } from './harness/driver'
 import { addRepoToDb, addRunsToDb, createWorld } from './harness/world'
 
@@ -64,6 +65,16 @@ describe('starting a run', () => {
 
     expect(run).toMatchObject({ status: 'failed', error: 'The folder is gone' })
     expect(world.agents.open.size).toBe(0)
+  })
+
+  it("a run that can't be saved isn't listed, and a toast says why", async () => {
+    const { app, world } = await openApp()
+    vi.spyOn(world.db, 'batch').mockRejectedValueOnce(new Error('disk full'))
+
+    await app.runAction('test', 1)
+
+    expect(app.runs()).toEqual([])
+    expect(world.toasts.map(toast => toast.title)).toEqual(['Couldn’t start Test: disk full'])
   })
 
   it("gives every action an address for rvu's tools, for as long as it runs", async () => {
@@ -318,6 +329,95 @@ describe('running again', () => {
 
     expect(world.runs.started[2]).toMatchObject({ command: count.command, env: { RVU_NOTE: 'Be quick' } })
     expect(app.runs()[0]).toMatchObject({ actionId: 'count', items: command.items })
+  })
+})
+
+describe('continuing an ended session', () => {
+  const continuable: Agent = {
+    ...claude,
+    terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID" "$RVU_MCP_CONFIG"',
+  }
+
+  /** A run of the prompt that got a note and an item, ended, with an agent that can continue it. */
+  async function openEnded(action = address) {
+    const opened = await openCommentedApp()
+    const { app, world } = opened
+    await app.defineAgents([continuable])
+    await app.defineActions([action])
+    const first = await start(app, action.id, { note: 'Be quick' })
+    world.runs.end(first.id, 0)
+    await app.settle()
+    await app.passTime(1000)
+    return { ...opened, first }
+  }
+
+  it('goes on where it ran, as the same action with its note and items', async () => {
+    const { app, world, first, ticked } = await openEnded()
+
+    await app.continueRun(first.id)
+
+    expect(app.confirmQuestion()).toBeNull()
+    expect(world.runs.started[1]).toMatchObject({
+      command: continuable.terminalContinueCommand,
+      cwd: '/src/r-1',
+      env: { RVU_SESSION_ID: first.agent!.sessionId },
+    })
+    expect(app.runs()).toHaveLength(2)
+    expect(app.runs()[0]).toMatchObject({
+      actionId: 'address',
+      name: 'Address comments',
+      status: 'running',
+      folder: '/src/r-1',
+      agent: first.agent,
+      note: 'Be quick',
+      items: ticked,
+    })
+  })
+
+  it("asks first when the PR isn't checked out there any more", async () => {
+    const { app, world, first } = await openEnded()
+    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+
+    await app.continueRun(first.id)
+    expect(app.confirmQuestion()).toEqual({
+      title: 'r-1 is on another branch now',
+      description: 'Continue there anyway?',
+      details: [],
+    })
+    await app.answerConfirm(false)
+    expect(app.runs()).toHaveLength(1)
+
+    await app.continueRun(first.id)
+    await app.answerConfirm(true)
+    expect(world.runs.started[1]).toMatchObject({ cwd: '/src/r-1' })
+  })
+
+  it("doesn't ask for an action that checks the PR out itself", async () => {
+    const { app, world, first } = await openEnded({ ...address, checksOutPr: true })
+    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+
+    await app.continueRun(first.id)
+
+    expect(app.confirmQuestion()).toBeNull()
+    expect(app.runs()).toHaveLength(2)
+  })
+
+  it('continuing twice at once starts it once', async () => {
+    const { app, first } = await openEnded()
+
+    await Promise.all([app.continueRun(first.id), app.continueRun(first.id)])
+
+    expect(app.runs()).toHaveLength(2)
+  })
+
+  it('copy session command has every variable filled in', async () => {
+    const { app, world, first } = await openEnded()
+
+    await app.copyRunSessionCommand(first.id)
+
+    expect(world.copied).toHaveLength(1)
+    expect(world.copied[0]).toContain(`cd /src/r-1 && claude --resume "${first.agent!.sessionId}" "/data/agent-runs/`)
+    expect(world.copied[0]).not.toContain('$RVU_')
   })
 })
 

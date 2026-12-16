@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { isRunning, type ActionRun } from '@core/actions/run'
-import { formatElapsed, runCard, STATUS_LABELS } from '@core/views/runList'
+import { sessionOf } from '@core/actions/session'
+import { formatElapsed, runCard, sessionLine, STATUS_LABELS } from '@core/views/runList'
+import { CONTINUE_ICON } from '~/lib/badges'
 
 const props = defineProps<{ run: ActionRun; now: number }>()
 
 const { cancel, cancelling, states, hasNews } = useActionRuns()
-const { runAgain, canRunAgain } = usePrActions()
+const { runAgain, canRunAgain, continueSession } = usePrActions()
+const { agents } = usePreferences()
+const { isOwnCopy } = useWorktrees()
 
 const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
 const duration = computed(() => {
@@ -16,6 +20,9 @@ const statusText = computed(() => {
   const label = cancelling.value.has(props.run.id) ? 'Cancelling…' : STATUS_LABELS[card.value.status]
   return card.value.detail ? `${label} · ${card.value.detail}` : label
 })
+const sessionText = computed(() => sessionLine(props.run))
+const session = computed(() => sessionOf(props.run, agents.value))
+const inOwnCopy = computed(() => isOwnCopy(props.run.folder))
 const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end.error : null))
 </script>
 
@@ -39,6 +46,15 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
           @click="cancel(run)"
         />
       </AppTooltip>
+      <AppTooltip v-if="session" text="Continue">
+        <UButton
+          :icon="CONTINUE_ICON"
+          variant="ghost"
+          color="neutral"
+          aria-label="Continue"
+          @click="continueSession(session)"
+        />
+      </AppTooltip>
       <AppTooltip v-if="canRunAgain(run)" text="Run again">
         <UButton
           icon="i-lucide-rotate-cw"
@@ -49,6 +65,8 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
         />
       </AppTooltip>
     </div>
+    <p v-if="sessionText" class="truncate text-xs text-muted">{{ sessionText }}</p>
+    <p v-if="inOwnCopy" class="text-xs text-muted">This is rvu’s copy of the PR. Changes here are thrown away.</p>
     <slot />
     <p v-if="error" class="text-sm text-error select-text">
       {{ error }}

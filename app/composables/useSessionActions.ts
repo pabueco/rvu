@@ -1,8 +1,12 @@
-import { sessionCommand, type TerminalSession } from '@core/agents/variables'
-import { editorOpen } from '~/platform/tauri'
+import { sessionCommand, type TerminalSession } from '@core/actions/session'
+import type { Finding } from '@core/agents/findings'
+import { CONTINUE_ICON } from '~/lib/badges'
+import { useAgentFindings } from './useAgentFindings'
+import { useAgentReviews } from './useAgentReviews'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
-import { usePreferences } from './usePreferences'
+import { usePrActions } from './usePrActions'
+import { outsideValues } from './workspace/runProcess'
 
 /** A menu item or a button: the ⋯ menus show these as items, Agent › Questions as buttons. */
 export interface SessionAction {
@@ -11,44 +15,44 @@ export interface SessionAction {
   onSelect: () => void
 }
 
-/** What can be done with an agent's session: copy its command, or continue it through the user's terminal command. */
+/** What can be done with an agent's session: continue it in rvu's own terminal, or copy its command for another. */
 export function useSessionActions() {
-  const { terminalCommand } = usePreferences()
+  const { continueSession } = usePrActions()
+  const { terminalSession } = useAgentReviews()
+  const { agreeWith } = useAgentFindings()
   const copy = useCopy()
   const attempt = useAttempt()
 
-  /** Runs the user's terminal command, or copies the session's command when none is set. False when copying failed. */
-  async function continueSession(session: TerminalSession): Promise<boolean> {
-    const command = sessionCommand(session)
-    if (!terminalCommand.value) return copy(command, 'session command')
-
-    // A variable, never text put into the command: the folder's path could hold anything.
-    await editorOpen({ kind: 'shell', command: terminalCommand.value }, session.worktree, {
-      RVU_SESSION_COMMAND: command,
+  async function copySessionCommand(session: TerminalSession) {
+    await attempt(async () => {
+      const values = await outsideValues(session.agent.sessionId)
+      await copy(sessionCommand(session, values), 'session command')
     })
-    return true
   }
 
-  /** "Copy session command", and "Continue in terminal" once a terminal command is set. None without a session. */
+  /** None without a session. */
   function sessionItems(session: TerminalSession | null): SessionAction[] {
     if (!session) return []
 
-    const items: SessionAction[] = [
+    return [
       {
         label: 'Copy session command',
         icon: 'i-lucide-terminal',
-        onSelect: () => void copy(sessionCommand(session), 'session command'),
+        onSelect: () => void copySessionCommand(session),
+      },
+      {
+        label: 'Continue in terminal',
+        icon: CONTINUE_ICON,
+        onSelect: () => void continueSession(session),
       },
     ]
-    if (terminalCommand.value) {
-      items.push({
-        label: 'Continue in terminal',
-        icon: 'i-lucide-square-arrow-out-up-right',
-        onSelect: () => void attempt(() => continueSession(session)),
-      })
-    }
-    return items
   }
 
-  return { sessionItems, continueSession }
+  /** Continues the session of the finding's review, and agrees once it goes on. */
+  async function continueInTerminal(finding: Finding) {
+    const session = terminalSession(finding.found.reviewId)
+    if (session && (await continueSession(session))) await agreeWith(finding, null)
+  }
+
+  return { sessionItems, copySessionCommand, continueInTerminal }
 }

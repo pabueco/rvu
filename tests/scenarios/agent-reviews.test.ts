@@ -801,32 +801,44 @@ describe('deciding on findings', () => {
     expect(app.newComments(1, 'b.ts')).toEqual([])
   })
 
-  it('continue in terminal on your own PR copies the command without a terminal command', async () => {
+  it("continue in terminal on your own PR goes on with the review's session, and agrees", async () => {
     const { app, world, pullRequest } = await openApp()
     checkedOutHere(app, pullRequest)
     await reviewed(app, [finding()])
-    const { sessionId } = app.reviews(1)[0]!
+    const { sessionId, typeName } = app.reviews(1)[0]!
 
     await app.continueFindingInTerminal(1, 'f1')
 
-    expect(world.copied).toEqual([`cd '${OWN_FOLDER}' && a resume "${sessionId}"`])
-    expect(world.editorLaunches).toEqual([])
+    expect(world.runs.started).toHaveLength(1)
+    expect(world.runs.started[0]).toMatchObject({
+      command: 'a resume "$RVU_SESSION_ID"',
+      cwd: OWN_FOLDER,
+      env: { RVU_SESSION_ID: sessionId },
+    })
+    expect(app.runs()[0]!.name).toBe(`Review · ${typeName}`)
     expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
   })
 
-  it('continue in terminal on your own PR runs the terminal command when one is set', async () => {
+  it("a finding isn't agreed with when its review's session doesn't go on", async () => {
     const { app, world, pullRequest } = await openApp()
     checkedOutHere(app, pullRequest)
     await reviewed(app, [finding()])
-    const { sessionId } = app.reviews(1)[0]!
-    await app.setTerminalCommand('open-terminal "$RVU_SESSION_COMMAND"')
+    world.git.setWorktrees(CHECKOUT, [
+      { path: CHECKOUT, head: 'base', branch: 'main' },
+      { path: OWN_FOLDER, head: 'base', branch: 'other' },
+    ])
 
     await app.continueFindingInTerminal(1, 'f1')
+    expect(app.confirmQuestion()).toMatchObject({ title: 'r-feature is on another branch now' })
+    await app.answerConfirm(false)
+    expect(app.runs()).toEqual([])
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
 
-    expect(world.editorLaunches).toEqual([{ kind: 'shell', command: 'open-terminal "$RVU_SESSION_COMMAND"' }])
-    expect(world.editorEnvs).toEqual([{ RVU_SESSION_COMMAND: `cd '${OWN_FOLDER}' && a resume "${sessionId}"` }])
-    expect(world.copied).toEqual([])
-    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
+    world.runs.failStart(new Error('The folder is gone'))
+    await app.continueFindingInTerminal(1, 'f1')
+    await app.answerConfirm(true)
+    expect(app.runs()[0]).toMatchObject({ status: 'failed' })
+    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
   })
 
   it('copy for agent on your own PR agrees and copies the finding with its code', async () => {
@@ -878,11 +890,10 @@ describe('deciding on findings', () => {
     await reviewed(app, [finding()])
     world.copyError = new Error('The clipboard is busy')
 
-    await app.continueFindingInTerminal(1, 'f1')
     await app.copyFindingForAgent(1, 'f1')
 
     expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
-    expect(world.toasts.map(toast => toast.title)).toEqual(['The clipboard is busy', 'The clipboard is busy'])
+    expect(world.toasts.map(toast => toast.title)).toEqual(['The clipboard is busy'])
   })
 
   it("on someone else's PR, C A copies without deciding", async () => {

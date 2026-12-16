@@ -79,7 +79,7 @@ export function firstCommentId({ events }: Pick<PullSnapshot, 'events'>, threadK
 }
 
 /** PR authors choose branch names, and they can contain `;`, `$` and backticks. */
-const shellQuote = (text: string) => (/^[\w./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`)
+export const shellQuote = (text: string) => (/^[\w./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`)
 
 /**
  * What gets this PR's branch locally, in a new worktree at `worktree` when there's one. A fork's

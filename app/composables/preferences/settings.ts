@@ -96,8 +96,6 @@ export const agentsPreference = persistedSetting<Agent[]>('agents', [], { fromSt
 export const reviewTypesPreference = persistedSetting<ReviewType[]>('reviewTypes', [])
 /** As picked. The default agent is the first one when it's unset or gone. */
 export const defaultAgentPreference = persistedSetting<string | null>('questionAgent', null)
-/** The user's command that opens an agent's session in a terminal. Empty: sessions can only be copied. */
-export const terminalCommandPreference = persistedSetting('terminalCommand', '')
 
 const workspacePreferences = [
   checkoutsPreference,
@@ -134,7 +132,6 @@ const workspacePreferences = [
   agentsPreference,
   reviewTypesPreference,
   defaultAgentPreference,
-  terminalCommandPreference,
 ]
 
 /** The workspace's settings, one after another. */

@@ -2,13 +2,14 @@
 import { DISMISS_REASONS, sectionOf, type DismissReason, type Finding } from '@core/agents/findings'
 import { isAuthor } from '@core/domain/roles'
 import { decisionLine, firstPlace, REASON_LABELS } from '@core/views/findingList'
-import { DISMISS_REASON_BADGES, DRAFT_BADGES, FINDING_DECISION_BADGES } from '~/lib/badges'
+import { CONTINUE_ICON, DISMISS_REASON_BADGES, DRAFT_BADGES, FINDING_DECISION_BADGES } from '~/lib/badges'
 
 /** What to do with a finding, under the Ask box: decide on it, or see what was decided and undo it. */
 const props = defineProps<{ finding: Finding }>()
 
 const { hasDraft, toggleAgree, toggleDismiss, toggleComment, setReason, undo, copyForAgent } = useAgentFindings()
-const { continueInTerminal, terminalSession } = useAgentReviews()
+const { terminalSession } = useAgentReviews()
+const { continueInTerminal } = useSessionActions()
 const { snapshots, viewer, findThread, openThread } = useWorkspace()
 const { reveal } = useFiles()
 const attempt = useAttempt()
@@ -101,7 +102,7 @@ function run(action: (finding: Finding) => Promise<unknown>) {
       <UButton
         v-if="canContinue"
         label="Continue in terminal"
-        icon="i-lucide-terminal"
+        :icon="CONTINUE_ICON"
         size="sm"
         variant="soft"
         color="neutral"

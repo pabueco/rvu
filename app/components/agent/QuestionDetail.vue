@@ -24,7 +24,7 @@ useConversationShown(() => props.conversation.id)
 /** As the pane narrows, the later button drops its label first. */
 const LABEL_HIDDEN_BELOW = ['@max-[20rem]:hidden', '@max-[34rem]:hidden']
 
-/** Copy session command, and Continue in terminal once there's a terminal command, as buttons. */
+/** Copy session command and Continue in terminal, as buttons. */
 const sessionButtons = computed(() =>
   sessionItems(terminalSession(props.conversation.id)).map((item, index) => ({
     ...item,

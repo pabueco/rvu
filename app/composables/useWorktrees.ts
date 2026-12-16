@@ -1,4 +1,4 @@
-import { parseWorktrees, parseWorktreeStatus } from '@adapters/git/worktrees'
+import { isUnder, parseWorktrees, parseWorktreeStatus } from '@adapters/git/worktrees'
 import type { PullRequest } from '@core/domain/types'
 import { prOf, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
 import { agentWorktreesRoot } from '~/platform/agents'
@@ -14,13 +14,16 @@ const worktrees = shallowRef<Record<string, LocalWorktree[]>>({})
 /** A refresh asked for while one runs gets that one, as both would read the same. */
 const refreshing = new Map<string, Promise<void>>()
 let focusRefreshedAt = 0
-/** Where rvu keeps its agents' worktrees, which are left out. It never changes, so it's asked once. */
-let ownRoot: Promise<string | null> | null = null
+/** Where rvu keeps its agents' worktrees, which are left out. It never changes, so it's kept once it's known. */
+const ownRoot = shallowRef<string | null>(null)
 
-function ownWorktreesRoot(): Promise<string | null> {
-  ownRoot ??= agentWorktreesRoot().catch(() => null)
-  return ownRoot
+async function ownWorktreesRoot(): Promise<string | null> {
+  ownRoot.value ??= await agentWorktreesRoot().catch(() => null)
+  return ownRoot.value
 }
+
+/** Whether the folder is rvu's own copy of a PR. */
+const isOwnCopy = (folder: string | null): boolean => folder !== null && isUnder(folder, ownRoot.value)
 
 /** Each worktree's commits are counted against its PR's head, as the Files tab counts them. */
 async function readWorktrees(repo: string): Promise<LocalWorktree[]> {
@@ -61,8 +64,10 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  // Not awaited, so the first sync doesn't wait for `git`.
-  whenReady(() => {
+  whenReady(async () => {
+    // Before later features start, which ask `isOwnCopy`.
+    await ownWorktreesRoot()
+    // Not awaited, so the first sync doesn't wait for `git`.
     void refreshAll()
     watch(usePreferences().checkouts, () => void refreshAll())
     // Commits and checkouts made in a terminal show up when the viewer comes back.
@@ -96,5 +101,5 @@ async function folderOf(pr: PullRequest): Promise<string | null> {
 /** Where PRs are checked out. Reads the workspace, which never reads this. */
 export function useWorktrees() {
   init()
-  return { worktrees, of, checkedOutIn, folderOf, refresh, refreshAll }
+  return { worktrees, of, checkedOutIn, folderOf, isOwnCopy, refresh, refreshAll }
 }

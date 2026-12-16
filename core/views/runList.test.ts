@@ -12,6 +12,7 @@ import {
   prNumberOf,
   reviewCard,
   runCard,
+  sessionLine,
   type FolderEntry,
 } from './runList'
 
@@ -170,5 +171,20 @@ describe('reviewCard', () => {
 describe('prNumberOf', () => {
   it('reads the number from a PR key', () => {
     expect(prNumberOf('acme/web#1234')).toBe(1234)
+  })
+})
+
+describe('sessionLine', () => {
+  const agent = { id: 'a', name: 'Claude Code', sessionId: null }
+  const items = ['T1', 'T2', 'T3'].map(key => ({ kind: 'comment' as const, key }))
+
+  it('names the agent and what it got', () => {
+    expect(sessionLine(newRun({ agent, items, note: 'Be quick' }))).toBe('Claude Code · 3 items · note')
+    expect(sessionLine(newRun({ agent, items: items.slice(0, 1) }))).toBe('Claude Code · 1 item')
+    expect(sessionLine(newRun({ agent }))).toBe('Claude Code')
+  })
+
+  it('is null for a command', () => {
+    expect(sessionLine(newRun({ note: 'Be quick' }))).toBeNull()
   })
 })

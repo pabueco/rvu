@@ -89,7 +89,7 @@ const groups: FieldGroup[] = [
         label: 'Continue · optional',
         help: 'Continues the conversation, for Copy session command and Continue in terminal.',
         variables: AGENT_VARIABLES,
-        filledIn: 'Filled in as text when you copy or continue a session',
+        filledIn: 'Filled in as text when you copy a session’s command',
         rows: 2,
         maxrows: 6,
       },

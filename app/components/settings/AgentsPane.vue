@@ -1,20 +1,10 @@
 <script setup lang="ts">
 import { defaultAgent } from '@core/agents/agent'
 import { reviewTypeSummary } from '@core/agents/reviewType'
-import { TERMINAL_COMMAND_VARIABLES } from '@core/agents/variables'
 import { REVIEW_ICON } from '~/lib/badges'
 
 // Changes save at once, through the agent editor or the remove button.
-const {
-  agents,
-  setAgents,
-  reviewTypes,
-  setReviewTypes,
-  defaultAgentId,
-  setDefaultAgentId,
-  terminalCommand,
-  setTerminalCommand,
-} = usePreferences()
+const { agents, setAgents, reviewTypes, setReviewTypes, defaultAgentId, setDefaultAgentId } = usePreferences()
 const { agentEdit, reviewTypeEdit } = useAppDialogs()
 
 const agentItems = computed(() => agents.value.map(agent => ({ value: agent.id, label: agent.name })))
@@ -28,11 +18,6 @@ async function remove(id: string) {
 async function removeReviewType(id: string) {
   await setReviewTypes(reviewTypes.value.filter(type => type.id !== id))
 }
-
-const { text: terminalText, commit: commitTerminalCommand } = useEditedText(
-  () => terminalCommand.value,
-  text => setTerminalCommand(text.trim()),
-)
 </script>
 
 <template>
@@ -126,36 +111,6 @@ const { text: terminalText, commit: commitTerminalCommand } = useEditedText(
           @update:model-value="setDefaultAgentId"
         />
       </template>
-    </SettingsRow>
-  </SettingsSection>
-
-  <SettingsSection v-if="agents.length" label="Sessions">
-    <SettingsRow
-      v-slot="{ id }"
-      label="Open a session in a terminal"
-      description="For Continue in terminal. Without it, a session’s command can only be copied."
-      stacked
-    >
-      <UInput
-        :id="id"
-        v-model="terminalText"
-        class="w-full"
-        :ui="{ base: 'font-mono text-xs' }"
-        placeholder='open -na Ghostty --args -e "$RVU_SESSION_COMMAND"'
-        autocapitalize="off"
-        autocomplete="off"
-        spellcheck="false"
-        @change="commitTerminalCommand"
-      />
-      <p class="text-sm text-muted">Runs with your shell in the session’s folder. It gets:</p>
-      <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <template v-for="variable in TERMINAL_COMMAND_VARIABLES" :key="variable.name">
-          <dt class="font-mono text-highlighted">${{ variable.name }}</dt>
-          <dd class="text-muted">
-            {{ variable.description }}
-          </dd>
-        </template>
-      </dl>
     </SettingsRow>
   </SettingsSection>
 </template>

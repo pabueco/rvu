@@ -11,8 +11,9 @@ import { itemsText, promptText } from '@core/actions/agentText'
 import { builtInCheckouts, type Checkout } from '@core/actions/checkouts'
 import { usesVariable } from '@core/actions/env'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
-import type { ActionRun, NewRun, StartOptions } from '@core/actions/run'
+import { isRunning, type ActionRun, type NewRun, type StartOptions } from '@core/actions/run'
 import { isGoing, runStatus, type RunStatus } from '@core/actions/runState'
+import type { TerminalSession } from '@core/actions/session'
 import type { Agent } from '@core/agents/agent'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
@@ -113,7 +114,7 @@ export function usePrActions() {
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { findingOf, findingsOf, textForAgent } = useAgentFindings()
   const { runs, states, launch, showGoing } = useActionRuns()
-  const { worktrees, checkedOutIn } = useWorktrees()
+  const { worktrees, checkedOutIn, isOwnCopy } = useWorktrees()
   const { checkoutRequest, confirm } = useAppDialogs()
   const toast = useToast()
 
@@ -266,12 +267,18 @@ export function usePrActions() {
     return [main, worktree, ...own.map(action => ({ action, folder: null }))]
   }
 
+  /** The folder as `git` prints it: for the main checkout, that can differ from the path in Settings, as links are resolved. */
+  function gitPath(folder: string, repo: string): string {
+    const path = trimEndSlash(folder)
+    const checkout = checkouts.value[repo]
+    const main = worktrees.value[repo]?.find(worktree => worktree.isMain)
+    return main && checkout && path === trimEndSlash(checkout) ? main.path : path
+  }
+
   /** Asks before another branch takes the place of the one that runs are working on. */
   async function maySwitchBranch(folder: string, repo: string): Promise<boolean> {
-    // A run has the path as `git` prints it, which can differ from the one in Settings, as links are resolved.
-    const main = worktrees.value[repo]?.find(worktree => worktree.isMain)
-    const paths = [trimEndSlash(folder), main?.path]
-    const isThere = (run: ActionRun) => run.folder !== null && paths.includes(trimEndSlash(run.folder))
+    const path = gitPath(folder, repo)
+    const isThere = (run: ActionRun) => run.folder !== null && gitPath(run.folder, repo) === path
     const going = runs.value.filter(run => isThere(run) && isGoing(run, states.value.get(run.id)))
     if (!going.length) return true
 
@@ -369,5 +376,56 @@ export function usePrActions() {
     await start(definedAction(run) ?? actionOfRun(run), pr, { note: run.note, items: run.items, fresh: true })
   }
 
-  return { actionsOn, itemsOn, start, runAgain, canRunAgain, checkoutsOn, checkOut }
+  /** Asks before a session goes on in a folder of the viewer's that has another branch by now. */
+  async function mayContinueIn({ folder, run }: TerminalSession, pr: PullRequest): Promise<boolean> {
+    // rvu's copy has no branch, and an action that checks the PR out started on another one.
+    if (isOwnCopy(folder) || (run && definedAction(run)?.checksOutPr)) return true
+    if ((await checkedOutIn(pr)) === gitPath(folder, pr.repo)) return true
+
+    return confirm({
+      title: `${folderName(folder)} is on another branch now`,
+      description: 'Continue there anyway?',
+      confirm: 'Continue',
+    })
+  }
+
+  /**
+   * Goes on with an agent's session in the run panel, in the folder it ran in, or shows it when it's still open
+   * there. False when the viewer decided against it, or it couldn't start.
+   */
+  async function continueSession(session: TerminalSession): Promise<boolean> {
+    const { agent, command, folder, prKey, name, run } = session
+    const pr = snapshots.value.get(prKey)?.pr
+    if (!pr) {
+      refuse('That PR isn’t stored any more, so its session can’t continue.')
+      return false
+    }
+
+    const openRun = () => runs.value.find(other => isRunning(other) && other.agent?.sessionId === agent.sessionId)
+    if (!openRun() && !(await mayContinueIn(session, pr))) return false
+
+    // Looked up again, as a second click may have started it meanwhile.
+    const open = openRun()
+    if (open) {
+      showGoing(open)
+      return true
+    }
+
+    const continued: NewRun & { folder: string } = {
+      actionId: run?.actionId ?? 'session',
+      actionName: name,
+      command,
+      mode: 'terminal',
+      prKey,
+      prTitle: pr.title,
+      folder,
+      agent,
+      note: run?.note ?? '',
+      items: run?.items ?? [],
+    }
+    const runId = await launch(continued, pr, { env: {}, sessionId: agent.sessionId })
+    return runs.value.some(({ id, end }) => id === runId && end === null)
+  }
+
+  return { actionsOn, itemsOn, start, runAgain, canRunAgain, continueSession, checkoutsOn, checkOut }
 }

@@ -1,5 +1,6 @@
+import { continuedBy, type TerminalSession } from '@core/actions/session'
 import type { Agent } from '@core/agents/agent'
-import { sectionOf, type Finding } from '@core/agents/findings'
+import { sectionOf } from '@core/agents/findings'
 import { generatedPaths } from '@core/agents/partChecks'
 import { MAP_DONE_TOOL, REPORT_PART_TOOL } from '@core/agents/parts'
 import {
@@ -20,7 +21,6 @@ import { CHECK_THREAD_TOOL, FINISH_REVIEW_TOOL, MARK_ADDRESSED_TOOL, reportFindi
 import { reviewAgent, reviewScope, type ReviewType } from '@core/agents/reviewType'
 import { findingsFile } from '@core/agents/runFolder'
 import { subjectLabel } from '@core/agents/subject'
-import type { TerminalSession } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
 import { reviewCall, type ReviewRun } from './reviewCalls'
@@ -29,7 +29,6 @@ import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
-import { useSessionActions } from './useSessionActions'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
@@ -256,16 +255,15 @@ async function stopReview(prKey: string) {
 /** The review's session to continue in a terminal, or null when its agent can't continue one. */
 function terminalSession(reviewId: string): TerminalSession | null {
   const review = find(reviewId)
-  const resumeCommand = agents.value.find(agent => agent.id === review?.agentId)?.terminalContinueCommand
-  return review && resumeCommand ? { worktree: review.worktree, resumeCommand, sessionId: review.sessionId } : null
-}
+  if (!review) return null
 
-/** Agrees, and continues the review's session through the terminal command, or copies its command. */
-async function continueInTerminal(finding: Finding) {
-  const session = terminalSession(finding.found.reviewId)
-  if (!session || !(await useSessionActions().continueSession(session))) return
-
-  await findings.agreeWith(finding, null)
+  const { agentId, sessionId, worktree, prKey, typeName } = review
+  return continuedBy(agents.value, agentId, sessionId, {
+    folder: worktree,
+    prKey,
+    name: `Review · ${typeName}`,
+    run: null,
+  })
 }
 
 const verdictOn = (prKey: string, threadKey: string) =>
@@ -347,7 +345,6 @@ export function useAgentReviews() {
     stopReview,
     tryAgain,
     terminalSession,
-    continueInTerminal,
     verdictOn,
     useVerdictInReply,
     reviewContextOf,

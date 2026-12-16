@@ -137,6 +137,9 @@ export const STARTING_POINT_BADGES = {
 /** The one icon for an agent, wherever the app shows one. */
 export const AGENT_ICON = 'i-lucide-bot'
 
+/** Continuing an agent's session in a terminal. */
+export const CONTINUE_ICON = 'i-lucide-message-square-reply'
+
 /** The one icon for an agent's review, wherever what it said shows. */
 export const REVIEW_ICON = 'i-lucide-list-checks'
 
