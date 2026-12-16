@@ -6,6 +6,7 @@ import { agoLabel, previewOf } from '@core/domain/preview'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import { isOutdated, type DiffThread } from '@core/views/diffComments'
 import { plural } from '@core/domain/words'
+import { messageWebUrl } from '@core/domain/prLinks'
 import { openExternal } from '~/platform/tauri'
 import { ADDRESSED_BADGE, AGENT_ICON } from '~/lib/badges'
 
@@ -13,7 +14,7 @@ import { ADDRESSED_BADGE, AGENT_ICON } from '~/lib/badges'
 const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 
-const { snapshots, policy, currentPr, hostNameOf } = useWorkspace()
+const { snapshots, policy, currentPr, hostNameOf, providerOf, threadUrlFor } = useWorkspace()
 const copy = useCopy()
 const now = useNow(60_000)
 const actionError = ref<string | null>(null)
@@ -64,7 +65,15 @@ const stateTip = computed(() => {
   return props.thread.place ? `${reason}\n${placeLabel(props.thread.place)}` : reason
 })
 
-const url = computed(() => props.thread.view?.thread.url ?? props.thread.pending?.url ?? '')
+const url = computed(() => {
+  const { view, pending } = props.thread
+  if (view) return threadUrlFor(view)
+
+  const pr = currentPr.value
+  if (!pending || !pr) return ''
+  const comment = { url: pending.url, remote: { kind: 'review_comment' as const, id: pending.id } }
+  return messageWebUrl(comment, pr, providerOf(pr.repo))
+})
 const host = computed(() => {
   const repo = props.thread.view?.pr.repo ?? currentPr.value?.repo
   return repo ? hostNameOf(repo) : 'GitHub'
