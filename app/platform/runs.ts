@@ -19,6 +19,12 @@ export interface RunEnded {
   signal: string | null
 }
 
+export interface RunStateCode {
+  runId: string
+  /** What's after `7501;` in the program's code: `state=working:app=…`. */
+  code: string
+}
+
 export const runStart = (spec: RunSpec): Promise<void> => invoke('run_start', { spec })
 
 /**
@@ -48,3 +54,7 @@ export const runsPrune = (keep: string[]): Promise<void> => invoke('runs_prune',
 /** For every run, whether or not a terminal ever showed it. */
 export const onRunEnded = (handler: (ended: RunEnded) => void): Promise<() => void> =>
   listenTo<RunEnded>('run-ended', handler)
+
+/** Each state code a program prints, in order. */
+export const onRunState = (handler: (state: RunStateCode) => void): Promise<() => void> =>
+  listenTo<RunStateCode>('run-state', handler)

@@ -127,6 +127,10 @@ export const runs = {
     currentWorld().runs.listen(handler)
     return () => {}
   },
+  onRunState: async handler => {
+    currentWorld().runs.listenToState(handler)
+    return () => {}
+  },
 } satisfies typeof import('~/platform/runs')
 
 export const agents = {

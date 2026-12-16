@@ -102,14 +102,20 @@ describe('reconcile', () => {
   })
 
   it('gives a run the host saw end its real outcome, as news', () => {
-    const [changed] = reconcile([running()], [{ runId: 'r1', running: false, exitCode: 1, signal: null }], T1)
+    const [changed] = reconcile(
+      [running()],
+      [{ runId: 'r1', running: false, exitCode: 1, signal: null, state: null }],
+      T1,
+    )
     expect(changed!.end).toEqual({ status: 'failed', at: T1, exitCode: 1, error: null })
     expect(isUnread(changed!)).toBe(true)
   })
 
   it('leaves runs that are still going, and finished ones, alone', () => {
     const done = endRun(running('r2'), { status: 'succeeded', at: T1 }, true)
-    expect(reconcile([running(), done], [{ runId: 'r1', running: true, exitCode: null, signal: null }], T1)).toEqual([])
+    expect(
+      reconcile([running(), done], [{ runId: 'r1', running: true, exitCode: null, signal: null, state: null }], T1),
+    ).toEqual([])
   })
 })
 

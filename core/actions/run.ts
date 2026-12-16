@@ -56,6 +56,8 @@ export interface RunExit {
 export interface LiveRun extends RunExit {
   runId: string
   running: boolean
+  /** The last state code the program printed, if any. */
+  state: string | null
 }
 
 export const MAX_RUNS = 200

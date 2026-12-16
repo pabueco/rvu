@@ -12,6 +12,7 @@ mod mouse_nav;
 mod runs;
 mod shell_env;
 mod snapshot;
+mod state_codes;
 mod tools;
 #[cfg(target_os = "macos")]
 mod tray;
@@ -323,10 +324,14 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
 async fn run_start(app: AppHandle, spec: RunSpec) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let handle = app.clone();
+        let state_handle = app.clone();
         app.state::<Runs>().start(
             spec,
             &shell_env::shell(),
             shell_env::login_env(),
+            move |state| {
+                let _ = state_handle.emit("run-state", state);
+            },
             move |ended| {
                 let _ = handle.emit("run-ended", ended);
             },

@@ -1,5 +1,5 @@
 import type { LiveRun } from '@core/actions/run'
-import type { RunEnded, RunSpec } from '~/platform/runs'
+import type { RunEnded, RunSpec, RunStateCode } from '~/platform/runs'
 
 /**
  * What Rust knows about runs: the ones it started, which of them are still going, and
@@ -14,6 +14,7 @@ export class FakeRuns {
   pruned: string[][] = []
   cancelled: string[] = []
   private listener: ((ended: RunEnded) => void) | null = null
+  private stateListener: ((state: RunStateCode) => void) | null = null
   private startError: Error | null = null
 
   /** The next start fails, as when the folder is gone. */
@@ -27,10 +28,17 @@ export class FakeRuns {
     this.listener?.({ runId, exitCode, signal })
   }
 
+  /** The program prints a state code. The app hears of it if it's listening. */
+  report(runId: string, code: string) {
+    this.live = this.live.map(run => (run.runId === runId ? { ...run, state: code } : run))
+    this.stateListener?.({ runId, code })
+  }
+
   /** The app is gone, so run endings reach nobody until the next one listens. */
   // fallow-ignore-next-line unused-class-member
   stopListening() {
     this.listener = null
+    this.stateListener = null
   }
 
   // fallow-ignore-next-line unused-class-member
@@ -41,7 +49,7 @@ export class FakeRuns {
       throw error
     }
     this.started.push(structuredClone(spec))
-    this.live.push({ runId: spec.runId, running: true, exitCode: null, signal: null })
+    this.live.push({ runId: spec.runId, running: true, exitCode: null, signal: null, state: null })
   }
 
   /** Stopping a process is how it ends, by a signal and without an exit code. */
@@ -60,5 +68,10 @@ export class FakeRuns {
   // fallow-ignore-next-line unused-class-member
   listen(handler: (ended: RunEnded) => void) {
     this.listener = handler
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  listenToState(handler: (state: RunStateCode) => void) {
+    this.stateListener = handler
   }
 }
