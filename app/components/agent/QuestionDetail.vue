@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { askedCode, type Conversation } from '@core/agents/conversation'
-import type { Region } from '@core/agents/regions'
+import type { CodeLines } from '@core/agents/references'
 import { lineSpan, pathWithLines, type LineSpan } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
 import type { Actor } from '@core/domain/types'
@@ -60,7 +60,7 @@ interface About {
   title?: string
   text?: string
   /** The asked lines, drawn as they are. */
-  code?: { region: Region; base: string; head: string }
+  code?: { lines: CodeLines; base: string; head: string }
   open: Open | null
 }
 
@@ -194,7 +194,7 @@ function copyPath(path: string, span: LineSpan | null) {
         <p v-if="about.text" class="line-clamp-3 text-sm text-muted select-text">{{ about.text }}</p>
         <AgentSnippet
           v-if="about.code"
-          :region="about.code.region"
+          :lines="about.code.lines"
           :repo="pr.repo"
           :base="about.code.base"
           :head="about.code.head"

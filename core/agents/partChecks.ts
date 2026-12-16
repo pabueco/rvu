@@ -1,8 +1,8 @@
 import { isGenerated, type FileChange } from '../domain/prFiles'
-import { placeOfRegion } from './answer'
 import { changeBlocks, type ChangeBlock } from './diff'
 import type { Move, Part } from './parts'
-import type { Region, Version } from './regions'
+import { placeOfLines, type Version } from './references'
+import type { Region } from './regions'
 
 /** Changed lines no part covers. */
 export interface ChangedRange {
@@ -65,7 +65,7 @@ export function generatedPaths(files: readonly FileChange[]): string[] {
 export function mapDoneReply(uncovered: readonly ChangedRange[]): string {
   if (uncovered.length === 0) return 'The map is complete.'
 
-  const listed = uncovered.slice(0, MAX_UNCOVERED_LISTED).map(range => `- ${placeOfRegion(range)}`)
+  const listed = uncovered.slice(0, MAX_UNCOVERED_LISTED).map(range => `- ${placeOfLines(range)}`)
   const rest = uncovered.length - listed.length
   if (rest > 0) listed.push(`- …and ${rest} more`)
 

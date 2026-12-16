@@ -1,5 +1,5 @@
 import { newConversation, newTurn, type Conversation, type QuestionSubject, type Turn } from '@core/agents/conversation'
-import type { Region } from '@core/agents/regions'
+import type { CodeLines, Reference } from '@core/agents/references'
 import type { StoryHistory } from '../platform/tauri'
 import { agents, agentWithoutTerminal } from './agents'
 import { prFiles } from './files'
@@ -17,27 +17,21 @@ export const questionsHistory: StoryHistory = {
 }
 
 /** Lines the PR added, which the agent points at as the rate limit check. */
-export const changedRegion: Region = {
-  path: 'server/export.ts',
-  at: 'head',
-  commit: headOid,
-  start: 9,
-  end: 12,
-  firstLine: '  const wait = limit.take(token)',
-  role: 'the rate limit check',
-  changed: true,
-}
+export const changedLines: CodeLines = { path: 'server/export.ts', at: 'head', start: 9, end: 12 }
 
 /** Lines the PR left alone, as the file was before it. */
-export const unchangedRegion: Region = {
-  path: 'server/export.ts',
-  at: 'base',
-  commit: baseOid,
-  start: 4,
-  end: 5,
-  firstLine: 'export async function exportOrders(req: Request) {',
-  role: 'where the token is read',
-  changed: false,
+export const unchangedLines: CodeLines = { path: 'server/export.ts', at: 'base', start: 4, end: 5 }
+
+/** A long stretch of a file the PR left alone, with the file's text at the PR's head. */
+export const longLines: CodeLines = { path: 'server/taxRates.ts', at: 'head', start: 3, end: 134 }
+export const longLinesTexts: Record<string, string> = {
+  [`${headOid}:${longLines.path}`]: [
+    '/** The tax rate of each region, in percent. */',
+    'export const rates = {',
+    ...Array.from({ length: 132 }, (_, index) => `  region${index + 1}: ${(index % 12) + 10},`),
+    '}',
+    '',
+  ].join('\n'),
 }
 
 /** Lines of server/export.ts at the PR's head, as the Files tab's line box asks about them. */
@@ -68,11 +62,11 @@ export function runningTurn(id: string, question: string, minutes: number, agent
 }
 
 /** The message, answered `minutes` ago. */
-export const answeredTurn = (turn: Turn, text: string, regions: Region[], minutes: number): Turn => ({
+export const answeredTurn = (turn: Turn, text: string, references: Reference[], minutes: number): Turn => ({
   ...turn,
   status: 'answered',
   exitCode: 0,
-  answer: { text, regions, at: minutesAgo(minutes) },
+  answer: { text, references, at: minutesAgo(minutes) },
 })
 
 /** A question on the rate-limit PR. */
@@ -88,7 +82,10 @@ const answeredOnThread = prConversation('q-answered', { kind: 'thread', threadKe
   answeredTurn(
     runningTurn('t-answered', 'Does a request over the limit still use up one of the token’s ten?', 20),
     'No. `limit.take(token)` takes a slot only when one is free. Otherwise it returns how long to wait, and the export answers **429** with `Retry-After` before it reads any rows.\n\nThe token is read from the `authorization` header as before, so each token has a limit of its own.',
-    [changedRegion, unchangedRegion],
+    [
+      { kind: 'lines', ...changedLines },
+      { kind: 'lines', ...unchangedLines },
+    ],
     19,
   ),
 ])
@@ -118,15 +115,7 @@ const answeredOnLines = prConversation('q-without-terminal', linesOfExport(5, 5)
   answeredTurn(
     runningTurn('t-without-terminal', 'Is the limit kept per server process?', 8, agentWithoutTerminal.id),
     'Yes. `rateLimit` counts in memory, so each process counts on its own and a restart clears the counts. With two servers, a token gets up to 20 exports a minute.',
-    [
-      {
-        ...changedRegion,
-        start: 5,
-        end: 5,
-        firstLine: 'const limit = rateLimit({ perMinute: 10 })',
-        role: 'where the limit is made',
-      },
-    ],
+    [{ kind: 'lines', ...changedLines, start: 5, end: 5 }],
     7,
   ),
 ])
@@ -148,16 +137,7 @@ export const findingFollowUp = prConversation('q-follow-up', { kind: 'finding', 
   answeredTurn(
     runningTurn('t-follow-up', 'jonas pushed again. Does it fix this?', 6),
     'Not yet. The rows are still read in full before the response starts, so a failing query still answers 500, but a failure while sending still cuts the file off.',
-    [
-      {
-        ...changedRegion,
-        start: 16,
-        end: 17,
-        firstLine: '  const rows = await db.orders.findMany({ where: { token } })',
-        role: 'where the rows go out',
-        changed: false,
-      },
-    ],
+    [{ kind: 'lines', ...changedLines, start: 16, end: 17 }],
     5,
   ),
 ])

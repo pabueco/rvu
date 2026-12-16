@@ -91,7 +91,7 @@ const toCheckClass = computed(() => (toCheck.value > 0 ? 'text-primary' : 'text-
         <AgentSnippet
           v-for="(region, index) in part.changes"
           :key="`change-${index}`"
-          :region="region"
+          :lines="region"
           :repo="repo"
           :base="review.base"
           :head="review.head"

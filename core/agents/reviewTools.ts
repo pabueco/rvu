@@ -1,14 +1,7 @@
 import type { ThreadView } from '../domain/threadView'
 import type { McpTool } from './mcp'
-import {
-  checkRegions,
-  fieldsOf,
-  parseRegions,
-  REGION_SCHEMA,
-  type RegionInput,
-  type RegionSource,
-  type Version,
-} from './regions'
+import { fieldsOf, type Version } from './references'
+import { checkRegions, parseRegions, REGION_SCHEMA, type RegionInput, type RegionSource } from './regions'
 import type { FindingKind } from './reviewType'
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }

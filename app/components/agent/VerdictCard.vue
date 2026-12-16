@@ -35,7 +35,7 @@ const repo = computed(() => repoOfPrKey(props.review.prKey))
     <AgentSnippet
       v-for="(region, index) in verdict.regions"
       :key="index"
-      :region="region"
+      :lines="region"
       :repo="repo"
       :base="review.base"
       :head="review.head"

@@ -1,8 +1,8 @@
 import { plural } from '../domain/words'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
-import { placeOfRegion } from './answer'
 import { sectionOf, toCheckText, type Finding, type FindingSection } from './findings'
 import type { Part } from './parts'
+import { placeOfLines } from './references'
 import type { Region } from './regions'
 import type { ChangedRange } from './partChecks'
 import type { ReviewScope } from './reviewType'
@@ -180,7 +180,7 @@ export function reviewNotification(
 export function verdictReply({ reason, regions }: ThreadVerdict): string {
   if (regions.length === 0) return reason
 
-  return `${reason}\n\nSee ${regions.map(placeOfRegion).join(', ')}.`
+  return `${reason}\n\nSee ${regions.map(placeOfLines).join(', ')}.`
 }
 
 const VERDICT_WORDS: Record<VerdictKind, string> = { 'doesnt-hold': 'doesn’t hold', 'cant-tell': 'can’t tell' }

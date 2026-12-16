@@ -1,6 +1,6 @@
 import { shortSha } from '../domain/words'
-import { placeOfRegion } from './answer'
 import { FIT_LABELS, type Move, type Part } from './parts'
+import { placeOfLines } from './references'
 import type { Review } from './review'
 
 /** A part as text for an agent's prompt, without code: the agent has the checkout to read. */
@@ -42,14 +42,14 @@ function testsText(part: Extract<Part, { kind: 'tests' }>, parts: readonly Part[
 }
 
 function moveText({ from, to, note }: Move): string {
-  const places = `${placeOfRegion(from)} → ${placeOfRegion(to)}`
+  const places = `${placeOfLines(from)} → ${placeOfLines(to)}`
   return note ? `${places}: ${note}` : places
 }
 
 /** Where its code is: the changed lines, then the moves. */
 function placesText({ changes, moves }: Part): string {
   const sections = [
-    ...(changes.length > 0 ? ['Changes:', ...changes.map(change => `- ${placeOfRegion(change)}`)] : []),
+    ...(changes.length > 0 ? ['Changes:', ...changes.map(change => `- ${placeOfLines(change)}`)] : []),
     ...(moves.length > 0 ? ['Moves:', ...moves.map(move => `- ${moveText(move)}`)] : []),
   ]
 

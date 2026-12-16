@@ -25,7 +25,7 @@ describe('questionRows', () => {
         head: 'h',
         at: '2026-12-01T10:01:00Z',
       }),
-      { text: 't', regions: [], at: '2026-12-01T10:02:00Z' },
+      { text: 't', references: [], at: '2026-12-01T10:02:00Z' },
     )
 
     expect(questionRows([{ ...asked, turns: [turn] }], () => null)).toEqual([

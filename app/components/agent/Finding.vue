@@ -124,7 +124,7 @@ const unconfirmedHtml = computed(() => (props.finding.unconfirmed ? renderLocall
         <AgentSnippet
           v-for="(region, index) in laterNote.regions"
           :key="index"
-          :region="region"
+          :lines="region"
           :repo="repo"
           :base="laterNote.base"
           :head="laterNote.head"
@@ -147,7 +147,7 @@ const unconfirmedHtml = computed(() => (props.finding.unconfirmed ? renderLocall
         <AgentSnippet
           v-for="(region, index) in finding.regions"
           :key="index"
-          :region="region"
+          :lines="region"
           :repo="repo"
           :base="finding.found.base"
           :head="finding.found.head"

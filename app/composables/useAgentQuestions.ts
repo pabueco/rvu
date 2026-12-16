@@ -1,7 +1,7 @@
 import { isRunning } from '@core/actions/run'
 import { continuedBy, type TerminalSession } from '@core/actions/session'
 import { defaultAgent } from '@core/agents/agent'
-import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer } from '@core/agents/answer'
+import { ANSWER_TOOL, answerForGitHub, parseAnswer } from '@core/agents/answer'
 import {
   answerTurn,
   endTurn,
@@ -227,7 +227,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
       files: {},
       tools: [ANSWER_TOOL],
       onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
-      onCall: call => answerCall(conversation.id, turn.id, setup, call),
+      onCall: call => answerCall(conversation.id, turn.id, call),
       onSession: async sessionId => {
         await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
       },
@@ -315,19 +315,15 @@ async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Prom
     .join('\n')
 }
 
-/** Checks the answer against the run's own base and head, and keeps it only when it passes. */
-async function answerCall(conversationId: string, turnId: string, setup: RunSetup, call: ToolCall): Promise<ToolReply> {
+/** Keeps the answer as the agent gave it: only the call's shape is checked. */
+async function answerCall(conversationId: string, turnId: string, call: ToolCall): Promise<ToolReply> {
   if (call.tool !== ANSWER_TOOL.name) return { text: `Unknown tool ${call.tool}.`, isError: true }
 
   const parsed = parseAnswer(call.arguments)
   if (!parsed.ok) return { text: parsed.error, isError: true }
 
-  const result = checkAnswer(parsed.answer, await runs.readRegions(setup, parsed.answer.regions))
-  if (result.ok) {
-    const answer = { text: result.text, regions: result.regions, at: nowIso() }
-    await changeTurn(conversationId, turnId, running => answerTurn(running, answer))
-  }
-  return answerReply(result)
+  await changeTurn(conversationId, turnId, running => answerTurn(running, { ...parsed.answer, at: nowIso() }))
+  return { text: 'Answer received.', isError: false }
 }
 
 async function finishTurn(conversationId: string, turnId: string, end: { exitCode: number | null; stopped: boolean }) {
@@ -436,7 +432,7 @@ function closePanel() {
 function answerOf(conversationId: string, turnId: string) {
   const conversation = find(conversationId)
   const answer = conversation?.turns.find(turn => turn.id === turnId)?.answer
-  return conversation && answer?.text ? { conversation, text: answer.text, regions: answer.regions } : null
+  return conversation && answer?.text ? { conversation, text: answer.text, references: answer.references } : null
 }
 
 const unreadCount = (prKey: string) =>

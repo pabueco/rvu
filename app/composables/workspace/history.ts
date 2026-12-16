@@ -1,6 +1,7 @@
 import { parseGitDiff, remoteFor } from '@adapters/git/localPr'
-import type { Region } from '@core/agents/regions'
-import { clipPatch } from '@core/domain/diffHunk'
+import type { CodeLines, CodeVersion } from '@core/agents/references'
+import { fileLines } from '@core/domain/codeLocation'
+import { clipPatch, parseDiffHunk } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
 import type { History } from '@core/views/threadChanges'
 import {
@@ -126,16 +127,56 @@ export function historyOf(repo: string): CheckoutHistory {
   return history
 }
 
-/** The PR's diff from `base` to `head`, clipped to the region's lines: null when they're in no hunk. */
-export async function regionHunk(
+type Commits = Pick<CodeVersion, 'base' | 'head'>
+
+/** The PR's diff clipped to these lines. Null when it changed none of them. */
+async function changedHunk(
   repo: string,
-  base: string,
-  head: string,
-  { path, at, start, end }: Pick<Region, 'path' | 'at' | 'start' | 'end'>,
+  { base, head }: Commits,
+  { path, at, start, end }: CodeLines,
 ): Promise<string | null> {
   const files = await historyOf(repo).diff(base, head)
-  const patch = files.find(file => file.path === path)?.patch
-  return patch ? clipPatch(patch, at === 'head' ? 'new' : 'old', start, end) : null
+  const pathThen = (file: FileChange) => (at === 'base' && file.previousPath) || file.path
+  const patch = files.find(file => pathThen(file) === path)?.patch
+  const hunk = patch ? clipPatch(patch, at === 'head' ? 'new' : 'old', start, end) : null
+
+  return parseDiffHunk(hunk).some(line => line.type === 'add' || line.type === 'del') ? hunk : null
+}
+
+/** The file these lines are in, as it is at their version. Null when it can't be read, or they aren't in it. */
+export async function fileWith(
+  repo: string,
+  code: Commits,
+  { path, at, start, end }: CodeLines,
+): Promise<{ kind: 'file'; text: string } | null> {
+  let text: string | null
+  try {
+    text = await historyOf(repo).fileText(code[at], path)
+  } catch {
+    // The checkout is gone, or the commit isn't served any more: there's nothing to show either way.
+    return null
+  }
+
+  // An agent's lines aren't checked when it names them.
+  if (text === null || start > end || start > fileLines(text).length) return null
+
+  return { kind: 'file', text }
+}
+
+/** The diff at these lines if the PR changed any of them, else the file they're in. Null when unreadable. */
+export async function codeAt(
+  repo: string,
+  code: Commits,
+  lines: CodeLines,
+): Promise<{ kind: 'diff'; hunk: string } | { kind: 'file'; text: string } | null> {
+  let hunk: string | null
+  try {
+    hunk = await changedHunk(repo, code, lines)
+  } catch {
+    return null
+  }
+
+  return hunk ? { kind: 'diff', hunk } : fileWith(repo, code, lines)
 }
 
 /** Forgets every read, so a story never answers from an earlier story's. */

@@ -1,3 +1,4 @@
+import { fileLines } from './codeLocation'
 import type { DiffSide } from './types'
 
 export interface DiffLine {
@@ -55,11 +56,14 @@ export function tailHunk(hunk: string, count: number): string {
 
 /** The first `count` body lines, renumbered: the start of a change, where the tail is the start of nothing. */
 export function headHunk(hunk: string, count: number): string {
-  return asHunk(
-    parseDiffHunk(hunk)
-      .filter(l => l.type !== 'hunk')
-      .slice(0, count),
-  )
+  let left = count
+  const kept = splitHunks(parseDiffHunk(hunk)).map(({ lines }) => {
+    const first = lines.slice(0, left)
+    left -= first.length
+    return asHunk(first)
+  })
+
+  return kept.filter(Boolean).join('\n')
 }
 
 function asHunk(lines: DiffLine[]): string {
@@ -77,8 +81,7 @@ function asHunk(lines: DiffLine[]): string {
 
 /** Lines start..end of a text as a hunk of context lines, for drawing unchanged code. */
 export function contextHunk(text: string, start: number, end: number): string {
-  const lines = text
-    .split('\n')
+  const lines = fileLines(text)
     .slice(start - 1, end)
     .map((line, i): DiffLine => ({ type: 'context', text: line, oldLine: start + i, newLine: start + i }))
 

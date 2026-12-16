@@ -18,6 +18,7 @@ import {
   reportSession,
   retryTurn,
   startTurn,
+  storedConversation,
   withTurn,
   failTurn,
   updateTurn,
@@ -43,7 +44,7 @@ const run = (sessionId: string, agentId = 'a') => ({
   head: 'h',
   at: '2026-12-01T10:00:00Z',
 })
-const answer = (at = '2026-12-01T10:05:00Z'): Answer => ({ text: 'because', regions: [], at })
+const answer = (at = '2026-12-01T10:05:00Z'): Answer => ({ text: 'because', references: [], at })
 const subject = { kind: 'thread', threadKey: 'o/r#1:t:1' } as const
 /** The run works where the earlier ones did. */
 const inSameFolder = { folder: '/w', newSessionId: 'new' }
@@ -282,16 +283,7 @@ describe('askedCode', () => {
 
   it('reads new-side lines at the commit they were picked on, as they are', () => {
     expect(askedCode(anchor, [], 'tip')).toEqual({
-      region: {
-        path: 'a.ts',
-        at: 'head',
-        commit: 'h1',
-        start: 3,
-        end: 5,
-        firstLine: '',
-        role: 'the lines asked about',
-        changed: false,
-      },
+      lines: { path: 'a.ts', at: 'head', start: 3, end: 5 },
       base: 'tip',
       head: 'h1',
     })
@@ -300,14 +292,53 @@ describe('askedCode', () => {
   it('reads old-side lines at the merge base its runs used, as Files diffs from', () => {
     const ran = { ...newTurn('t1', 'Why?', '2026-12-12T10:00:00Z'), base: 'mb', head: 'h1' }
 
-    expect(askedCode(old, [ran], 'tip')).toMatchObject({ region: { at: 'base', commit: 'mb' }, base: 'mb' })
+    expect(askedCode(old, [ran], 'tip')).toMatchObject({ lines: { at: 'base' }, base: 'mb' })
   })
 
   it("reads old-side lines at the PR's base before any run", () => {
-    expect(askedCode(old, [], 'tip')).toMatchObject({ region: { at: 'base', commit: 'tip' }, base: 'tip' })
+    expect(askedCode(old, [], 'tip')).toMatchObject({ lines: { at: 'base' }, base: 'tip' })
   })
 
   it('has no lines for a question about a whole file', () => {
     expect(askedCode({ ...anchor, place: { subject: 'file' } }, [], 'tip')).toBeNull()
+  })
+})
+
+describe('storedConversation', () => {
+  it("reads an older answer's regions as references to lines", () => {
+    const region = {
+      path: 'a.ts',
+      at: 'base',
+      start: 3,
+      end: 5,
+      firstLine: 'const a = 1',
+      role: 'the value',
+      commit: 'b',
+      changed: true,
+    }
+    const current = conversationOf(answered('t1', 'q1', 's1'), newTurn('t2', 'q2', 'now'))
+    const [first, second] = current.turns as [Turn, Turn]
+    const old = { ...first, answer: { text: 'a-t1', regions: [region], at: answer().at } }
+
+    expect(storedConversation({ ...current, turns: [old, second] })).toEqual({
+      ...current,
+      turns: [
+        {
+          ...first,
+          answer: {
+            text: 'a-t1',
+            references: [{ kind: 'lines', path: 'a.ts', at: 'base', start: 3, end: 5 }],
+            at: answer().at,
+          },
+        },
+        second,
+      ],
+    })
+  })
+
+  it('leaves a current one alone', () => {
+    const current = conversationOf(answered('t1', 'q1', 's1'), newTurn('t2', 'q2', 'now'))
+
+    expect(storedConversation(current)).toEqual(current)
   })
 })

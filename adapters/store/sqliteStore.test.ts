@@ -331,15 +331,35 @@ describe('SqliteStore', () => {
       const saved = conversation('c1', 'o/r#1')
       saved.turns[0]!.answer = {
         text: 'because',
-        regions: [
-          { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'x', role: 'r', commit: 'h', changed: true },
-        ],
+        references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }],
         at: '2026-12-01T10:05:00Z',
       }
 
       await store.saveConversation(saved)
 
       expect(await store.listConversations()).toEqual([saved])
+    })
+
+    it("reads an earlier version's answer, whose code was in regions", async () => {
+      const saved = conversation('c1', 'o/r#1')
+      const region = {
+        path: 'a.ts',
+        at: 'head',
+        start: 1,
+        end: 2,
+        firstLine: 'x',
+        role: 'r',
+        commit: 'h',
+        changed: true,
+      }
+      const answer = { text: 'because', regions: [region], at: '2026-12-01T10:05:00Z' }
+      await store.saveConversation({ ...saved, turns: [{ ...saved.turns[0]!, answer }] } as unknown as Conversation)
+
+      expect((await store.listConversations())[0]!.turns[0]!.answer).toEqual({
+        text: 'because',
+        references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }],
+        at: '2026-12-01T10:05:00Z',
+      })
     })
 
     it('replaces a conversation saved again', async () => {

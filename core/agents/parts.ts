@@ -1,5 +1,6 @@
 import type { McpTool } from './mcp'
-import { fieldsOf, parseRegion, parseRegions, REGION_SCHEMA, type Region, type RegionInput } from './regions'
+import { fieldsOf } from './references'
+import { parseRegion, parseRegions, REGION_SCHEMA, type Region, type RegionInput } from './regions'
 import { failed, missingErrors, textOf, type Parsed } from './reviewTools'
 
 export type PartKind = 'claim' | 'unmentioned' | 'mechanical' | 'tests'

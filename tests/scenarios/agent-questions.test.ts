@@ -1,13 +1,14 @@
 import { prEnv } from '@core/actions/env'
 import type { Agent } from '@core/agents/agent'
 import type { Turn } from '@core/agents/conversation'
-import type { Region } from '@core/agents/regions'
+import type { CodeLines, Reference } from '@core/agents/references'
 import type { PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
+import type ReferencesComponent from '~/components/agent/References.vue'
 import type SnippetComponent from '~/components/agent/Snippet.vue'
 import type ConversationComponent from '~/components/agent/Conversation.vue'
 import type EditDialogComponent from '~/components/agent/EditDialog.vue'
@@ -42,8 +43,7 @@ const AT_H1 = 'import { x } from "x"\nconst a = 1\nconst answer = 42\nexport { a
 // The push adds a fifth line.
 const AT_H2 = `${AT_H1}const pushed = true\n`
 
-const goodRegion = { path: 'a.ts', at: 'head', start: 3, end: 3, firstLine: 'const answer = 42', role: 'The value' }
-const goodAnswer = { text: 'It is fine [1].', regions: [goodRegion] }
+const goodAnswer = { text: 'It is fine [1].', references: [{ path: 'a.ts', start: 3 }] }
 
 /**
  * The viewer's PR 1 with two threads on `a.ts`, the first on line 3, and its checkout's history: `h1`, `h2`
@@ -248,23 +248,36 @@ describe('answers', () => {
     expect([...world.agents.open.values()]).toEqual([])
   })
 
-  it('a refused answer stores nothing, and the next accepted one shows', async () => {
+  it("an answer that points at lines that aren't there is kept", async () => {
     const { app, first } = await openApp()
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
-    const runId = runIdOf(app, 0)
 
-    const refused = await callAnswer(app, runId, {
-      text: 'It is fine [1].',
-      regions: [{ ...goodRegion, firstLine: 'nothing like this is in the file' }],
+    const reply = await callAnswer(app, runIdOf(app, 0), {
+      text: 'See [1] and [2].',
+      references: [
+        { path: 'a.ts', start: 400, end: 900 },
+        { path: 'gone.ts', start: 1, at: 'base' },
+      ],
     })
 
-    expect(refused.isError).toBe(true)
+    expect(reply).toEqual({ text: 'Answer received.', isError: false })
+    expect(turnsOf(app, id)[0]!.answer).toMatchObject({
+      text: 'See [1] and [2].',
+      references: [
+        { kind: 'lines', path: 'a.ts', at: 'head', start: 400, end: 900 },
+        { kind: 'lines', path: 'gone.ts', at: 'base', start: 1, end: 1 },
+      ],
+    })
+  })
+
+  it('a call that names nothing to point at says so and stores nothing', async () => {
+    const { app, first } = await openApp()
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+
+    const reply = await callAnswer(app, runIdOf(app, 0), { text: 'It is fine [1].', references: [{}] })
+
+    expect(reply).toEqual({ text: 'references[0] needs a path, a comment or an item.', isError: true })
     expect(turnsOf(app, id)[0]!.answer).toBeNull()
-
-    const accepted = await callAnswer(app, runId, { ...goodAnswer, text: 'Fixed: it is fine [1].' })
-
-    expect(accepted.isError).toBe(false)
-    expect(turnsOf(app, id)[0]!.answer).toMatchObject({ text: 'Fixed: it is fine [1].', regions: [{ start: 3 }] })
   })
 
   it('a call to a tool other than answer is refused', async () => {
@@ -289,12 +302,6 @@ describe('answers', () => {
     expect(world.agents.prepared[1]).toEqual({ repo: 'o/r', number: 1, head: 'h2', moveToHead: false })
     expect(turnsOf(app, id)[0]).toMatchObject({ status: 'running', head: 'h1' })
     expect(world.agents.started[1]!.env.RVU_HEAD_SHA).toBe('h1')
-
-    const onlyAtNewHead = { path: 'a.ts', at: 'head', start: 5, end: 5, firstLine: 'const pushed = true', role: 'New' }
-    const reply = await callAnswer(app, runIdOf(app, 1), { text: 'See [1].', regions: [onlyAtNewHead] })
-
-    expect(reply.isError).toBe(true)
-    expect(turnsOf(app, id)[0]!.answer).toBeNull()
   })
 
   it('two questions asked at once on a PR take turns with its worktree, and only the first moves it', async () => {
@@ -985,27 +992,115 @@ describe('the agent tab', () => {
 })
 
 describe('snippets', () => {
-  /** Line 1 of `a.ts` at `h1`, which the PR didn't change. */
-  const lineOne: Region = { ...goodRegion, at: 'head', start: 1, end: 1, firstLine: '', commit: 'h1', changed: false }
+  const atHead = (start: number, end = start): CodeLines => ({ path: 'a.ts', at: 'head', start, end })
 
-  /** A snippet of the region, its code left to stubs: a changed hunk draws as `DiffHunk`, other code as `CodeDiff`. */
-  async function mountSnippet(region: Region) {
-    const snippet = (await import('~/components/agent/Snippet.vue')) as { default: typeof SnippetComponent }
-    return mount(snippet.default, {
-      props: { region, repo: 'o/r', base: 'base', head: 'h1', codeOnly: true },
+  /** A snippet of the lines at `h1`, whose line 3 the PR changed. Its code is left to a stub. */
+  async function mountSnippet(app: App, lines: CodeLines, props: { codeOnly?: boolean } = {}) {
+    const module = (await import('~/components/agent/Snippet.vue')) as { default: typeof SnippetComponent }
+    const snippet = mount(module.default, {
+      props: { lines, repo: 'o/r', base: 'base', head: 'h1', ...props },
       shallow: true,
+    })
+    await app.settle()
+    return snippet
+  }
+
+  it('shows the diff at lines the PR changed, and the file around the others', async () => {
+    const { app } = await openApp()
+    const changed = await mountSnippet(app, atHead(3))
+    const unchanged = await mountSnippet(app, atHead(1))
+
+    expect(changed.text()).toContain('Changed in this PR')
+    expect(changed.getComponent({ name: 'DetailDiffHunk' }).props()).toMatchObject({
+      hunk: expect.stringContaining('+const answer = 42') as string,
+      range: null,
+    })
+    expect(unchanged.text()).toContain('Not changed')
+    expect(unchanged.getComponent({ name: 'DetailDiffHunk' }).props()).toMatchObject({
+      hunk: '@@ -1,3 +1,3 @@\n import { x } from "x"\n const a = 1\n const answer = 42',
+      range: { start: 1, end: 1 },
+    })
+  })
+
+  it("the lines a question asks about are the file's, also where the PR changed them", async () => {
+    const { app } = await openApp()
+    const snippet = await mountSnippet(app, atHead(3), { codeOnly: true })
+
+    expect(snippet.getComponent({ name: 'DetailDiffHunk' }).props('hunk')).toContain('\n const answer = 42\n')
+  })
+
+  it("says so when the lines aren't there", async () => {
+    const { app, world } = await openApp()
+    world.git.failNextShowFile()
+    const missingFile = await mountSnippet(app, { ...atHead(1), path: 'gone.ts' })
+    const pastTheEnd = await mountSnippet(app, atHead(400))
+    const backwards = await mountSnippet(app, atHead(3, 2))
+
+    for (const snippet of [missingFile, pastTheEnd, backwards]) {
+      expect(snippet.text()).toContain('Code not available')
+      expect(snippet.findComponent({ name: 'DetailDiffHunk' }).exists()).toBe(false)
+    }
+  })
+
+  it('the same lines again keep their code on screen', async () => {
+    const { app } = await openApp()
+    const snippet = await mountSnippet(app, atHead(1))
+
+    await snippet.setProps({ lines: atHead(1) })
+
+    expect(snippet.findComponent({ name: 'DetailDiffHunk' }).exists()).toBe(true)
+  })
+})
+
+describe('references', () => {
+  async function mountReferences(references: Reference[]) {
+    const module = (await import('~/components/agent/References.vue')) as { default: typeof ReferencesComponent }
+    const LinkButton = defineComponent({
+      props: { label: { type: String, default: '' } },
+      emits: ['click'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('button', { onClick: () => emit('click') }, props.label),
+    })
+    return mount(module.default, {
+      props: { references, prKey: 'o/r#1', code: { base: 'base', head: 'h1' } },
+      shallow: true,
+      global: { stubs: { UButton: LinkButton } },
     })
   }
 
-  it('the same region again keeps its code on screen', async () => {
-    const { app } = await openApp()
-    const snippet = await mountSnippet(lineOne)
+  it('a comment opens in its thread and a file in Files, each under its number', async () => {
+    const { app, second } = await openApp()
+    await app.openPr(1)
+    await app.showTab('agent')
+    const list = await mountReferences([
+      { kind: 'comment', threadKey: second.key },
+      { kind: 'file', path: 'a.ts' },
+    ])
+    expect(list.findAll('li').map(item => item.text())).toEqual(["[1]anna's thread · a.ts:1", '[2]a.ts'])
+    const [comment, file] = list.findAll('button')
+
+    await comment!.trigger('click')
     await app.settle()
-    expect(snippet.findComponent({ name: 'CodeDiff' }).exists()).toBe(true)
+    expect(app.prTab()).toBe('conversation')
+    expect(app.place()).toMatchObject({ threadKey: second.key })
 
-    await snippet.setProps({ region: { ...lineOne } })
+    await file!.trigger('click')
+    expect(app.prTab()).toBe('files')
+  })
 
-    expect(snippet.findComponent({ name: 'CodeDiff' }).exists()).toBe(true)
-    snippet.unmount()
+  it('a comment that is gone, and an item, are only text', async () => {
+    await openApp()
+    const list = await mountReferences([
+      { kind: 'comment', threadKey: 'o/r#1:t:gone' },
+      { kind: 'item', itemKey: 'i2' },
+    ])
+
+    expect(list.findAll('li').map(item => item.text())).toEqual([
+      '[1]A comment that isn’t there any more',
+      '[2]Item i2',
+    ])
+    expect(list.findAll('button')).toEqual([])
   })
 })

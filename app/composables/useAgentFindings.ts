@@ -12,6 +12,7 @@ import {
 } from '@core/agents/findings'
 import { commentPlace, commentText, findingForAgent, type RegionCode } from '@core/agents/findingText'
 import type { Region } from '@core/agents/regions'
+import { fileLines } from '@core/domain/codeLocation'
 import { isAuthor } from '@core/domain/roles'
 import { joinedForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
@@ -25,7 +26,7 @@ import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
-import { historyOf, regionHunk } from './workspace/history'
+import { codeAt, historyOf } from './workspace/history'
 import { services, whenReady } from './workspace/services'
 
 const { setAgentSegment } = usePreferences()
@@ -137,21 +138,13 @@ function hasDraft(finding: Finding): boolean {
 }
 
 /** As `AgentSnippet` shows it: the diff clipped to it when the PR changed it, else its lines. Null when unreadable. */
-async function regionCode(repo: string, finding: Finding, region: Region): Promise<RegionCode | null> {
-  try {
-    const { base, head } = finding.found
-    const hunk = region.changed ? await regionHunk(repo, base, head, region) : null
-    if (hunk) return { kind: 'diff', text: hunk }
+async function regionCode(repo: string, { found }: Finding, region: Region): Promise<RegionCode | null> {
+  const code = await codeAt(repo, found, region)
+  if (!code) return null
+  if (code.kind === 'diff') return { kind: 'diff', text: code.hunk }
 
-    const text = await historyOf(repo).fileText(region.commit, region.path)
-    if (text === null) return null
-
-    const lines = text.split('\n').slice(region.start - 1, region.end)
-    return { kind: 'code', text: lines.join('\n') }
-  } catch {
-    // The checkout is gone, or the commit isn't served any more: the finding goes without its code.
-    return null
-  }
+  const lines = fileLines(code.text).slice(region.start - 1, region.end)
+  return { kind: 'code', text: lines.join('\n') }
 }
 
 async function textForAgent(finding: Finding, pr: PullRequest): Promise<string> {

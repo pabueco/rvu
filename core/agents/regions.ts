@@ -1,12 +1,8 @@
+import { fileLines } from '../domain/codeLocation'
 import { plural } from '../domain/words'
+import { fieldsOf, type CodeLines, type Version } from './references'
 
-export type Version = 'base' | 'head'
-
-export interface RegionInput {
-  path: string
-  at: Version
-  start: number
-  end: number
+export interface RegionInput extends CodeLines {
   firstLine: string
   role: string
 }
@@ -42,7 +38,7 @@ export function checkRegion(input: RegionInput, source: RegionSource): RegionChe
     )
   }
 
-  const lines = source.text.replace(/\n$/, '').split('\n')
+  const lines = fileLines(source.text)
   if (!isInside(lines, start, end)) return refuse(outsideError(input, lines.length))
 
   const there = lines[start - 1] ?? ''
@@ -84,9 +80,6 @@ export const REGION_SCHEMA = {
   },
   required: ['path', 'at', 'start', 'end', 'firstLine', 'role'],
 }
-
-export const fieldsOf = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
 
 /** The regions a tool call lists, and what's wrong with them. `field` names the list in the errors. */
 export function parseRegions(

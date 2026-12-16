@@ -2,7 +2,7 @@ import type { NotificationContent, NotificationSettings } from '../domain/notifi
 import { previewOf } from '../domain/preview'
 import type { NewCommentAnchor } from '../domain/types'
 import type { Agent } from './agent'
-import type { Region } from './regions'
+import type { CodeLines, Reference } from './references'
 
 export type QuestionSubject =
   | { kind: 'thread'; threadKey: string }
@@ -20,23 +20,13 @@ export function askedCode(
   { path, place, commit }: NewCommentAnchor,
   turns: readonly Turn[],
   prBase: string,
-): { region: Region; base: string; head: string } | null {
+): { lines: CodeLines; base: string; head: string } | null {
   if (place.subject !== 'lines') return null
 
   const base = turns.find(turn => turn.base)?.base ?? prBase
-  const old = place.side === 'old'
-  const region: Region = {
-    path,
-    at: old ? 'base' : 'head',
-    commit: old ? base : commit,
-    start: place.start,
-    end: place.end,
-    firstLine: '',
-    role: 'the lines asked about',
-    changed: false,
-  }
+  const at = place.side === 'old' ? 'base' : 'head'
 
-  return { region, base, head: commit }
+  return { lines: { path, at, start: place.start, end: place.end }, base, head: commit }
 }
 
 /**
@@ -59,7 +49,7 @@ export type TurnStatus = 'queued' | 'running' | 'answered' | 'failed' | 'stopped
 
 export interface Answer {
   text: string
-  regions: Region[]
+  references: Reference[]
   at: string
 }
 
@@ -73,7 +63,7 @@ export interface Turn {
   runId: string | null
   sessionId: string | null
   worktree: string | null
-  /** The run's merge base and head, which its regions and snippets are read at. */
+  /** The run's merge base and head, which its references to lines are read at. */
   base: string | null
   head: string | null
   startedAt: string | null
@@ -91,6 +81,32 @@ export interface Conversation {
   createdAt: string
   readAt: string | null
   turns: Turn[]
+}
+
+/** An answer saved before references: its regions were checked lines, each with the turn's own commit. */
+type LegacyAnswer = Omit<Answer, 'references'> & { regions: CodeLines[] }
+
+type StoredTurn = Omit<Turn, 'answer'> & { answer: Answer | LegacyAnswer | null }
+
+function storedAnswer(answer: Answer | LegacyAnswer): Answer {
+  if ('references' in answer) return answer
+
+  const references = answer.regions.map(({ path, at, start, end }) => ({
+    kind: 'lines' as const,
+    path,
+    at,
+    start,
+    end,
+  }))
+  return { text: answer.text, references, at: answer.at }
+}
+
+/** A conversation as saved by any version. */
+export function storedConversation(stored: unknown): Conversation {
+  const conversation = stored as Omit<Conversation, 'turns'> & { turns: StoredTurn[] }
+  const turns = conversation.turns.map(turn => ({ ...turn, answer: turn.answer && storedAnswer(turn.answer) }))
+
+  return { ...conversation, turns }
 }
 
 export function newConversation(id: string, prKey: string, subject: QuestionSubject, firstTurn: Turn): Conversation {

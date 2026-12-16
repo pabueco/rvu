@@ -1,6 +1,6 @@
 import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
-import type { Conversation } from '../../core/agents/conversation'
+import { storedConversation, type Conversation } from '../../core/agents/conversation'
 import type { Finding } from '../../core/agents/findings'
 import type { Review } from '../../core/agents/review'
 import type { SeenHeads } from '../../core/domain/startingPoint'
@@ -367,7 +367,7 @@ export class SqliteStore implements Store {
 
   async listConversations(): Promise<Conversation[]> {
     const rows = await this.db.select('SELECT data FROM agent_conversation')
-    return rows.map(r => JSON.parse(String(r.data)) as Conversation)
+    return rows.map(r => storedConversation(JSON.parse(String(r.data))))
   }
 
   async saveConversation(conversation: Conversation) {

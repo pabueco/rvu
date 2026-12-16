@@ -288,21 +288,8 @@ export const partQuestion = prConversation(
       'It looks deliberate: the header line in `lib/csv.ts` [1] no longer starts with the `\\uFEFF` it had in `server/export.ts` [2], and it is the only line the move changed. Without it, Excel reads the file as ANSI, so names with accents come out garbled there.',
       // Outside the seeded diff's hunks, so drawn as the files have them.
       [
-        {
-          ...head(CSV, 10, 10, "  return columns.map(quote).join(',') + '\\n'", 'the header line now'),
-          changed: false,
-        },
-        {
-          ...at(
-            'base',
-            EXPORT,
-            49,
-            49,
-            "  return '\\uFEFF' + columns.map(quote).join(',') + '\\n'",
-            'the header line before',
-          ),
-          changed: false,
-        },
+        { kind: 'lines', path: CSV, at: 'head', start: 10, end: 10 },
+        { kind: 'lines', path: EXPORT, at: 'base', start: 49, end: 49 },
       ],
       11,
     ),

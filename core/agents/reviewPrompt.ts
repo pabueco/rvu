@@ -1,5 +1,5 @@
 import type { PullRequest } from '../domain/types'
-import { DATA_FILES, descriptionSection, POINTING_SECTION, TRUST_RULES, whereSection } from './prompt'
+import { DATA_FILES, descriptionSection, TRUST_RULES, whereSection } from './prompt'
 import { reviewScope, type ReviewScope, type ReviewType } from './reviewType'
 
 export interface ReviewPromptInput {
@@ -26,6 +26,16 @@ const FINDING_SECTION_RULES = `A finding is a problem this PR causes, stated as 
 
 const SEVERITY_RULE =
   "- severity: high when it breaks something that works today in a common case, or loses data; medium for a realistic but less common case, or a design problem that will cost real work; low when it's real but contained."
+
+const POINTING_SECTION = `## Pointing at code
+
+A region is a file, a version, a range of lines in that version, and the text of its first line.
+- at: head for code as the PR leaves it; base for code the PR removes, and for how code was before.
+- start and end: line numbers in that version, counted from 1, both included. Take them from diff.txt, which prints the base and head number on every line, or from reading the file: the working folder is HEAD, and \`git show BASE:<path>\` gives BASE. Don't count lines inside a hunk yourself.
+- firstLine: the text of line start, copied exactly. rvu refuses a region whose first line is not there.
+- role: why the region is involved, in a few words.
+- Keep regions short, usually 3 to 20 lines, and at most 80.
+- If rvu refuses a call, its reply says why. Fix the call and send it again.`
 
 const FINISHING_SECTION = `## Finishing
 
