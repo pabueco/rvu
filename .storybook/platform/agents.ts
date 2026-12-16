@@ -1,7 +1,7 @@
 // What stories get in place of `app/platform/agents.ts`: no worktrees or runs without Tauri.
 import type * as real from '../../app/platform/agents'
 
-export type { AgentRunSpec, AgentWorktree } from '../../app/platform/agents'
+export type { AgentWorktree } from '../../app/platform/agents'
 
 export const agentWorktreePrepare: typeof real.agentWorktreePrepare = () =>
   Promise.reject(new Error('Not available in Storybook'))

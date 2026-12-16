@@ -401,8 +401,9 @@ impl Runs {
 
     pub fn resize(&self, run_id: &str, cols: u16, rows: u16) -> Result<(), String> {
         let run = self.get(run_id).ok_or("no such run")?;
+        // The terminal that shows a piped run's output changes its size too.
         let RunIo::Pty { master, .. } = &run.io else {
-            return Err("Not a terminal run".into());
+            return Ok(());
         };
         let master = master.lock().map_err(|e| e.to_string())?;
         master
@@ -822,6 +823,16 @@ mod tests {
         let ended = ended.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(ended.exit_code, Some(3));
         assert!(runs.output("stderr", 1024).unwrap().contains("oops"));
+    }
+
+    #[test]
+    fn piped_run_shown_in_a_terminal_has_no_size_to_change() {
+        let dir = temp_dir("piped-resize");
+        let runs = Runs::new(dir.join("logs"));
+        let ended = start_piped(&runs, piped("resize", "cat", &dir, &[], "hi"));
+
+        assert_eq!(runs.resize("resize", 80, 24), Ok(()));
+        ended.recv_timeout(Duration::from_secs(10)).unwrap();
     }
 
     #[test]

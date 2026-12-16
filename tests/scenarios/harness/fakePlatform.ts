@@ -116,6 +116,7 @@ export const tauri = {
 
 export const runs = {
   runStart: async spec => currentWorld().runs.start(spec),
+  runStartPiped: async spec => currentWorld().runs.startPiped(spec),
   runAttach: async () => {},
   runInput: async () => {},
   runResize: async () => {},

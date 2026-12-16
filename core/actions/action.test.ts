@@ -4,6 +4,7 @@ import { commandAction, promptAction } from '../testing/builders'
 import {
   actionsForRepo,
   agentFor,
+  isBackgroundPrompt,
   programOf,
   storedActions,
   takesItems,
@@ -115,6 +116,14 @@ describe('programOf', () => {
       command: noTerminal.startCommand,
       agent: noTerminal,
     })
+  })
+})
+
+describe('isBackgroundPrompt', () => {
+  it('is neither a command in the background nor a prompt in a terminal', () => {
+    expect(isBackgroundPrompt({ ...prompt, mode: 'background' })).toBe(true)
+    expect(isBackgroundPrompt(prompt)).toBe(false)
+    expect(isBackgroundPrompt(command)).toBe(false)
   })
 })
 

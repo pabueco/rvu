@@ -40,6 +40,9 @@ export interface RunSetup {
   description: string | null
 }
 
+/** Before it's known which run works there. */
+export type FolderSetup = Omit<RunSetup, 'runId'>
+
 export interface AgentLaunch {
   command: string
   sessionId: string
@@ -98,8 +101,8 @@ function onWorktree<T>(prKey: string, call: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Whether a continued session goes on in rvu's copy of the PR. From the store, where a run is saved before
- * it starts, so one that outlived a reload of the page counts too.
+ * Whether a prompt in the background or a continued session goes on in rvu's copy of the PR. From the store, where a
+ * run is saved before it starts, so one that outlived a reload of the page counts too.
  */
 async function hasSessionInCopy(prKey: string): Promise<boolean> {
   const { isOwnCopy } = useWorktrees()
@@ -122,14 +125,24 @@ async function startRun(
   const moveToHead = reserve(pr.key)
   let started = false
   try {
-    const setup = await prepareRun(pr, moveToHead)
+    const setup = { ...(await prepareRun(pr, moveToHead)), runId: crypto.randomUUID() }
     started = await launchRun(setup, await build(setup))
   } finally {
     if (!started) release(pr.key)
   }
 }
 
-async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<RunSetup> {
+/** Prepares the folder agents read the PR in, and holds it there until `use` is done. For a run that's stored by then. */
+async function withSetup<T>(pr: PullRequest, use: (setup: FolderSetup) => Promise<T>): Promise<T> {
+  const moveToHead = reserve(pr.key)
+  try {
+    return await use(await prepareRun(pr, moveToHead))
+  } finally {
+    release(pr.key)
+  }
+}
+
+async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<FolderSetup> {
   const checkout = checkouts.value[pr.repo]
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
@@ -142,7 +155,6 @@ async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<RunSetu
   const files = await historyOf(pr.repo).diff(base, head)
 
   return {
-    runId: crypto.randomUUID(),
     pr,
     worktree: folder,
     own: ownFolder !== null,
@@ -186,9 +198,9 @@ async function prepareWorktree(
   checkout: string,
   moveToHead: boolean,
 ): Promise<{ folder: string; code: CodeVersion }> {
-  await ensureCommits(pr, [pr.headOid, pr.baseOid])
-
   const { path, head } = await onWorktree(pr.key, async () => {
+    // Fetched in its turn: a later run whose commits are there would overtake it, and have the folder moved under it.
+    await ensureCommits(pr, [pr.headOid, pr.baseOid])
     const moves = moveToHead && !(await hasSessionInCopy(pr.key))
     return agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moves)
   })
@@ -220,7 +232,7 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean>
       answers: launch.answers,
       files: { 'diff.txt': numberedDiff(setup.files), ...launch.files },
       env: BACKGROUND_ENV,
-      input: { kind: 'stdin', text: launch.prompt },
+      input: { kind: 'stdin', text: launch.prompt, inPanel: false },
       onStart,
     })
   } catch (e) {
@@ -342,6 +354,7 @@ export function useAgentRuns() {
   init()
   return {
     startRun,
+    withSetup,
     stopRun,
     codeIn,
     runOutput: agentRunOutput,

@@ -111,6 +111,27 @@ describe('the action editor', () => {
     ])
   })
 
+  it('adds a prompt that runs in the background, which checks nothing out', async () => {
+    const { editor, saved } = await openEditor(null)
+    await editor.type('Name', 'Review')
+    await editor.type('Prompt', 'Review this PR')
+    await editor.pick('Checks out the PR')
+
+    await editor.pick('In the background')
+    expect(editor.hasSwitch('Checks out the PR')).toBe(false)
+    await editor.save('Add')
+
+    expect(saved()).toEqual([
+      promptAction({
+        id: expect.any(String) as string,
+        name: 'Review',
+        prompt: 'Review this PR',
+        takesItems: false,
+        mode: 'background',
+      }),
+    ])
+  })
+
   it('adds a command that checks the PR out', async () => {
     const { editor, saved } = await openEditor(null)
 
@@ -173,10 +194,20 @@ describe('the action editor', () => {
     const { editor, saved } = await openEditor(command)
 
     await editor.pick('Prompt')
+    await editor.pick('In the background')
     await editor.pick('Command')
     await editor.save('Save')
 
     expect(saved()).toEqual([command])
+  })
+
+  it('keeps a prompt in the background', async () => {
+    const prompt = promptAction({ mode: 'background' })
+    const { editor, saved } = await openEditor(prompt)
+
+    await editor.save('Save')
+
+    expect(saved()).toEqual([prompt])
   })
 })
 
@@ -213,5 +244,9 @@ describe('the agent of a prompt', () => {
 
     expect(editor.status()).toBe('Script has no terminal command')
     expect(editor.canSave('Save')).toBe(true)
+
+    // In the background it needs none.
+    await editor.pick('In the background')
+    expect(editor.status()).toBe('')
   })
 })

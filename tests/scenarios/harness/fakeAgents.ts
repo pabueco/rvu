@@ -1,6 +1,6 @@
 import type { McpTool, ToolCall, ToolReply } from '@core/agents/mcp'
-import type { AgentRunSpec, AgentWorktree } from '~/platform/agents'
-import type { RunEnded } from '~/platform/runs'
+import type { AgentWorktree } from '~/platform/agents'
+import type { PipedSpec, RunEnded } from '~/platform/runs'
 
 /**
  * What Rust knows about agents: rvu's own worktrees, kept by `repo#number`, the runs, their
@@ -18,7 +18,7 @@ export class FakeAgents {
   snapshots: string[] = []
   /** The commit the next snapshot makes, which the fake history should have. Without one, the folder's HEAD. */
   nextSnapshot: string | null = null
-  started: AgentRunSpec[] = []
+  started: PipedSpec[] = []
   /** What the app wrote into each run's folder, by run id. */
   runDirs = new Map<string, Record<string, string>>()
   /** The MCP tokens that are open, and the run and tools each serves. */
@@ -94,7 +94,7 @@ export class FakeAgents {
   }
 
   // fallow-ignore-next-line unused-class-member
-  start(spec: AgentRunSpec) {
+  start(spec: PipedSpec) {
     this.started.push(structuredClone(spec))
   }
 

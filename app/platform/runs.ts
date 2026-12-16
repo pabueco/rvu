@@ -13,6 +13,18 @@ export interface RunSpec {
   rows: number
 }
 
+/** A run without a terminal. */
+export interface PipedSpec {
+  runId: string
+  command: string
+  /** Where it runs. Rust checks it's a folder. */
+  cwd: string
+  /** Over the user's terminal environment. */
+  env: Record<string, string>
+  /** Written once, then closed: the prompt. */
+  stdin: string
+}
+
 export interface RunEnded {
   runId: string
   exitCode: number | null
@@ -26,6 +38,8 @@ export interface RunStateCode {
 }
 
 export const runStart = (spec: RunSpec): Promise<void> => invoke('run_start', { spec })
+
+export const runStartPiped = (spec: PipedSpec): Promise<void> => invoke('run_start_piped', { spec })
 
 /**
  * Sends what the run has printed so far, then each new chunk. Chunks are raw bytes,

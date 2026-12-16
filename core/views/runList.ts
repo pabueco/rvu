@@ -1,7 +1,7 @@
 import { shortAgo } from '../domain/preview'
 import type { PrRole } from '../domain/roles'
 import { plural } from '../domain/words'
-import type { ActionRun } from '../actions/run'
+import { endedWithoutReport, type ActionRun } from '../actions/run'
 import { runStatus, type RunState, type RunStatus } from '../actions/runState'
 import { isReviewUnread, reviewNews, type Review, type ReviewStatus } from '../agents/review'
 import { filterByRole, roleCounts, type RoleCounts, type RoleFilter } from './roleFilter'
@@ -78,6 +78,7 @@ function detailOf(run: ActionRun): string | null {
   const end = run.end
   if (end?.status !== 'failed') return null
   if (end.error) return 'couldn’t start'
+  if (endedWithoutReport(end)) return 'no report'
   return end.exitCode === null ? 'killed' : `exit ${end.exitCode}`
 }
 

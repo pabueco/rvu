@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { programOf, validateAction, type Action, type ActionMode } from '@core/actions/action'
+import { isBackgroundPrompt, programOf, validateAction, type Action, type ActionMode } from '@core/actions/action'
 import { INPUT_VARIABLES, PR_VARIABLES } from '@core/actions/env'
 import { ACTION_MODES, actionIcon } from '~/lib/actionModes'
 import { ACTION_PRESETS, type ActionPreset } from '~/lib/actionPresets'
@@ -19,8 +19,8 @@ interface ActionForm {
   does: Action['does']
   prompt: string
   command: string
-  /** How a command runs. A prompt always runs in a terminal. */
-  mode: ActionMode
+  /** How each kind runs, as a new one of it runs differently. */
+  modes: Record<Action['does'], ActionMode>
   takesItems: boolean
   /** Null for the default agent. */
   agentId: string | null
@@ -35,7 +35,7 @@ const EMPTY_FORM: ActionForm = {
   does: 'prompt',
   prompt: '',
   command: '',
-  mode: 'background',
+  modes: { prompt: 'terminal', command: 'background' },
   takesItems: false,
   agentId: null,
   checksOutPr: false,
@@ -48,9 +48,12 @@ const presetName = ref<string>()
 const saving = ref(false)
 const commandInput = ref<{ textareaRef: HTMLTextAreaElement | null } | null>(null)
 
-/** A prompt's own terminal says nothing about how a command would run, so the form keeps its mode then. */
-const commandMode = (action: ActionPreset['action'] | null, kept: ActionMode): ActionMode =>
-  action?.does === 'command' ? action.mode : kept
+/** The fields with the action's in them. What it doesn't have stays. */
+const filledWith = (fields: ActionForm, { mode, ...action }: ActionPreset['action']): ActionForm => ({
+  ...fields,
+  ...action,
+  modes: { ...fields.modes, [action.does]: mode },
+})
 
 const editing = computed(() => actionEdit.value?.action != null)
 
@@ -66,9 +69,7 @@ watch(
   edit => {
     if (!edit) return
     form.value = {
-      ...EMPTY_FORM,
-      ...edit.action,
-      mode: commandMode(edit.action, EMPTY_FORM.mode),
+      ...(edit.action ? filledWith(EMPTY_FORM, edit.action) : EMPTY_FORM),
       repos: [...(edit.action?.repos ?? [])],
     }
     presetName.value = undefined
@@ -101,7 +102,7 @@ function applyPreset(picked: string) {
   const preset = ACTION_PRESETS.find(({ action }) => action.name === picked)
   if (!preset) return
   presetName.value = picked
-  form.value = { ...form.value, ...preset.action, mode: commandMode(preset.action, form.value.mode) }
+  form.value = filledWith(form.value, preset.action)
 }
 
 /** The select knows no null, so the default agent needs a value of its own. */
@@ -138,10 +139,20 @@ function insertVariable(variable: string) {
 
 /** The action as the fields have it, with only what its kind uses. */
 const draft = computed<Action>(() => {
-  const { id, name, does, prompt, command, mode, takesItems, checksOutPr, repos: scope } = form.value
-  const shared = { id, name: name.trim(), checksOutPr, repos: scope.length ? [...scope] : null }
-  if (does === 'command') return { ...shared, does, command, mode }
-  return { ...shared, does, prompt, takesItems, agentId: agentId.value, mode: 'terminal' }
+  const { id, name, does, prompt, command, modes, takesItems, checksOutPr, repos: scope } = form.value
+  const mode = modes[does]
+  const shared = { id, name: name.trim(), mode, repos: scope.length ? [...scope] : null }
+  if (does === 'command') return { ...shared, does, command, checksOutPr }
+
+  // In the background it only reads the PR.
+  return {
+    ...shared,
+    does,
+    prompt,
+    takesItems,
+    agentId: agentId.value,
+    checksOutPr: mode === 'terminal' && checksOutPr,
+  }
 })
 
 const problem = computed(() => validateAction(draft.value))
@@ -203,14 +214,6 @@ async function save() {
           <UFormField v-if="agents.length > 1" label="Agent">
             <USelect v-model="pickedAgentId" :items="agentItems" class="w-full" />
           </UFormField>
-
-          <UFormField
-            label="Takes comments and items"
-            description="Gets the ones ticked in the Run menu."
-            orientation="horizontal"
-          >
-            <USwitch v-model="form.takesItems" />
-          </UFormField>
         </template>
 
         <template v-else>
@@ -236,13 +239,23 @@ async function save() {
               aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
             </template>
           </UFormField>
-
-          <UFormField label="Runs">
-            <URadioGroup v-model="form.mode" :items="modeItems" />
-          </UFormField>
         </template>
 
+        <UFormField label="Runs">
+          <URadioGroup v-model="form.modes[form.does]" :items="modeItems" />
+        </UFormField>
+
         <UFormField
+          v-if="form.does === 'prompt'"
+          label="Takes comments and items"
+          description="Gets the ones ticked in the Run menu."
+          orientation="horizontal"
+        >
+          <USwitch v-model="form.takesItems" />
+        </UFormField>
+
+        <UFormField
+          v-if="!isBackgroundPrompt(draft)"
           label="Checks out the PR"
           description="Can start before the PR is checked out, because it does that itself."
           orientation="horizontal"

@@ -4,7 +4,7 @@ import { agentEnv, type AgentRunValues } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
 import { agentRunDirWrite, agentRunStart, mcpClose, mcpOpen, mcpPort, mcpReply, onMcpCall } from '~/platform/agents'
-import { runStart } from '~/platform/runs'
+import { runStart, runStartPiped } from '~/platform/runs'
 
 /** What a run does with its agent's calls of rvu's tools. */
 export interface CallAnswers {
@@ -25,8 +25,13 @@ export interface ProcessStart {
   files: Record<string, string>
   /** Over the PR's and the run's own variables. */
   env: Record<string, string>
-  /** A terminal of this size, or a prompt on stdin, which can name the run's folder. */
-  input: { kind: 'terminal'; cols: number; rows: number } | { kind: 'stdin'; text: (runDir: string) => string }
+  /**
+   * A terminal of this size, or a prompt on stdin, which can name the run's folder. `inPanel` is an action's run, which
+   * the run panel lists and shows the output of, rather than a question's.
+   */
+  input:
+    | { kind: 'terminal'; cols: number; rows: number }
+    | { kind: 'stdin'; text: (runDir: string) => string; inPanel: boolean }
   /** Just before it starts, with nothing awaited between. False when it's no longer wanted. */
   onStart?: () => boolean
 }
@@ -37,6 +42,8 @@ interface AnsweredRun extends CallAnswers {
   sessionId: string | null
   /** The agent named its session, which it does on every call. */
   sessionHeard: boolean
+  /** Settles once every call so far has its answer. */
+  answered: Promise<unknown>
 }
 
 const answeredRuns = new Map<string, AnsweredRun>()
@@ -101,14 +108,15 @@ function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
     },
   }
 
-  return input.kind === 'terminal'
-    ? runStart({ ...spec, cols: input.cols, rows: input.rows })
-    : agentRunStart({ ...spec, stdin: input.text(values.runDir) })
+  if (input.kind === 'terminal') return runStart({ ...spec, cols: input.cols, rows: input.rows })
+
+  const piped = { ...spec, stdin: input.text(values.runDir) }
+  return input.inPanel ? runStartPiped(piped) : agentRunStart(piped)
 }
 
 /** For a run that outlived the page that started it. */
 export function answerCallsOf(runId: string, sessionId: string | null, answers: CallAnswers) {
-  answeredRuns.set(runId, { ...answers, sessionId, sessionHeard: false })
+  answeredRuns.set(runId, { ...answers, sessionId, sessionHeard: false, answered: Promise.resolve() })
 }
 
 /** Once the runs that are still going are known: a call of any other is turned away. */
@@ -116,19 +124,31 @@ export async function listenToCalls() {
   await onMcpCall(call => void answerCall(call))
 }
 
-/** A failure goes back as an error the agent can read, so it isn't left waiting. */
 async function answerCall(call: ToolCall) {
   const run = answeredRuns.get(call.runId)
-  let reply = refused('This run is over.')
-  try {
-    if (run) {
-      await heardSession(run, call)
-      reply = await run.onCall(call)
-    }
-  } catch (e) {
-    reply = refused(errorText(e))
+  if (!run) {
+    await mcpReply(call.callId, refused('This run is over.'))
+    return
   }
-  await mcpReply(call.callId, reply)
+
+  const reply = replyOf(run, call)
+  run.answered = Promise.all([run.answered, reply])
+  await mcpReply(call.callId, await reply)
+}
+
+/** A failure goes back as an error the agent can read, so it isn't left waiting. */
+async function replyOf(run: AnsweredRun, call: ToolCall): Promise<ToolReply> {
+  try {
+    await heardSession(run, call)
+    return await run.onCall(call)
+  } catch (e) {
+    return refused(errorText(e))
+  }
+}
+
+/** Waits for the run's calls that are still being answered, as its process can end before they are. */
+export async function callsAnswered(runId: string) {
+  await answeredRuns.get(runId)?.answered
 }
 
 /** Whatever the call's outcome: a session the agent names is the one to continue. Only Codex names one. */

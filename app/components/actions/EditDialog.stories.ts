@@ -34,6 +34,15 @@ export const EditingWithSeveralAgents = meta.story({
   ],
 })
 
+/** It reads the PR in a folder of its own, so there's nothing to check out. */
+export const BackgroundPrompt = meta.story({
+  decorators: [
+    editing(
+      promptAction({ name: 'Review', prompt: 'Review this PR', takesItems: false, mode: 'background', repos: [WEB] }),
+    ),
+  ],
+})
+
 /** A long prompt scrolls in its field, and a long agent name is cut off. */
 export const LongTexts = meta.story({
   decorators: [

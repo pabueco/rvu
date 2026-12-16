@@ -1,5 +1,6 @@
 import {
   actionsForRepo,
+  isBackgroundPrompt,
   programOf,
   takesItems,
   takesNote,
@@ -7,18 +8,22 @@ import {
   type CommandAction,
   type Program,
 } from '@core/actions/action'
-import { itemsText, promptText } from '@core/actions/agentText'
+import { backgroundPromptText, itemsText, promptText } from '@core/actions/agentText'
 import { builtInCheckouts, type Checkout } from '@core/actions/checkouts'
 import { usesVariable } from '@core/actions/env'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
 import type { ActionRun, NewRun, StartOptions } from '@core/actions/run'
 import { isGoing } from '@core/actions/runState'
+import { numberedDiff } from '@core/agents/diff'
+import type { CodeVersion } from '@core/agents/references'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
-import { useActionRuns } from './useActionRuns'
+import { errorText } from '~/lib/errorText'
+import { useActionRuns, type LaunchOptions } from './useActionRuns'
 import { useAgentFindings } from './useAgentFindings'
+import { useAgentRuns, type FolderSetup } from './useAgentRuns'
 import { useAppDialogs, type CheckoutRequest } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
@@ -67,12 +72,36 @@ const actionOfRun = (run: ActionRun): CommandAction => ({
   repos: null,
 })
 
+/** How the action's text reaches what it starts: on stdin for a prompt in the background, else in its variables. */
+function inputFor(
+  action: Action,
+  given: { pr: PullRequest; note: string; items: readonly string[] },
+  setup: FolderSetup | null,
+): Pick<LaunchOptions, 'env' | 'prompt' | 'files'> {
+  if (action.does === 'command') {
+    return { env: { RVU_ITEMS: itemsText(given.items), RVU_NOTE: given.note }, prompt: null, files: {} }
+  }
+
+  const task = { ...given, prompt: action.prompt }
+  if (!setup) return { env: { RVU_PROMPT: promptText(task) }, prompt: null, files: {} }
+
+  const { description, own } = setup
+  return {
+    env: {},
+    prompt: runDir => backgroundPromptText({ ...task, description, code: codeRead(setup), own, runDir }),
+    files: { 'diff.txt': numberedDiff(setup.files) },
+  }
+}
+
+const codeRead = ({ base, head, own }: FolderSetup): CodeVersion => ({ base, head, snapshot: own })
+
 /** What can run on a PR, and the one way to start it. */
 export function usePrActions() {
   const { actions, agents, defaultAgentId, checkouts } = usePreferences()
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { findingOf, findingsOf, textForAgent } = useAgentFindings()
   const { runs, states, launch, showGoing } = useActionRuns()
+  const { withSetup } = useAgentRuns()
   const { checkedOutIn, gitPath } = useWorktrees()
   const { checkoutRequest, confirm } = useAppDialogs()
   const { waitFor, stopWaiting } = useWaitingActions((folder, action, pr, options) =>
@@ -125,11 +154,12 @@ export function usePrActions() {
   /** The run in that folder, and what it's started with, once the items are read. */
   async function prepare(
     folder: string,
+    setup: FolderSetup | null,
     action: Action,
     program: Extract<Program, { ok: true }>,
     pr: PullRequest,
     { note, items }: Given,
-  ) {
+  ): Promise<{ run: NewRun; options: LaunchOptions }> {
     const read = await Promise.all(items.map(async ref => ({ ref, text: await textOf(ref, pr) })))
     const found = read.flatMap(({ ref, text }) => (text === null ? [] : [{ ref, text }]))
     const texts = found.map(item => item.text)
@@ -148,22 +178,19 @@ export function usePrActions() {
       agent: agent && { id: agent.id, name: agent.name, sessionId: knowsSession ? sessionId : null },
       note,
       items: found.map(item => item.ref),
-      code: null,
+      code: setup && codeRead(setup),
     }
-    const env: Record<string, string> =
-      action.does === 'prompt'
-        ? { RVU_PROMPT: promptText({ prompt: action.prompt, pr, note, items: texts }) }
-        : { RVU_ITEMS: itemsText(texts), RVU_NOTE: note }
 
-    return { run, env, sessionId }
+    return { run, options: { sessionId, ...inputFor(action, { pr, note, items: texts }, setup) } }
   }
 
   const refuse = (title: string) => toast.add({ title, color: 'error' })
 
   /**
-   * Starts the action in the folder, or without one where the PR is checked out, or asks to check it out first. One
-   * that's already going on the PR is shown instead, unless the viewer wrote a note or asked for another. While one
-   * gets ready, this starts no other. Returns the id of the run that's going then, if there is one.
+   * Starts the action in the folder, or without one where the PR is checked out, or asks to check it out first. A
+   * prompt in the background needs no checkout, as it reads the PR in a folder that's prepared for it. One that's
+   * already going on the PR is shown instead, unless the viewer wrote a note or asked for another. While one gets
+   * ready, this starts no other. Returns the id of the run that's going then, if there is one.
    */
   async function startIn(
     knownFolder: string | null,
@@ -194,23 +221,30 @@ export function usePrActions() {
       return null
     }
 
-    const prepareAndLaunch = async (): Promise<string | null> => {
-      let prepared: Awaited<ReturnType<typeof prepare>>
-      try {
-        const folder = knownFolder ?? (await checkedOutIn(pr)) ?? (action.checksOutPr ? checkout : null)
-        if (!folder) {
-          checkoutRequest.value = { pr, action, options: { ...options, ...given } }
-          return null
-        }
-        prepared = await prepare(folder, action, program, pr, given)
-      } finally {
-        donePreparing(key)
-      }
+    const launchIn = async (folder: string, setup: FolderSetup | null): Promise<string | null> => {
+      const { run, options } = await prepare(folder, setup, action, program, pr, given)
 
+      donePreparing(key)
       // Started directly, it has nothing left to wait for.
       stopWaiting(key)
       // Lists the run before it awaits anything, so it's going from here on.
-      return launch(prepared.run, pr, { env: prepared.env, sessionId: prepared.sessionId })
+      return launch(run, pr, options)
+    }
+
+    const prepareAndLaunch = async (): Promise<string | null> => {
+      try {
+        if (isBackgroundPrompt(action)) return await withSetup(pr, setup => launchIn(setup.worktree, setup))
+
+        const folder = knownFolder ?? (await checkedOutIn(pr)) ?? (action.checksOutPr ? checkout : null)
+        if (folder) return await launchIn(folder, null)
+
+        checkoutRequest.value = { pr, action, options: { ...options, ...given } }
+      } catch (e) {
+        refuse(`Couldn’t start ${action.name}: ${errorText(e)}`)
+      }
+
+      donePreparing(key)
+      return null
     }
 
     // Getting ready always takes a moment, so this is marked before it's done.

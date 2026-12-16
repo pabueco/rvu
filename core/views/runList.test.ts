@@ -82,6 +82,8 @@ describe('runCard', () => {
       false,
     )
     expect(runCard(unstarted, undefined, true, now).detail).toBe('couldn’t start')
+    const silent = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: 0, error: null }, false)
+    expect(runCard(silent, undefined, true, now).detail).toBe('no report')
   })
 })
 

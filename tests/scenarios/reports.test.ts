@@ -2,6 +2,8 @@ import type { StartOptions } from '@core/actions/run'
 import type { Agent } from '@core/agents/agent'
 import type { ToolReply } from '@core/agents/mcp'
 import type { CodeVersion } from '@core/agents/references'
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { fileChange, me, promptAction } from '@core/testing/builders'
 import { describe, expect, it, vi } from 'vitest'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import type { App } from './harness/driver'
@@ -25,14 +27,16 @@ const aReport = { title: 'Address comments', introduction: 'Two things are left.
 const anItem = { report: 'r1', title: 'Other tabs stay logged in', text: 'They keep the old token [1].' }
 const onLine = (start: number) => ({ references: [{ path: 'a.ts', start }] })
 
+const CHANGE = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
+
 const snapshotAt = (head: string): CodeVersion => ({ base: 'base', head, snapshot: true })
 
-/** What git knows in a checkout of the repo: the PR at `h1`, and two snapshots of a folder on it. */
+/** What git knows in a checkout of the repo: the PR at `h1`, then at `h2` and `h3` once they're pushed, and two snapshots of a folder on it. */
 function setHistory(world: World, checkout: string, unfetched: string[] = []) {
   world.git.setHistory(checkout, {
     repo: 'o/r',
-    parents: { base: [], h1: ['base'], snap1: ['h1'], snap2: ['h1'] },
-    diffs: { 'base..h1': [] },
+    parents: { base: [], h1: ['base'], h2: ['h1'], h3: ['h2'], snap1: ['h1'], snap2: ['h1'] },
+    diffs: { 'base..h1': [CHANGE], 'base..h2': [CHANGE], 'base..h3': [CHANGE], 'base..snap1': [CHANGE] },
     unfetched,
   })
 }
@@ -519,5 +523,193 @@ describe('what agents can read', () => {
     expect(await read(app, runId, 'list_comments')).toMatchObject([{ id: answered.key }, {}])
     expect(await call(app, runId, 'report', aReport)).toEqual(refusal('Unknown tool report.'))
     expect(app.reports(1)).toEqual([])
+  })
+})
+
+describe('a prompt in the background', () => {
+  const review = promptAction({
+    id: 'review',
+    name: 'Review',
+    prompt: '/self-review',
+    takesItems: false,
+    mode: 'background',
+  })
+  const explain = { ...review, id: 'explain', name: 'Explain' }
+  const atHead = (head: string): CodeVersion => ({ base: 'base', head, snapshot: false })
+
+  /** PR 1 with the two prompts. It's only checked out if it's the viewer's own. */
+  async function openReview({ mine = false, unfetched = [] }: { mine?: boolean; unfetched?: string[] } = {}) {
+    const opened = await openCommentedApp(mine ? { author: me } : {})
+    setHistory(opened.world, CHECKOUT, unfetched)
+    if (!mine) opened.world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'base', branch: 'main' }])
+    await opened.app.defineActions([review, explain])
+    return opened
+  }
+
+  async function push(app: App, head: string) {
+    app.world.github.push('o/r#1', head)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+  }
+
+  const moves = (world: World) => world.agents.prepared.map(({ moveToHead }) => moveToHead)
+
+  it("on someone's PR reads rvu's copy, with the prompt on stdin, and is listed in the panel", async () => {
+    const { app, world } = await openReview()
+    await app.openPr(1)
+
+    const runId = await start(app, 'review', { note: 'Look at the login' })
+
+    const started = world.runs.startedPiped[0]!
+    expect(started).toMatchObject({ runId, command: claude.startCommand, cwd: RVUS_COPY })
+    expect(started.env).toMatchObject({ RVU_HEAD_SHA: 'h1', GIT_TERMINAL_PROMPT: '0' })
+    expect(started.env).not.toHaveProperty('RVU_PROMPT')
+    expect(started.stdin).toMatch(/^\/self-review\n\nPR #1: Fix login/)
+    expect(started.stdin).toContain('Note: Look at the login')
+    expect(started.stdin).toContain(`in ${started.env.RVU_RUN_DIR}`)
+    expect(world.agents.runDirs.get(runId)).toMatchObject({
+      'diff.txt': expect.stringContaining('const answer = 42') as string,
+    })
+    expect(world.runs.started).toEqual([])
+
+    await app.openRunPanel()
+    expect(app.runPanel()).toEqual({ runs: [runId], shown: runId })
+    expect(runOf(app, runId)).toMatchObject({ status: 'running', folder: RVUS_COPY, code: atHead('h1') })
+  })
+
+  it("on the viewer's own PR runs in their folder, at a snapshot", async () => {
+    const { app, world } = await openReview({ mine: true })
+    world.agents.nextSnapshot = 'snap1'
+
+    const runId = await start(app, 'review')
+
+    expect(world.runs.startedPiped[0]).toMatchObject({ cwd: PR_FOLDER, env: { RVU_HEAD_SHA: 'snap1' } })
+    expect(world.runs.startedPiped[0]!.stdin).toContain("the developer's own checkout")
+    expect(world.agents.prepared).toEqual([])
+    expect(runOf(app, runId)).toMatchObject({ folder: PR_FOLDER, code: snapshotAt('snap1') })
+
+    // What it reports is about what it read, whatever the folder holds by then.
+    world.agents.nextSnapshot = 'snap2'
+    await report(app, runId, 'report', aReport)
+    expect(app.reports(1)[0]!.code).toEqual(snapshotAt('snap1'))
+  })
+
+  it('starts without asking to check the PR out', async () => {
+    const { app, world } = await openReview()
+
+    await app.runAction('review', 1)
+
+    expect(app.checkoutQuestion()).toBeNull()
+    expect(world.runs.startedPiped).toHaveLength(1)
+  })
+
+  it("leaves rvu's copy where it is while it runs, for a question asked after a push", async () => {
+    const { app, world, answered } = await openReview()
+    const runId = await start(app, 'review')
+    await push(app, 'h2')
+
+    await app.askAgent(1, { threadKey: answered.key }, 'Why 42?')
+    expect(moves(world)).toEqual([true, false])
+    expect(world.agents.started[0]!.env.RVU_HEAD_SHA).toBe('h1')
+
+    // Once neither is going, the next one moves it.
+    world.agents.end(world.agents.started[0]!.runId, 0)
+    await end(app, runId)
+    await start(app, 'review')
+    expect(moves(world)).toEqual([true, false, true])
+    expect(world.runs.startedPiped[1]!.env.RVU_HEAD_SHA).toBe('h2')
+  })
+
+  it("leaves rvu's copy where a question that's still going reads it", async () => {
+    const { app, world, answered } = await openReview()
+    await app.askAgent(1, { threadKey: answered.key }, 'Why 42?')
+    await push(app, 'h2')
+
+    const runId = await start(app, 'review')
+
+    expect(moves(world)).toEqual([true, false])
+    expect(runOf(app, runId).code).toEqual(atHead('h1'))
+  })
+
+  it("leaves rvu's copy to the first of several that get ready at once", async () => {
+    const { app, world, answered } = await openReview({ unfetched: ['h2'] })
+    await end(app, await start(app, 'review'))
+    await push(app, 'h2')
+    const fetched = world.git.holdFetch()
+    const prepared = world.agents.holdPrepare()
+    const first = app.runAction('review', 1)
+    await push(app, 'h3')
+    // Its commit is there at once, while the first is still fetching its own.
+    const second = app.runAction('explain', 1)
+    await app.askAgent(1, { threadKey: answered.key }, 'Why 42?')
+    expect(moves(world)).toEqual([true])
+
+    fetched()
+    await app.settle()
+    expect(moves(world)).toEqual([true, true])
+    prepared()
+    await Promise.all([first, second])
+    await app.settle()
+
+    expect(moves(world)).toEqual([true, true, false, false])
+    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h2', 'h2'])
+    expect(world.agents.started[0]!.env.RVU_HEAD_SHA).toBe('h2')
+  })
+
+  it('that can’t be prepared says so, and can be started again', async () => {
+    const { app, world } = await openReview({ unfetched: ['h1'] })
+    world.git.failFetch('fatal: unable to access github.com')
+
+    await app.runAction('review', 1)
+
+    expect(world.toasts.map(({ title }) => title)).toEqual([
+      'Couldn’t start Review: fatal: unable to access github.com',
+    ])
+    expect(app.runs()).toEqual([])
+    expect(app.actionsOn(1)).toMatchObject([{ going: false }, { name: 'Review', going: false }])
+
+    await app.runAction('review', 1)
+    expect(app.runs()).toMatchObject([{ name: 'Review', status: 'running' }])
+  })
+
+  it('ending without a report is a failure, and its output stays', async () => {
+    const { app, world } = await openReview()
+    const runId = await start(app, 'review')
+    await call(app, runId, 'list_reports')
+
+    await end(app, runId)
+
+    expect(runOf(app, runId)).toMatchObject({ status: 'failed', error: null, unread: true })
+    expect(world.notifications.map(({ title }) => title)).toEqual(['✗ Review ended without a report'])
+
+    const restarted = await app.restart()
+    expect(runOf(restarted, runId)).toMatchObject({ status: 'failed', dismissed: false })
+    expect(world.runs.pruned.at(-1)).toContain(runId)
+  })
+
+  it('that reported succeeds, also when it exits while its last call is being answered', async () => {
+    const { app, world } = await openReview()
+    const runId = await start(app, 'review')
+
+    const reply = world.agents.call(runId, 'report', aReport)
+    await end(app, runId)
+
+    expect((await reply).isError).toBe(false)
+    expect(runOf(app, runId)).toMatchObject({ status: 'succeeded', reported: true })
+    expect(world.agents.open.size).toBe(0)
+  })
+
+  it('that ended while the page reloaded is judged by whether it reported', async () => {
+    const { app, world } = await openReview()
+    const silent = await start(app, 'review')
+    const reporting = await start(app, 'explain')
+    await report(app, reporting, 'report', aReport)
+    app.shutdown()
+    world.runs.end(silent, 0)
+    world.runs.end(reporting, 0)
+
+    const reloaded = await app.restart()
+
+    expect(runOf(reloaded, silent).status).toBe('failed')
+    expect(runOf(reloaded, reporting).status).toBe('succeeded')
   })
 })

@@ -1,5 +1,5 @@
 import type { LiveRun } from '@core/actions/run'
-import type { RunEnded, RunSpec, RunStateCode } from '~/platform/runs'
+import type { PipedSpec, RunEnded, RunSpec, RunStateCode } from '~/platform/runs'
 
 /**
  * What Rust knows about runs: the ones it started, which of them are still going, and
@@ -8,6 +8,8 @@ import type { RunEnded, RunSpec, RunStateCode } from '~/platform/runs'
  */
 export class FakeRuns {
   started: RunSpec[] = []
+  /** The ones without a terminal. */
+  startedPiped: PipedSpec[] = []
   /** What `runsList` returns. */
   live: LiveRun[] = []
   /** The ids kept each time the app pruned. */
@@ -61,6 +63,17 @@ export class FakeRuns {
 
   // fallow-ignore-next-line unused-class-member
   async start(spec: RunSpec) {
+    await this.spawn(spec.runId)
+    this.started.push(structuredClone(spec))
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  async startPiped(spec: PipedSpec) {
+    await this.spawn(spec.runId)
+    this.startedPiped.push(structuredClone(spec))
+  }
+
+  private async spawn(runId: string) {
     const held = this.heldStart
     this.heldStart = null
     await held
@@ -69,8 +82,7 @@ export class FakeRuns {
       this.startError = null
       throw error
     }
-    this.started.push(structuredClone(spec))
-    this.live.push({ runId: spec.runId, running: true, exitCode: null, signal: null, state: null })
+    this.live.push({ runId, running: true, exitCode: null, signal: null, state: null })
   }
 
   /** Stopping a process is how it ends, by a signal and without an exit code. */

@@ -83,12 +83,18 @@ export const isUnread = (run: ActionRun) => run.end !== null && run.readAt === n
 /** Ctrl+C in the terminal: a shell's code for it, or the signal itself when the program didn't catch it. */
 const wasInterrupted = (exit: RunExit) => exit.exitCode === 130 || Boolean(exit.signal?.startsWith('Interrupt'))
 
+/** Nobody reads what a prompt in the background prints, so one that reported nothing yet has said nothing. */
+export const owesReport = (run: ActionRun) => run.agent !== null && run.mode === 'background' && !run.reported
+
 /** What an exit means. A run the viewer cancelled ended because they asked, whatever its code. */
-export function outcomeOf(exit: RunExit, cancelled: boolean, at: string): RunEnd {
+export function outcomeOf(run: ActionRun, exit: RunExit, cancelled: boolean, at: string): RunEnd {
   if (cancelled || wasInterrupted(exit)) return { status: 'cancelled', at }
-  if (exit.exitCode === 0) return { status: 'succeeded', at }
+  if (exit.exitCode === 0 && !owesReport(run)) return { status: 'succeeded', at }
   return { status: 'failed', at, exitCode: exit.exitCode, error: null }
 }
+
+/** Nothing else fails with an exit code of 0. */
+export const endedWithoutReport = (end: RunEnd): boolean => end.status === 'failed' && end.exitCode === 0
 
 /**
  * Ends a run. It's news unless the viewer watched it end, cancelled it, or it was
@@ -101,6 +107,12 @@ export function endRun(run: ActionRun, end: RunEnd, watched: boolean): ActionRun
 
 export const failedToStart = (run: ActionRun, error: string, at: string, watched: boolean): ActionRun =>
   endRun(run, { status: 'failed', at, exitCode: null, error }, watched)
+
+function endTitle(name: string, end: Extract<RunEnd, { status: 'succeeded' | 'failed' }>): string {
+  if (end.status === 'succeeded') return `✓ ${name}`
+  if (endedWithoutReport(end)) return `✗ ${name} ended without a report`
+  return `✗ ${name} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`
+}
 
 /**
  * What to say when a run ends, or null when there's nothing to say: the viewer
@@ -115,11 +127,12 @@ export function runNotification(
   const end = run.end
   if (!end || end.status === 'cancelled' || end.status === 'interrupted') return null
   if (runs === 'never' || (runs === 'failures' && end.status === 'succeeded')) return null
-  const title =
-    end.status === 'succeeded'
-      ? `✓ ${run.actionName}`
-      : `✗ ${run.actionName} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`
-  return { title, body: `#${prNumber} ${run.prTitle}`, target: { kind: 'run', runId: run.id } }
+
+  return {
+    title: endTitle(run.actionName, end),
+    body: `#${prNumber} ${run.prTitle}`,
+    target: { kind: 'run', runId: run.id },
+  }
 }
 
 /**
@@ -133,7 +146,7 @@ export function reconcile(runs: ActionRun[], live: LiveRun[], at: string): Actio
     const host = known.get(run.id)
     if (!host) return [endRun(run, { status: 'interrupted', at }, false)]
     if (host.running) return []
-    return [endRun(run, outcomeOf(host, false, at), false)]
+    return [endRun(run, outcomeOf(run, host, false, at), false)]
   })
 }
 

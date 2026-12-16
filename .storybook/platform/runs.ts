@@ -1,11 +1,12 @@
 // What stories get in place of `app/platform/runs.ts`: no runs can start without Tauri.
 import type * as real from '../../app/platform/runs'
 
-export type { RunEnded, RunSpec, RunStateCode } from '../../app/platform/runs'
+export type { PipedSpec, RunEnded, RunSpec, RunStateCode } from '../../app/platform/runs'
 
 const unavailable = () => Promise.reject(new Error('Not available in Storybook'))
 
 export const runStart: typeof real.runStart = unavailable
+export const runStartPiped: typeof real.runStartPiped = unavailable
 export const runAttach: typeof real.runAttach = async () => {}
 export const runInput: typeof real.runInput = async () => {}
 export const runResize: typeof real.runResize = async () => {}

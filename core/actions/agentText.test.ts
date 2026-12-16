@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { TRUST_RULES } from '../agents/prompt'
 import { pr } from '../testing/builders'
-import { itemsText, promptText } from './agentText'
+import { backgroundPromptText, itemsText, promptText } from './agentText'
 
 describe('itemsText', () => {
   it('says whose words the items are, then joins them', () => {
@@ -39,5 +40,43 @@ describe('promptText', () => {
     expect(promptText({ prompt: 'Review it', pr: pullRequest, note: '  ', items: [] })).toBe(
       `Review it\n\nPR #118: Keep the session (o/r, branch keep into main) https://github.com/o/r/pull/118\n\n${reporting}`,
     )
+  })
+})
+
+describe('backgroundPromptText', () => {
+  const input = {
+    prompt: '/self-review\n',
+    pr: pr(118, { title: 'Keep the session' }),
+    note: 'Look at the login',
+    items: ['one'],
+    description: 'Keeps it.',
+    code: { base: 'ba5e', head: 'f00d', snapshot: false },
+    own: false,
+    runDir: '/data/agent-runs/r1',
+  }
+
+  it('starts with the prompt, so a slash command works, then the PR, the note and the items', () => {
+    expect(backgroundPromptText(input)).toMatch(
+      /^\/self-review\n\nPR #118: Keep the session .*\n\nNote: Look at the login\n\nPicked in rvu\..*\n\none\n\n/,
+    )
+  })
+
+  it('names the run’s folder and both commits, and gives the rules before the description', () => {
+    const text = backgroundPromptText(input)
+
+    expect(text).toContain('ba5e')
+    expect(text).toContain('f00d')
+    expect(text).toContain("## The PR's data, in /data/agent-runs/r1\n\n- diff.txt: ")
+    expect(text.indexOf(TRUST_RULES)).toBeGreaterThan(0)
+    expect(text.indexOf(TRUST_RULES)).toBeLessThan(text.indexOf('Keeps it.'))
+  })
+
+  it('says whose folder it runs in', () => {
+    expect(backgroundPromptText(input)).toContain("rvu's own worktree of the PR")
+    expect(backgroundPromptText({ ...input, own: true })).toContain("the developer's own checkout of the PR")
+  })
+
+  it('ends with how to say something, as nobody reads the output', () => {
+    expect(backgroundPromptText(input)).toMatch(/Nobody reads what you print.*rvu's tools.*$/)
   })
 })

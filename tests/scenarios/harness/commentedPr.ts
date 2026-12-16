@@ -1,6 +1,7 @@
 // PR 1 with things to address, for the scenarios about what an action takes along.
 import type { ItemRef } from '@core/actions/items'
 import type { Agent } from '@core/agents/agent'
+import type { PullRequest } from '@core/domain/types'
 import {
   anna,
   codeThread,
@@ -33,9 +34,9 @@ export const claude: Agent = {
  * PR 1 by anna, checked out, with a comment that needs the viewer, one that waits for anna, and a finding they agreed
  * with. `address` is a prompt for `claude`, and `count` a command that takes everything.
  */
-export async function openCommentedApp() {
+export async function openCommentedApp(extra: Partial<PullRequest> = {}) {
   const world = createWorld()
-  const pullRequest = pr(1, { title: 'Fix login' })
+  const pullRequest = pr(1, { title: 'Fix login', ...extra })
   const answered = codeThread(pullRequest, 'T1', { path: 'a.ts' })
   const waiting = codeThread(pullRequest, 'T2', { path: 'b.ts' })
   const seeded = snapshot(pullRequest, {

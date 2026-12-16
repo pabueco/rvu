@@ -5,6 +5,7 @@ import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
 import type { Agent, RunAgent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
+import type { CodeVersion } from '@core/agents/references'
 import type { DismissReason, Finding, FindingSection } from '@core/agents/findings'
 import type { Item, ItemAnswer, Report } from '@core/agents/reports'
 import type { Review, ThreadVerdict } from '@core/agents/review'
@@ -333,6 +334,7 @@ export interface App {
     agent: RunAgent | null
     note: string
     items: ItemRef[]
+    code: CodeVersion | null
     reported: boolean
   }[]
   runAgain(runId: string): Promise<void>
@@ -1531,6 +1533,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         agent: run.agent,
         note: run.note,
         items: run.items,
+        code: run.code,
         reported: run.reported,
       })),
     async runAgain(runId) {

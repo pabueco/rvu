@@ -341,6 +341,34 @@ async fn run_start(app: AppHandle, spec: RunSpec) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Emits `ended_event` once it ends. Blocking, because the first run waits for the login
+/// environment to resolve.
+fn start_piped(
+    app: &AppHandle,
+    runs: &Runs,
+    spec: PipedSpec,
+    ended_event: &'static str,
+) -> Result<(), String> {
+    let handle = app.clone();
+    runs.start_piped(
+        spec,
+        &shell_env::shell(),
+        shell_env::login_env(),
+        move |ended| {
+            let _ = handle.emit(ended_event, ended);
+        },
+    )
+}
+
+#[tauri::command]
+async fn run_start_piped(app: AppHandle, spec: PipedSpec) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        start_piped(&app, &app.state::<Runs>(), spec, "run-ended")
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn run_attach(
     runs: State<'_, Runs>,
@@ -378,19 +406,10 @@ async fn runs_list(runs: State<'_, Runs>) -> Result<Vec<RunStatus>, String> {
     Ok(runs.list())
 }
 
-/// Blocking, because the first run waits for the login environment to resolve.
 #[tauri::command]
 async fn agent_run_start(app: AppHandle, spec: PipedSpec) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let handle = app.clone();
-        app.state::<AgentRuns>().0.start_piped(
-            spec,
-            &shell_env::shell(),
-            shell_env::login_env(),
-            move |ended| {
-                let _ = handle.emit("agent-run-ended", ended);
-            },
-        )
+        start_piped(&app, &app.state::<AgentRuns>().0, spec, "agent-run-ended")
     })
     .await
     .map_err(|e| e.to_string())?
@@ -682,6 +701,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         db_select,
         db_batch,
         run_start,
+        run_start_piped,
         run_attach,
         run_input,
         run_resize,
@@ -748,6 +768,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         db_select,
         db_batch,
         run_start,
+        run_start_piped,
         run_attach,
         run_input,
         run_resize,

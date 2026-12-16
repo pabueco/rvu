@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { McpTool, ToolCall, ToolReply } from '@core/agents/mcp'
-import type { RunEnded } from './runs'
+import type { PipedSpec, RunEnded } from './runs'
 import { listenTo } from './tauri'
 
 /** One of rvu's own worktrees, where agents run: detached, in the app's data folder. */
@@ -37,18 +37,7 @@ export const agentWorktreesRoot = (): Promise<string> => invoke('agent_worktrees
  */
 export const agentSnapshot = (folder: string): Promise<string> => invoke('agent_snapshot', { folder })
 
-export interface AgentRunSpec {
-  runId: string
-  command: string
-  /** rvu's worktree of the PR, or the viewer's own folder that has their PR checked out. */
-  cwd: string
-  /** Over the user's login environment. */
-  env: Record<string, string>
-  /** Written once, then closed: the prompt. */
-  stdin: string
-}
-
-export const agentRunStart = (spec: AgentRunSpec): Promise<void> => invoke('agent_run_start', { spec })
+export const agentRunStart = (spec: PipedSpec): Promise<void> => invoke('agent_run_start', { spec })
 
 /** Resolves once the run has stopped, or was killed after a few seconds. */
 export const agentRunCancel = (runId: string): Promise<void> => invoke('agent_run_cancel', { runId })

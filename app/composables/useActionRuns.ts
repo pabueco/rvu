@@ -4,6 +4,7 @@ import {
   failedToStart,
   isRunning,
   outcomeOf,
+  owesReport,
   reconcile,
   runNotification,
   runsToPrune,
@@ -53,7 +54,14 @@ import { useReports } from './useReports'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
-import { answerCallsOf, listenToCalls, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
+import {
+  answerCallsOf,
+  callsAnswered,
+  listenToCalls,
+  processEnded,
+  startProcess,
+  type CallAnswers,
+} from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 const { runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
@@ -292,8 +300,12 @@ function onState({ runId, code }: RunStateCode) {
 }
 
 async function onEnded(ended: RunEnded) {
-  const run = findRun(ended.runId)
   try {
+    const exited = findRun(ended.runId)
+    // Its last call may be the report. Others don't wait, as reading the code for a call can take a while.
+    if (exited && owesReport(exited)) await callsAnswered(ended.runId)
+
+    const run = findRun(ended.runId)
     if (run && isRunning(run)) await recordEnd(run, ended)
   } catch (e) {
     console.error('Couldn’t save how a run ended', e)
@@ -307,7 +319,7 @@ async function recordEnd(run: ActionRun, exit: RunEnded) {
   // Quitting a session that had nothing to do is no news, though a finished turn nobody saw still is.
   const rested = runStatus(run, states.value.get(run.id)) === 'idle'
   const known = watched || (rested && !news.value.has(run.id))
-  const ended = endRun(run, outcomeOf(exit, cancelling.value.has(run.id), nowIso()), known)
+  const ended = endRun(run, outcomeOf(run, exit, cancelling.value.has(run.id), nowIso()), known)
   forgetProgress(run.id)
   await save([ended])
 
@@ -396,6 +408,15 @@ export async function openRun(runId: string) {
   selectedRunId.value = run.id
 }
 
+export interface LaunchOptions {
+  env: Record<string, string>
+  sessionId: string
+  /** Given on stdin, without a terminal. Null runs the command in one. */
+  prompt: ((runDir: string) => string) | null
+  /** Written into the run's folder. */
+  files: Record<string, string>
+}
+
 let initialized = false
 
 function init() {
@@ -438,7 +459,7 @@ export function useActionRuns() {
   async function launch(
     newRun: NewRun,
     pr: PullRequest,
-    { env, sessionId }: { env: Record<string, string>; sessionId: string },
+    { env, sessionId, prompt, files }: LaunchOptions,
   ): Promise<string | null> {
     const run = startRun(newRun, crypto.randomUUID(), nowIso())
     // Before it's listed, since being listed can put its terminal on screen.
@@ -456,15 +477,16 @@ export function useActionRuns() {
     try {
       await startProcess({
         runId: run.id,
-        pr,
+        // The head it reads, which may not be the PR's newest.
+        pr: run.code ? { ...pr, headOid: run.code.head } : pr,
         command: run.command,
         folder: newRun.folder,
         sessionId,
         tools: REPORTING_TOOLS,
         answers: answersOf(run.id),
-        files: {},
+        files,
         env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
-        input: { kind: 'terminal', ...lastTerminalSize() },
+        input: prompt ? { kind: 'stdin', text: prompt, inPanel: true } : { kind: 'terminal', ...lastTerminalSize() },
       })
     } catch (e) {
       await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])

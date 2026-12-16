@@ -20,6 +20,14 @@ const meta = preview.meta({ component: RunCard, args: { now: Date.now(), selecte
 
 export const Succeeded = meta.story({ args: { run: succeeded! } })
 export const Failed = meta.story({ args: { run: failed! } })
+
+/** A prompt in the background that exited fine, but said nothing. */
+export const WithoutReport = meta.story({
+  args: {
+    run: { ...failed!, actionName: 'Review', end: { status: 'failed', at: minutesAgo(4), exitCode: 0, error: null } },
+  },
+})
+
 export const Running = meta.story({ args: { run: running! } })
 
 /** A session that waits for the viewer, who hasn't looked yet. */

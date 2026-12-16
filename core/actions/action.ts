@@ -76,6 +76,10 @@ export function agentFor(action: PromptAction, agents: readonly Agent[], default
   return agents.find(agent => agent.id === action.agentId) ?? defaultAgent(agents, defaultId)
 }
 
+/** It reads the PR in a folder that's prepared for it, so it needs no checkout, and all it says is what it reports. */
+export const isBackgroundPrompt = (action: Action): action is PromptAction =>
+  action.does === 'prompt' && action.mode === 'background'
+
 export type Program = { ok: true; command: string; agent: Agent | null } | { ok: false; problem: string }
 
 /** What starts the action, or why nothing can. In the background that's the agent's `startCommand`. */

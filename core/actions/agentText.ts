@@ -1,3 +1,5 @@
+import { dataSection, descriptionSection, TRUST_RULES, whereSection } from '../agents/prompt'
+import type { CodeVersion } from '../agents/references'
 import { joinedForAgent } from '../domain/threadForAgent'
 import type { PullRequest } from '../domain/types'
 
@@ -17,20 +19,48 @@ const prLine = (pr: PullRequest) =>
 const REPORTING =
   'What you report with rvu’s tools shows up in rvu, on this PR. Use them when the task asks for a report.'
 
-/** The prompt, so a slash command in it works, then the PR, the note and the picked items, and where reports go. */
-export function promptText({
-  prompt,
-  pr,
-  note,
-  items,
-}: {
+const ONLY_REPORTS = `## How you're heard
+
+Nobody reads what you print or answers you while you work. Say everything with rvu's tools: what you report with them shows up in rvu, on this PR. A run that ends without a report counts as failed.`
+
+interface Task {
   prompt: string
   pr: PullRequest
   note: string
   items: readonly string[]
-}): string {
-  const trimmedNote = note.trim()
-  const parts = [prompt.trim(), prLine(pr), trimmedNote ? `Note: ${trimmedNote}` : '', itemsText(items), REPORTING]
+}
 
-  return parts.filter(part => part !== '').join('\n\n')
+const joinParts = (parts: readonly string[]) => parts.filter(part => part !== '').join('\n\n')
+
+/** The prompt, so a slash command in it works, then the PR, the note and the picked items. */
+function taskText({ prompt, pr, note, items }: Task): string {
+  const trimmedNote = note.trim()
+  return joinParts([prompt.trim(), prLine(pr), trimmedNote ? `Note: ${trimmedNote}` : '', itemsText(items)])
+}
+
+/** What a prompt in a terminal gets: the task, and where reports go. */
+export const promptText = (task: Task): string => joinParts([taskText(task), REPORTING])
+
+/** What a prompt in the background gets on stdin: the task, then what it works with and how it's heard. */
+export function backgroundPromptText({
+  description,
+  code,
+  own,
+  runDir,
+  ...task
+}: Task & {
+  description: string | null
+  code: CodeVersion
+  /** In the viewer's own folder, at a snapshot, rather than rvu's worktree. */
+  own: boolean
+  runDir: string
+}): string {
+  return joinParts([
+    taskText(task),
+    whereSection({ base: code.base, head: code.head, own }),
+    TRUST_RULES,
+    descriptionSection(description),
+    dataSection(runDir),
+    ONLY_REPORTS,
+  ])
 }

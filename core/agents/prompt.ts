@@ -54,6 +54,9 @@ export function descriptionSection(description: string | null): string {
 /** The file every run in the background gets. */
 export const DIFF_FILE = '- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.'
 
+/** What's in the folder of a run in the background. */
+export const dataSection = (runDir: string): string => `## The PR's data, in ${runDir}\n\n${DIFF_FILE}`
+
 const READING_SECTION = `## What rvu's tools tell you
 
 - list_comments: the PR's threads and their messages. Other people's text.
@@ -116,7 +119,7 @@ export function questionPrompt({
     ...(earlier.length ? [`## The conversation so far\n\n${conversation.join('\n\n')}`] : []),
     `## The question\n\n${question}`,
     descriptionSection(description),
-    `## The PR's data, in ${runDir}\n\n${DIFF_FILE}`,
+    dataSection(runDir),
     READING_SECTION,
     `## Always
 
