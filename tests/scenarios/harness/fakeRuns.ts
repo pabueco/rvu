@@ -16,10 +16,20 @@ export class FakeRuns {
   private listener: ((ended: RunEnded) => void) | null = null
   private stateListener: ((state: RunStateCode) => void) | null = null
   private startError: Error | null = null
+  private heldStart: Promise<void> | null = null
 
   /** The next start fails, as when the folder is gone. */
   failStart(error: Error) {
     this.startError = error
+  }
+
+  /** The next start waits until the returned function is called, as the first one does for the login environment. */
+  holdStart(): () => void {
+    let release = () => {}
+    this.heldStart = new Promise<void>(resolve => {
+      release = resolve
+    })
+    return release
   }
 
   /** The process ends. The app hears of it if it's listening. */
@@ -42,7 +52,10 @@ export class FakeRuns {
   }
 
   // fallow-ignore-next-line unused-class-member
-  start(spec: RunSpec) {
+  async start(spec: RunSpec) {
+    const held = this.heldStart
+    this.heldStart = null
+    await held
     if (this.startError) {
       const error = this.startError
       this.startError = null

@@ -83,7 +83,7 @@ const shellQuote = (text: string) => (/^[\w./-]+$/.test(text) ? text : `'${text.
 
 /**
  * What gets this PR's branch locally, in a new worktree at `worktree` when there's one. A fork's
- * branch isn't on origin, so `gt` can't reach it.
+ * branch isn't on origin, so `gt` can't reach it, and it would take a name like `-f` for an option.
  */
 export function checkoutCommand(
   pr: Pick<PullRequest, 'number' | 'headRef' | 'isCrossRepository'>,
@@ -92,7 +92,7 @@ export function checkoutCommand(
 ): string {
   const folder = worktree && shellQuote(worktree)
 
-  if (provider === 'graphite' && !pr.isCrossRepository) {
+  if (provider === 'graphite' && !pr.isCrossRepository && !pr.headRef.startsWith('-')) {
     const get = `gt get ${shellQuote(pr.headRef)}`
     return folder ? `git worktree add --detach ${folder} && cd ${folder} && ${get}` : get
   }

@@ -2,7 +2,7 @@ import type { ItemRef } from '@core/actions/items'
 import type { Agent } from '@core/agents/agent'
 import { anna, codeThread, commandAction, comment, pr, promptAction, snapshot } from '@core/testing/builders'
 import { describe, expect, it } from 'vitest'
-import { boot } from './harness/driver'
+import { boot, type App } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 
 const CHECKOUT = '/src/r'
@@ -209,6 +209,24 @@ describe('an action on a PR that is not checked out', () => {
     ])
   })
 
+  it('waits with the newest note, also when the checkout is still starting', async () => {
+    const { app, world } = await openApp()
+    const release = world.runs.holdStart()
+    for (const note of ['Be quick', 'Be thorough']) {
+      await app.runAction('address', 1, { note })
+      await app.answerCheckout('New worktree')
+    }
+    release()
+    await app.settle()
+
+    checkedOut(world)
+    world.runs.end(app.runs()[0]!.id, 0)
+    await app.settle()
+
+    expect(started(world)).toHaveLength(2)
+    expect(world.runs.started[1]!.env.RVU_PROMPT).toContain('Note: Be thorough')
+  })
+
   it('started again with another note, waits once, with the newest note', async () => {
     const { app, world } = await openApp()
     for (const note of ['Be quick', 'Be thorough']) {
@@ -222,6 +240,47 @@ describe('an action on a PR that is not checked out', () => {
 
     expect(started(world)).toHaveLength(2)
     expect(world.runs.started[1]!.env.RVU_PROMPT).toContain('Note: Be thorough')
+  })
+})
+
+describe('a waiting action that is started directly', () => {
+  /** Address comments and Test wait for an agent that has checked the PR out, but still works. */
+  async function openWhileAgentWorks() {
+    const opened = await openApp()
+    const { app, world } = opened
+    await app.runAction('address', 1, { note: 'Be quick' })
+    await app.answerCheckout('Check out with Claude')
+    const session = app.runs()[0]!.id
+    await app.runAction('test', 1)
+    await app.answerCheckout('Check out with Claude')
+    checkedOut(world)
+    return { ...opened, session }
+  }
+
+  const runsOf = (app: App, actionId: string) => app.runs().filter(run => run.actionId === actionId)
+
+  it('does not start again after the checkout, also with a note', async () => {
+    const { app, world, session } = await openWhileAgentWorks()
+
+    await app.runAction('address', 1, { note: 'Be thorough' })
+    world.runs.report(session, 'state=done')
+    await app.settle()
+
+    expect(runsOf(app, 'address')).toMatchObject([{ note: 'Be thorough' }])
+    expect(runsOf(app, 'test')).toHaveLength(1)
+  })
+
+  it('does not start again once its run has ended by then', async () => {
+    const { app, world, session } = await openWhileAgentWorks()
+
+    await app.runAction('test', 1)
+    world.runs.end(runsOf(app, 'test')[0]!.id, 0)
+    await app.settle()
+    world.runs.end(session, 0)
+    await app.settle()
+
+    expect(runsOf(app, 'test')).toHaveLength(1)
+    expect(runsOf(app, 'address')).toHaveLength(1)
   })
 })
 
@@ -244,6 +303,17 @@ describe('switching the branch of the main checkout', () => {
 
     expect(started(world)).toHaveLength(1)
     expect(errors(world)).toEqual([])
+  })
+
+  it('asks also when git prints the folder without its links', async () => {
+    const { app, world } = await openApp()
+    world.git.setWorktrees(CHECKOUT, [{ path: '/private/src/r', head: 'h2', branch: 'b2' }])
+    await app.runAction('test', 2)
+    expect(app.runs()[0]).toMatchObject({ folder: '/private/src/r' })
+
+    await app.checkOut('Main checkout', 1)
+
+    expect(app.confirmQuestion()).toMatchObject({ details: ['Test on #2'] })
   })
 
   it('switches on a yes', async () => {

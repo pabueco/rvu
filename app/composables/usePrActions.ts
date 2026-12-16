@@ -18,6 +18,7 @@ import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
 import { folderName, trimEndSlash } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
+import type { WatchSource } from 'vue'
 import { useActionRuns } from './useActionRuns'
 import { useAgentFindings } from './useAgentFindings'
 import { useAppDialogs, type CheckoutRequest } from './useAppDialogs'
@@ -46,8 +47,14 @@ interface WaitingAction extends CheckoutRequest {
   folder: string | null
 }
 
-/** Not stored, so quitting or reloading the page forgets them. */
+/** One per action and PR. Not stored, so quitting or reloading the page forgets them. */
 let waiting: readonly WaitingAction[] = []
+
+const waitingFor = (key: string) => waiting.find(({ action, pr }) => startKey(action, pr) === key)
+
+function stopWaiting(key: string) {
+  waiting = waiting.filter(({ action, pr }) => startKey(action, pr) !== key)
+}
 
 /** Forgets the starts that are on their way. */
 export function resetPrActions() {
@@ -89,14 +96,11 @@ const actionOfRun = (run: ActionRun): CommandAction => ({
 
 let initialized = false
 
-/** Looks at the waiting actions whenever a run changes. */
-function init(startWaiting: () => void) {
+/** Looks at the waiting actions whenever their checkouts may have changed. */
+function init(checkoutRuns: WatchSource[], startWaiting: () => void) {
   if (initialized) return
   initialized = true
-  whenReady(() => {
-    const { runs, states } = useActionRuns()
-    watch([runs, states], startWaiting)
-  })
+  whenReady(() => void watch(checkoutRuns, startWaiting))
 }
 
 /** What can run on a PR, and the one way to start it. */
@@ -105,7 +109,7 @@ export function usePrActions() {
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { findingOf, findingsOf, textForAgent } = useAgentFindings()
   const { runs, states, launch, showGoing } = useActionRuns()
-  const { checkedOutIn } = useWorktrees()
+  const { worktrees, checkedOutIn } = useWorktrees()
   const { checkoutRequest, confirm } = useAppDialogs()
   const toast = useToast()
 
@@ -232,6 +236,8 @@ export function usePrActions() {
         donePreparing(key)
       }
 
+      // Started directly, it has nothing left to wait for.
+      stopWaiting(key)
       // Lists the run before it awaits anything, so it's going from here on.
       return launch(prepared.run, pr, { env: prepared.env, sessionId: prepared.sessionId })
     }
@@ -257,8 +263,11 @@ export function usePrActions() {
   }
 
   /** Asks before another branch takes the place of the one that runs are working on. */
-  async function maySwitchBranch(folder: string): Promise<boolean> {
-    const isThere = (run: ActionRun) => run.folder !== null && trimEndSlash(run.folder) === trimEndSlash(folder)
+  async function maySwitchBranch(folder: string, repo: string): Promise<boolean> {
+    // A run has the path as `git` prints it, which can differ from the one in Settings, as links are resolved.
+    const main = worktrees.value[repo]?.find(worktree => worktree.isMain)
+    const paths = [trimEndSlash(folder), main?.path]
+    const isThere = (run: ActionRun) => run.folder !== null && paths.includes(trimEndSlash(run.folder))
     const going = runs.value.filter(run => isThere(run) && isGoing(run, states.value.get(run.id)))
     if (!going.length) return true
 
@@ -277,20 +286,30 @@ export function usePrActions() {
 
     const main = checkouts.value[pr.repo] ?? null
     const switchesBranch = folder === main && !goingRun(action, pr)
-    if (switchesBranch && !(await maySwitchBranch(folder))) return null
+    if (switchesBranch && !(await maySwitchBranch(folder, pr.repo))) return null
 
     return startIn(main, action, pr, {})
   }
 
   /** Checks the PR out in a run of its own. `next` starts once that's done. */
   async function checkOut(checkout: Checkout, pr: PullRequest, next?: Omit<CheckoutRequest, 'pr'>) {
+    if (!next) {
+      await startCheckout(checkout, pr)
+      return
+    }
+
+    const key = startKey(next.action, pr)
+    const before = waitingFor(key)
     const runId = await startCheckout(checkout, pr)
-    if (!runId || !next) return
+    if (!runId) return
+
+    // Asked for again, the action still waits once, with what it was given last. That may have been meanwhile.
+    const now = waitingFor(key)
+    if (now && now !== before) return
 
     const one: WaitingAction = { ...next, pr, runId, folder: checkout.folder }
-    // Asked for again, the action still waits once, with what it was given last.
-    const others = waiting.filter(other => startKey(other.action, other.pr) !== startKey(one.action, pr))
-    waiting = [...others, one]
+    stopWaiting(key)
+    waiting = [...waiting, one]
     // The run may have ended by now, as when it couldn't start.
     await startAfterCheckout(one)
   }
@@ -315,13 +334,13 @@ export function usePrActions() {
 
     // Another look may have settled it while the folder was looked up.
     if (!waiting.includes(one)) return
-    waiting = waiting.filter(other => other !== one)
+    stopWaiting(startKey(action, pr))
 
     if (folder) await startIn(folder, action, pr, options)
     else refuse(`${action.name} didn’t start: #${pr.number} isn’t checked out.`)
   }
 
-  init(() => {
+  init([runs, states], () => {
     for (const one of waiting) void startAfterCheckout(one)
   })
 

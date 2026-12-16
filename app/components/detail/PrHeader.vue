@@ -68,7 +68,7 @@ const inFolder = computed(() => selection.value.kind === 'folder')
         </div>
       </div>
 
-      <div class="mt-3.5 flex items-center gap-1.5 text-xs">
+      <div class="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs">
         <!-- Only the author changes the state here, and nobody changes a merged PR's. -->
         <!-- The badges here are padded to the buttons' height, a size up from a badge with the same text. -->
         <UBadge

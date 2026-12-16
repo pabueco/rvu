@@ -72,6 +72,8 @@ function openSettings(pane?: SettingsPane) {
 
 /** Asks in `ConfirmDialog`. False when the viewer cancels or closes it. */
 function confirm(question: Omit<ConfirmRequest, 'answer'>): Promise<boolean> {
+  confirmRequest.value?.answer(false)
+
   return new Promise(resolve => {
     const answer = (yes: boolean) => {
       confirmRequest.value = null
