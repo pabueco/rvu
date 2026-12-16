@@ -45,7 +45,11 @@ interface WaitingAction extends CheckoutRequest {
   runId: string
   /** Where that ends up, as in `Checkout`. */
   folder: string | null
+  /** Counts up with each request, as checkouts don't start in the order they're asked for. */
+  order: number
 }
+
+let requests = 0
 
 /** One per action and PR. Not stored, so quitting or reloading the page forgets them. */
 let waiting: readonly WaitingAction[] = []
@@ -298,16 +302,15 @@ export function usePrActions() {
       return
     }
 
-    const key = startKey(next.action, pr)
-    const before = waitingFor(key)
+    const order = ++requests
     const runId = await startCheckout(checkout, pr)
     if (!runId) return
 
     // Asked for again, the action still waits once, with what it was given last. That may have been meanwhile.
-    const now = waitingFor(key)
-    if (now && now !== before) return
+    const key = startKey(next.action, pr)
+    if ((waitingFor(key)?.order ?? 0) > order) return
 
-    const one: WaitingAction = { ...next, pr, runId, folder: checkout.folder }
+    const one: WaitingAction = { ...next, pr, runId, folder: checkout.folder, order }
     stopWaiting(key)
     waiting = [...waiting, one]
     // The run may have ended by now, as when it couldn't start.

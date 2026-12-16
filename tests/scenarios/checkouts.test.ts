@@ -209,6 +209,45 @@ describe('an action on a PR that is not checked out', () => {
     ])
   })
 
+  it('waits with the newest note, also when the checkout is still getting ready', async () => {
+    const { app, world } = await openApp()
+    await app.runAction('address', 1, { note: 'Be quick' })
+    const release = world.git.holdWorktrees()
+    await app.answerCheckout('Check out with Claude')
+    // Only the checkout's own look stays held, so the action can be asked for again.
+    world.git.holdWorktrees()()
+    await app.runAction('address', 1, { note: 'Be thorough' })
+    await app.answerCheckout('Check out with Claude')
+    expect(started(world)).toEqual([])
+    release()
+    await app.settle()
+
+    checkedOut(world)
+    world.runs.end(app.runs()[0]!.id, 0)
+    await app.settle()
+
+    expect(started(world)).toHaveLength(2)
+    expect(world.runs.started[1]!.env.RVU_PROMPT).toContain('Note: Be thorough')
+  })
+
+  it('goes on waiting when it is asked for again and the branch may not be switched', async () => {
+    const { app, world } = await openApp()
+    world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'h2', branch: 'b2' }])
+    await app.runAction('test', 2)
+    await app.runAction('address', 1, { note: 'Be quick' })
+    await app.answerCheckout('New worktree')
+    const checkout = app.runs().find(run => run.actionId === 'new-worktree')!.id
+    await app.runAction('address', 1, { note: 'Be thorough' })
+    await app.answerCheckout('Main checkout')
+    await app.answerConfirm(false)
+
+    checkedOut(world)
+    world.runs.end(checkout, 0)
+    await app.settle()
+
+    expect(world.runs.started.at(-1)!.env.RVU_PROMPT).toContain('Note: Be quick')
+  })
+
   it('waits with the newest note, also when the checkout is still starting', async () => {
     const { app, world } = await openApp()
     const release = world.runs.holdStart()
