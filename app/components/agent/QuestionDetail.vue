@@ -142,7 +142,7 @@ function copyPath(path: string, span: LineSpan | null) {
       :pr="pr"
     >
       <!-- Narrow, the button keeps only its icon, so the file's name stays readable. -->
-      <AgentQuotedCard v-if="about" class="@container">
+      <blockquote v-if="about" class="quoted-card @container">
         <div class="flex items-center gap-1.5 text-sm">
           <DetailMessageAvatar v-if="about.author !== undefined" :actor="about.author" size="card" />
           <span class="shrink-0 font-semibold text-toned">{{ about.label }}</span>
@@ -178,7 +178,20 @@ function copyPath(path: string, span: LineSpan | null) {
           :head="about.code.head"
           code-only
         />
-      </AgentQuotedCard>
+      </blockquote>
     </AgentConversation>
   </section>
 </template>
+
+<style scoped>
+/* Set apart from the messages below it, as a quote is. */
+.quoted-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.5rem;
+  background-color: color-mix(in oklab, var(--ui-bg-elevated) 40%, var(--ui-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ui-border-accented) 70%, transparent);
+}
+</style>

@@ -271,6 +271,11 @@ describe('Comment on the PR', () => {
     expect(app.newComments(1, 'a.ts')).toEqual([{ place: onLine3, body: text, commit: 'h1' }])
     expect(answerOf(app)).toBe('agree')
     expect(app.agentTabCount()).toBe(0)
+
+    // Taking the answer back leaves what was drafted.
+    await app.shortcut('agree')
+    expect(answerOf(app)).toBeNull()
+    expect(app.newComments(1, 'a.ts')).toHaveLength(1)
   })
 
   it('keeps the note of an item already agreed with', async () => {
@@ -448,14 +453,14 @@ describe('Comment on the PR', () => {
 })
 
 describe('code changed since the report', () => {
-  it("says who pushed over the item's lines", async () => {
+  it("says that the item's lines changed, also when GitHub doesn't say who pushed", async () => {
     const { app, world } = await openTab()
     expect(await app.itemChange(1, 'i1')).toBeNull()
 
     world.github.push('o/r#1', 'h2')
     await app.passTime(FOCUSED_INTERVAL_MS)
 
-    expect(await app.itemChange(1, 'i1')).toMatchObject({ head: 'h2' })
+    expect(await app.itemChange(1, 'i1')).toMatchObject({ by: null, head: 'h2' })
   })
 
   it('says nothing about code that was never pushed', async () => {

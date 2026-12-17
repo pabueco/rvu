@@ -222,7 +222,6 @@ async function startRun(conversation: Conversation, turn: Turn) {
       command: plan.command,
       sessionId: plan.sessionId,
       prompt: await promptFor(conversation, turn.question, plan, setup),
-      files: {},
       env: plan.kind === 'fork' ? forkEnv(plan.forkedFrom) : {},
       tools: [ANSWER_TOOL, ...READING_TOOLS],
       answers: {

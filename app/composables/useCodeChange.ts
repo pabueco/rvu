@@ -66,7 +66,10 @@ export function useCodeChange(item: MaybeRefOrGetter<Item | null>) {
   return { changed: readonly(changed) }
 }
 
-/** The push that made the current head. Without push data, who pushed is unknown. */
+/**
+ * The push that made the current head. Not the pushes after the item: a push can land while the run goes on, before
+ * the agent reports. Without push data, who pushed is unknown.
+ */
 function headPush(snapshot: PullSnapshot): CodeChange {
   const { headOid, updatedAt } = snapshot.pr
   const push = prPushes(snapshot).findLast(push => push.after === headOid)

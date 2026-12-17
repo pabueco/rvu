@@ -46,8 +46,6 @@ export interface AgentLaunch {
   sessionId: string
   /** Built once the run folder exists, as it names it. */
   prompt: (runDir: string) => string
-  /** Added to `diff.txt` in the run folder. */
-  files: Record<string, string>
   /** Variables of its own, over what every run gets. */
   env: Record<string, string>
   tools: McpTool[]
@@ -261,7 +259,7 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: bo
       sessionId: launch.sessionId,
       tools: launch.tools,
       answers: launch.answers,
-      files: { 'diff.txt': numberedDiff(setup.files), ...launch.files },
+      files: { 'diff.txt': numberedDiff(setup.files) },
       env: { ...BACKGROUND_ENV, ...launch.env },
       input: { kind: 'stdin', text: launch.prompt, inPanel: false },
       onStart,

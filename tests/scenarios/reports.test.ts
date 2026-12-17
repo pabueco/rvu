@@ -3,7 +3,7 @@ import type { Agent } from '@core/agents/agent'
 import type { ToolReply } from '@core/agents/mcp'
 import type { CodeVersion } from '@core/agents/references'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { fileChange, me, promptAction } from '@core/testing/builders'
+import { anna, fileChange, me, promptAction } from '@core/testing/builders'
 import { describe, expect, it, vi } from 'vitest'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import type { App } from './harness/driver'
@@ -29,6 +29,9 @@ const onLine = (start: number) => ({ references: [{ path: 'a.ts', start }] })
 
 const CHANGE = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
 
+/** The same line, as the push of `h2` leaves it. */
+const CHANGE_AT_H2 = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 43' })
+
 const snapshotAt = (head: string): CodeVersion => ({ base: 'base', head, snapshot: true })
 
 /** What git knows in a checkout of the repo: the PR at `h1`, then at `h2` and `h3` once they're pushed, and two snapshots of a folder on it. */
@@ -36,7 +39,7 @@ function setHistory(world: World, checkout: string, unfetched: string[] = []) {
   world.git.setHistory(checkout, {
     repo: 'o/r',
     parents: { base: [], h1: ['base'], h2: ['h1'], h3: ['h2'], snap1: ['h1'], snap2: ['h1'] },
-    diffs: { 'base..h1': [CHANGE], 'base..h2': [CHANGE], 'base..h3': [CHANGE], 'base..snap1': [CHANGE] },
+    diffs: { 'base..h1': [CHANGE], 'base..h2': [CHANGE_AT_H2], 'base..h3': [CHANGE], 'base..snap1': [CHANGE] },
     unfetched,
   })
 }
@@ -621,6 +624,22 @@ describe('a prompt in the background', () => {
     await start(app, 'review')
     expect(moves(world)).toEqual([true, false, true])
     expect(world.runs.startedPiped[1]!.env.RVU_HEAD_SHA).toBe('h2')
+  })
+
+  it('says who pushed over the lines of an item that is reported after the push', async () => {
+    const { app, world, pullRequest } = await openReview()
+    const runId = await start(app, 'review')
+    await report(app, runId, 'report', aReport)
+
+    const pushedAt = new Date().toISOString()
+    world.github.updatePullRequest(pullRequest.key, { headOid: 'h2', updatedAt: pushedAt }, [
+      { id: 'P2', kind: 'push', prKey: pullRequest.key, at: pushedAt, actor: anna, commit: 'h2' },
+    ])
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await report(app, runId, 'report_item', { ...anItem, ...onLine(3) })
+
+    expect(app.items(1)[0]!.at > pushedAt).toBe(true)
+    expect(await app.itemChange(1, 'i1')).toEqual({ by: 'anna', head: 'h2', at: pushedAt })
   })
 
   it("leaves rvu's copy where a question that's still going reads it", async () => {
