@@ -46,6 +46,22 @@ export function placedItems(
   })
 }
 
+/**
+ * The file's items that a narrower diff of it has lines for, clipped to them: `since` is the file with only what changed
+ * since a starting point. Its old side isn't the PR's base, so it has none of the items on removed lines.
+ */
+export function itemsSince(items: readonly DiffItem[], since: FileChange): DiffItem[] {
+  return items.flatMap(placed => {
+    const { path, place } = placed
+    if (place.subject === 'file') return [placed]
+    if (place.side === 'old') return []
+
+    const { start, end } = place
+    const clipped = placeOfTarget({ kind: 'lines', at: 'head', path, start, end }, [since])
+    return clipped ? [{ ...placed, ...clipped }] : []
+  })
+}
+
 function placeOfTarget(target: LinesOrFile, files: readonly FileChange[]): Pick<DiffItem, 'path' | 'place'> | null {
   const file = fileOfTarget(target, files)
   if (!file) return null

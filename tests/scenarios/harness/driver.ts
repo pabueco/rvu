@@ -31,7 +31,7 @@ import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import { visibleRows } from '@core/views/agentList'
 import { collapseKeys } from '@core/views/collapseKeys'
-import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
+import type { CommentFilter, CommentMenu, PathCount } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
 import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
@@ -245,6 +245,10 @@ export interface App {
   hiddenThreadCount(path: string): number
   /** The items' cards in the file's diff, in order, by each item's own key. */
   fileItems(path: string): { key: string; place: CommentPlace }[]
+  /** What the file's row counts of items, or null without any. */
+  itemCount(path: string): PathCount | null
+  /** The files an item's panel shows beside. */
+  itemPaths(number: number, itemKey: string): string[]
   /** The Comments menu's pick took no part on this PR. */
   commentFilterMisses(): boolean
   /** Whether the file's diff offers "+" and "Comment on file". */
@@ -1294,6 +1298,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     fileThreads: path => files.threadsShownFor(path).map(t => t.key),
     hiddenThreadCount: path => files.hiddenThreadCount(path),
     fileItems: path => files.itemsShownFor(path).map(({ item, place }) => ({ key: item.key, place })),
+    itemCount: path => files.itemCounts.value.get(path) ?? null,
+    itemPaths: (number, itemKey) => files.itemPaths(snapshotOf(number).pr.key, itemKey),
     commentFilterMisses: () => files.commentFilterMisses.value,
     canCommentOn: path => files.canCommentOn(path),
     // Drafts

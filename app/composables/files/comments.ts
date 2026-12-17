@@ -1,4 +1,3 @@
-import { awaitsYou } from '@core/agents/reports'
 import { sourceShowsPlace, type FileChange } from '@core/domain/prFiles'
 import type { CommentPlace } from '@core/domain/types'
 import { settledOf, withoutStaleChoices, type FoldChoice, type Settled } from '@core/views/commentCollapse'
@@ -6,15 +5,17 @@ import {
   commentMenu as commentMenuOf,
   countsByPath,
   diffThreadsOf,
+  itemCountsByPath,
   shownItems,
   shownThreads,
   type CommentFilter,
   type CommentItem,
   type DiffThread,
 } from '@core/views/diffComments'
-import type { DiffItem } from '@core/views/diffItems'
+import { shownReferences, type DiffItem } from '@core/views/diffItems'
 import { placeInCombined } from '@core/views/stackFiles'
 import { mainLine, type StackView } from '@core/views/stacks'
+import { useReports } from '../useReports'
 import { useWorkspace } from '../useWorkspace'
 import { allDiffItems } from './items'
 import { differing, source, state } from './load'
@@ -73,9 +74,7 @@ export const diffThreads = computed(() => shownThreads(allDiffThreads.value, com
 const diffItems = computed(() => shownItems(allDiffItems.value, commentOptions.value))
 export const commentMenu = computed(() => commentMenuOf(allDiffThreads.value, allDiffItems.value, commentOptions.value))
 export const threadCounts = computed(() => countsByPath(diffThreads.value))
-export const itemCounts = computed(() =>
-  countsByPath(diffItems.value.map(({ path, item }) => ({ path, needsYou: awaitsYou(item) }))),
-)
+export const itemCounts = computed(() => itemCountsByPath(diffItems.value))
 
 /** Comments are about GitHub's version, so the difference shows none. */
 export const canComment = computed(() => source.value !== 'difference')
@@ -126,9 +125,18 @@ export function threadsShownFor(path: string): DiffThread[] {
 /** The file's items. Unlike a thread, one is followed to Local's lines too, also in a file that differs from GitHub's. */
 export const itemsShownFor = (path: string): DiffItem[] => diffItems.value.filter(item => item.path === path)
 
-/** The files an item has a card in, also while a filter hides it. */
-export const itemPaths = (prKey: string, itemKey: string): string[] =>
-  allDiffItems.value.filter(({ item }) => item.prKey === prKey && item.key === itemKey).map(({ path }) => path)
+/**
+ * The files an item is marked to show in, and those it has a card in, as a file may have been renamed since. So its panel
+ * stays, with what's typed there, while its card is hidden, gone or still being looked for.
+ */
+export function itemPaths(prKey: string, itemKey: string): string[] {
+  const reported = useReports().itemOf(prKey, itemKey)
+  if (!reported) return []
+
+  const marked = shownReferences([reported]).map(({ reference }) => reference.path)
+  const placed = allDiffItems.value.filter(({ item }) => item === reported).map(({ path }) => path)
+  return [...new Set([...marked, ...placed])]
+}
 
 /** The file's threads Local can't place, for pointing to Remote. */
 export function hiddenThreadCount(path: string): number {

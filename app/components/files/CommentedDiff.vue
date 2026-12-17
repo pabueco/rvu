@@ -5,6 +5,7 @@ import type { CommentPlace, PullRequest } from '@core/domain/types'
 import type { SideLines } from '@core/domain/codeLocation'
 import { isCollapsed, settledOf } from '@core/views/commentCollapse'
 import { commentItems, drawnComments, type CommentItem } from '@core/views/diffComments'
+import type { DiffItem } from '@core/views/diffItems'
 import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/lib/codeDisplay'
 import type { LineMark } from '~/lib/diffMarks'
 
@@ -14,6 +15,8 @@ const props = defineProps<{
   pr: PullRequest | null
   file: FileChange
   patch: string
+  /** The agents' items it has lines for. */
+  agentItems: DiffItem[]
   loadContents?: () => Promise<{ old: string; new: string }>
   wholeFile?: boolean
   /**
@@ -41,7 +44,7 @@ const items = computed(() =>
   commentItems(
     {
       threads: files.threadsShownFor(props.file.path),
-      items: files.itemsShownFor(props.file.path),
+      items: props.agentItems,
       drafts: drafts.value,
     },
     // Only drafts are placed by the head, and there are none without a PR.

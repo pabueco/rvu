@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { filePatch, isGenerated, type FileChange } from '@core/domain/prFiles'
 import { plural } from '@core/domain/words'
+import { itemsSince, type DiffItem } from '@core/views/diffItems'
 import type { AgentPanel } from '~/composables/useAgentQuestions'
-import { STARTING_POINT_BADGES } from '~/lib/badges'
+import { AGENT_ICON, STARTING_POINT_BADGES } from '~/lib/badges'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 const props = defineProps<{ file: FileChange }>()
@@ -134,6 +135,19 @@ const canShowWhole = computed(() => {
 })
 /** The toggle can be on for a path that is shown differently elsewhere, so the diff also needs the toggle to be offered. */
 const whole = computed(() => isWholeFile.value && canShowWhole.value)
+
+const fileItems = computed(() => files.itemsShownFor(file.value.path))
+/** Those the diff has lines for. A whole file has all lines, and a file without a diff none. */
+const drawnItems = computed(() => {
+  if (noLines.value) return []
+  return since.value && !whole.value ? itemsSince(fileItems.value, since.value.file) : fileItems.value
+})
+const distinctItems = (placed: DiffItem[]) => new Set(placed.map(({ item }) => item)).size
+const hiddenItems = computed(() => distinctItems(fileItems.value) - distinctItems(drawnItems.value))
+const hiddenItemsNote = computed(() => {
+  const [are, they] = hiddenItems.value === 1 ? ['isn’t', 'It’s'] : ['aren’t', 'They’re']
+  return `${plural(hiddenItems.value, 'item')} on this file ${are} in this diff. ${they} on the Agent tab.`
+})
 
 // A stack's diff is on no one PR's page on GitHub.
 const openOnGitHub = computed(() =>
@@ -269,6 +283,8 @@ async function toggleSeen() {
           <UButton label="Show in Remote" variant="link" size="xs" class="p-0" @click="files.setSource('remote')" />
         </CodeNote>
 
+        <CodeNote v-if="hiddenItems" :icon="AGENT_ICON">{{ hiddenItemsNote }}</CodeNote>
+
         <CodeNote v-if="file.previousPath && file.patch">
           Renamed from <span class="font-mono">{{ file.previousPath }}</span>
         </CodeNote>
@@ -303,6 +319,7 @@ async function toggleSeen() {
           :pr="currentPr"
           :file="diffFile"
           :patch="patch"
+          :agent-items="drawnItems"
           :load-contents="loadContents"
           :whole-file="whole"
           :new-side-only="newSideOnly"

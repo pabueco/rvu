@@ -92,6 +92,25 @@ describe('items in the diff', () => {
     expect(answerOf(app)).toBe('agree')
   })
 
+  it('keeps its panel beside the file when a push takes it out of the diff', async () => {
+    const rewritten = ofA('@@ -3 +3 @@\n-const answer = 41\n+const answer = 43')
+    const { app, push } = await openFiles([shownAt(3)], { 'base..h2': [rewritten], 'h1..h2': [rewritten] })
+
+    await push('h2', [rewritten])
+
+    expect(app.fileItems('a.ts')).toEqual([])
+    expect(app.itemPaths(1, 'i1')).toEqual(['a.ts'])
+  })
+
+  it('counts once in a file it shows at twice', async () => {
+    const { app } = await openFiles([
+      itemOn({ references: [linesShown(3), { kind: 'file', path: 'a.ts', showHere: true }] }),
+    ])
+
+    expect(app.fileItems('a.ts')).toHaveLength(2)
+    expect(app.itemCount('a.ts')).toEqual({ count: 1, needsYou: 1 })
+  })
+
   it('read in the viewer’s folder, shows once its lines are pushed', async () => {
     const uncommitted = { base: 'base', head: 'snap1', snapshot: true }
     const { app, push } = await openFiles([shownAt(1, { code: uncommitted })], {

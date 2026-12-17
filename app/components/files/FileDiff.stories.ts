@@ -21,6 +21,7 @@ import {
   snapshots,
   threads,
   writingCommentDraft,
+  viewer,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -28,6 +29,7 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import { agentsPreference, codeDisplayPreference } from '~/composables/preferences/settings'
 import { useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useFiles } from '~/composables/useFiles'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import { DEFAULT_CODE_DISPLAY } from '~/lib/codeDisplay'
 import FileDiff from './FileDiff.vue'
 
@@ -150,7 +152,7 @@ export const AskingAboutAnItem = meta.story({
   ],
 })
 
-/** The PR sam reviewed on s1, which jonas pushed to since, on its Files tab with `path` picked. */
+/** The PR sam reviewed on s1, which jonas pushed to since, on its Files tab since that review, with `path` picked. */
 const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, path: string) => [
   withWorkspace({
     snapshots: [snapshot],
@@ -159,12 +161,27 @@ const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, path: str
     selection: { kind: 'pr', prKey: snapshot.pr.key },
     prFiles: { ...prFiles, headOid: snapshot.pr.headOid },
     files: reviewedFiles,
+    // Both belong to the visit and the head this seed starts.
+    setup: () => {
+      useStartingPoint().pick({ kind: 'review', login: viewer.login })
+      useFiles().select(path)
+    },
   }),
-  picked(path),
 ]
 
 /** Only the line s3 reworded since sam's review, with jonas's thread at it. */
 export const SinceYourReview = meta.story({ decorators: sinceReview(reviewedThenPushed, 'server/export.ts') })
+
+/** With what agents reported at s3: the items on other lines than the reworded one are counted in a note. */
+export const ItemsSinceYourReview = meta.story({
+  decorators: [
+    withWorkspace({
+      reports: Object.values(reports),
+      items: Object.values(items).map(item => ({ ...item, code: item.code && { ...item.code, head: 's3' } })),
+    }),
+    ...sinceReview(reviewedThenPushed, 'server/export.ts'),
+  ],
+})
 
 /** The pushes since left the test as sam reviewed it, so its whole change shows, saying so. */
 export const UnchangedSinceYourReview = meta.story({

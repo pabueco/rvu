@@ -1,4 +1,4 @@
-import { isSettled } from '../agents/reports'
+import { awaitsYou, isSettled } from '../agents/reports'
 import { placeOf, sideLines, type SideLines } from '../domain/codeLocation'
 import { sameLogin } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
@@ -171,6 +171,12 @@ export function countsByPath(entries: { path: string; needsYou: boolean }[]): Ma
     counts.set(path, { count: entry.count + 1, needsYou: entry.needsYou + (needsYou ? 1 : 0) })
   }
   return counts
+}
+
+/** An item counts once in a file, also with more than one card there. */
+export function itemCountsByPath(items: DiffItem[]): Map<string, PathCount> {
+  const onePerFile = new Map(items.map(({ path, item }) => [`${path}:${item.prKey}:${item.key}`, { path, item }]))
+  return countsByPath([...onePerFile.values()].map(({ path, item }) => ({ path, needsYou: awaitsYou(item) })))
 }
 
 /** Something a file's diff shows: a thread, a new comment being written, or an item an agent reported. */

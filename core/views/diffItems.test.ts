@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CodeLines, ItemReference } from '../agents/references'
 import type { Item } from '../agents/reports'
 import { fileChange, item } from '../testing/builders'
-import { placedItems, shownReferences } from './diffItems'
+import { itemsSince, placedItems, shownReferences } from './diffItems'
 
 const onLines = (path: string, start: number, end = start, at: CodeLines['at'] = 'head'): ItemReference => ({
   kind: 'lines',
@@ -74,5 +74,28 @@ describe('placedItems', () => {
     expect(placedWhereRead([reported])).toMatchObject([
       { key: 'item:o/r#1:i1:0', path: 'a.ts', place: { subject: 'file' } },
     ])
+  })
+})
+
+describe('itemsSince', () => {
+  /** The PR changes lines 2 and 7, and line 7 only since the starting point. */
+  const whole = fileChange('a.ts', {
+    patch: '@@ -1,8 +1,8 @@\n one\n-2\n+two\n three\n four\n five\n six\n-7\n+seven\n eight',
+  })
+  const since = { ...whole, patch: '@@ -4,5 +4,5 @@\n four\n five\n six\n-7\n+seven\n eight' }
+  const drawnSince = (reference: ItemReference) =>
+    itemsSince(placedWhereRead([item({ references: [reference] })], [whole]), since)
+
+  it('clips an item to the lines this diff has', () => {
+    expect(drawnSince(onLines('a.ts', 2, 7))).toMatchObject([{ path: 'a.ts', place: { start: 4, end: 7 } }])
+  })
+
+  it('leaves out an item on other lines, or on removed ones, as its old side isn’t the PR’s', () => {
+    expect(drawnSince(onLines('a.ts', 2))).toEqual([])
+    expect(drawnSince(onLines('a.ts', 7, 7, 'base'))).toEqual([])
+  })
+
+  it('keeps an item on the whole file', () => {
+    expect(drawnSince(onFile('a.ts'))).toMatchObject([{ place: { subject: 'file' } }])
   })
 })
