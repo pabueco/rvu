@@ -8,7 +8,6 @@ import {
   isSettled,
   isShownUnder,
   markDone,
-  mayChange,
   nextKey,
   reportOfRun,
   runsOfReport,
@@ -72,20 +71,6 @@ describe('changedReport', () => {
   it('keeps what was left out, and takes new code only with new lines', () => {
     expect(changedReport(report(), { title: 'Second look' }, later)).toEqual(report({ title: 'Second look' }))
     expect(changedReport(report(), { references: [lines] }, later).code).toEqual(later)
-  })
-})
-
-describe('mayChange', () => {
-  it('is for the session that made it, in whatever run', () => {
-    expect(mayChange(report(), { runId: 'run-2', sessionId: 's1' })).toBe(true)
-    expect(mayChange(report(), { runId: 'run-2', sessionId: 's2' })).toBe(false)
-  })
-
-  it('is for the run that made it when it has no session', () => {
-    const byCommand = report({ agent: null })
-
-    expect(mayChange(byCommand, { runId: 'run-1', sessionId: null })).toBe(true)
-    expect(mayChange(byCommand, { runId: 'run-2', sessionId: null })).toBe(false)
   })
 })
 

@@ -227,64 +227,14 @@ describe('reporting', () => {
 
     expect(reloaded.reports(1).map(({ key }) => key)).toEqual(['r2'])
   })
-})
 
-describe('who may change a report', () => {
-  const foreign = refusal('r1 belongs to another session. Start a report of your own.')
-
-  it('an agent that names its own session in its first call owns the report', async () => {
+  it('the report keeps the session its agent names in its first call', async () => {
     const { app } = await openApp({ agent: codex })
-    const first = await start(app)
-    expect(runOf(app, first).agent!.sessionId).toBeNull()
-
-    await report(app, first, 'report', aReport, inSession('thread-1'))
-    await report(app, first, 'report_item', anItem, inSession('thread-1'))
-    expect(runOf(app, first).agent!.sessionId).toBe('thread-1')
-    expect(app.reports(1)[0]!.agent!.sessionId).toBe('thread-1')
-
-    await end(app, first)
-    await app.passTime(1000)
-    await app.continueRun(first)
-    const continued = app.runs()[0]!.id
-    expect(continued).not.toBe(first)
-    await report(app, continued, 'report_item', { id: 'i1', title: 'Only one tab' }, inSession('thread-1'))
-    await report(app, continued, 'report', { id: 'r1', title: 'Done' }, inSession('thread-1'))
-    expect(app.items(1)).toMatchObject([{ key: 'i1', title: 'Only one tab', text: anItem.text, runId: continued }])
-    expect(app.reports(1)).toMatchObject([{ key: 'r1', title: 'Done', introduction: aReport.introduction }])
-
-    const other = await start(app)
-    const meta = inSession('thread-2')
-    expect(await call(app, other, 'report', { id: 'r1', title: 'Mine' }, meta)).toEqual(foreign)
-    expect(await call(app, other, 'report_item', anItem, meta)).toEqual(foreign)
-    expect(await call(app, other, 'report_item', { id: 'i1', title: 'Mine' }, meta)).toEqual(foreign)
-    expect(app.items(1)).toMatchObject([{ key: 'i1', title: 'Only one tab' }])
-    expect(runOf(app, other).reported).toBe(false)
-  })
-
-  it('two first calls at once both belong to the session they name', async () => {
-    const { app, world } = await openApp({ agent: codex })
     const runId = await start(app)
 
-    const replies = [1, 2].map(() => world.agents.call(runId, 'report', aReport, inSession('thread-1')))
-    await app.settle()
+    await report(app, runId, 'report', aReport, inSession('thread-1'))
 
-    expect(await Promise.all(replies)).toMatchObject([{ isError: false }, { isError: false }])
-    expect(app.reports(1)).toMatchObject([
-      { key: 'r1', agent: { sessionId: 'thread-1' } },
-      { key: 'r2', agent: { sessionId: 'thread-1' } },
-    ])
-  })
-
-  it('a command without a session owns what it started, and nothing else', async () => {
-    const { app } = await openApp()
-    const first = await start(app, 'count')
-    await report(app, first, 'report', aReport)
-    await report(app, first, 'report', { id: 'r1', title: 'Counted' })
-
-    const second = await start(app, 'count')
-    expect(await call(app, second, 'report', { id: 'r1', title: 'Mine' })).toEqual(foreign)
-
-    expect(app.reports(1)).toMatchObject([{ key: 'r1', title: 'Counted' }])
+    expect(app.reports(1)[0]!.agent!.sessionId).toBe('thread-1')
   })
 })
 

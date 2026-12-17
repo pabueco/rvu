@@ -91,13 +91,6 @@ export function changedItem(item: Item, fields: Partial<ItemFields>, by: Pick<It
   return { ...item, ...fields, ...by, code: codeAfter(item.code, fields.references, by.code) }
 }
 
-/** Only the session that made it, or its run if it has none. */
-export function mayChange(report: Report, by: { runId: string; sessionId: string | null }): boolean {
-  const owner = report.agent?.sessionId
-
-  return owner ? by.sessionId === owner : by.runId === report.runId
-}
-
 /** It needs the user, and has no answer. */
 export const awaitsYou = (item: Item): boolean => item.needsYou && item.answer === null
 

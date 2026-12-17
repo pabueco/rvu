@@ -5,7 +5,6 @@ import {
   changedItem,
   changedReport,
   markDone,
-  mayChange,
   newItem,
   newReport,
   reporterName,
@@ -80,7 +79,7 @@ async function startOrChangeReport(run: ActionRun, args: unknown, codeNow: CodeN
   }
 
   const code = await codeOfLines(report.fields.references, codeNow)
-  await saveReport(changedReport(ownReport(run, report.key), report.fields, code))
+  await saveReport(changedReport(reportToChange(run.prKey, report.key), report.fields, code))
   return recorded(`Changed ${report.key}.`)
 }
 
@@ -92,15 +91,13 @@ async function addOrChangeItem(run: ActionRun, args: unknown, codeNow: CodeNow):
   const at = nowIso()
 
   if (item.kind === 'new') {
-    const { key: reportKey } = ownReport(run, item.reportKey)
+    const { key: reportKey } = reportToChange(prKey, item.reportKey)
     const key = nextKeyOn(prKey, 'i')
     await saveItem(newItem(item.fields, { prKey, key, reportKey, runId, code, at }))
     return recorded(`Added ${key} to ${reportKey}.`)
   }
 
-  const before = itemToChange(prKey, item.key)
-  ownReport(run, before.reportKey)
-  await saveItem(changedItem(before, item.fields, { runId, code, at }))
+  await saveItem(changedItem(itemToChange(prKey, item.key), item.fields, { runId, code, at }))
   return recorded(`Changed ${item.key}.`)
 }
 
@@ -121,13 +118,10 @@ function itemToChange(prKey: string, key: string): Item {
   return item
 }
 
-/** The report as it is now, if the run may change it. */
-function ownReport(run: ActionRun, key: string): Report {
-  const report = useReports().reportOf(run.prKey, key)
+/** The report as it is now. Any agent on the PR may change it. */
+function reportToChange(prKey: string, key: string): Report {
+  const report = useReports().reportOf(prKey, key)
   if (!report) throw new Error(`There's no report ${key} on this PR.`)
-  if (!mayChange(report, { runId: run.id, sessionId: run.agent?.sessionId ?? null })) {
-    throw new Error(`${key} belongs to another session. Start a report of your own.`)
-  }
 
   return report
 }
