@@ -3,6 +3,7 @@ import { selectionId, type AgentSelection } from '@core/domain/agentSelection'
 import {
   agentEntries,
   firstToShow,
+  nextAwaiting,
   shownEntry,
   startsCollapsed,
   visibleRows,
@@ -79,6 +80,11 @@ function step(direction: 1 | -1) {
   if (next) select(next)
 }
 
+function selectNextAwaiting() {
+  const next = nextAwaiting(entries.value, agentSelection.value?.entry ?? null)
+  if (next) select(next)
+}
+
 let initialized = false
 
 function init() {
@@ -112,5 +118,5 @@ function init() {
 /** The Agent tab of the PR on screen: what agents reported and the viewer asked, and which of it shows. */
 export function useAgentTab() {
   init()
-  return { entries, selected, select, step, isCollapsed, toggle }
+  return { entries, selected, select, step, selectNextAwaiting, isCollapsed, toggle }
 }

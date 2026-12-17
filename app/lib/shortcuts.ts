@@ -95,7 +95,7 @@ export const SHORTCUTS: Shortcut[] = [
   {
     id: 'nextNeedingYou',
     keys: 'N',
-    label: 'Next thread that needs you, file you haven’t seen, run you haven’t read, or PR that’s your move',
+    label: 'Next thread or item that needs you, file you haven’t seen, run you haven’t read, or PR that’s your move',
     group: 'Navigate',
   },
   {

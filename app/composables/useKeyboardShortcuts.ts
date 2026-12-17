@@ -139,7 +139,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
     if (selection.value.kind === 'document' || inDocumentsFolder()) return { step: documents.step, next: () => {} }
     if (selection.value.kind === 'pr' && prTab.value === 'agent') {
-      return { step: agentTab.step, next: () => {} }
+      return { step: agentTab.step, next: agentTab.selectNextAwaiting }
     }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
       return { step: navigation.stepDraft, next: navigation.nextNeedingYou }

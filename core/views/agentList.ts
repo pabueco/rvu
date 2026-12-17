@@ -3,8 +3,9 @@ import { isUnread, lastActivity, type Conversation } from '../agents/conversatio
 import { itemPlace } from '../agents/itemText'
 import { awaitsYou, isSettled, type Item, type ItemAnswer, type Report } from '../agents/reports'
 import { subjectLabel, subjectPlace } from '../agents/subject'
-import type { AgentSelection } from '../domain/agentSelection'
+import { selectionId, type AgentSelection } from '../domain/agentSelection'
 import type { ThreadView } from '../domain/threadView'
+import { nextMatching } from './navigation'
 
 export type ReportEntry = { kind: 'report'; report: Report; items: Item[] }
 export type QuestionEntry = { kind: 'question'; conversation: Conversation }
@@ -83,6 +84,17 @@ export function shownEntry(entries: readonly AgentEntry[], selection: AgentSelec
     if (item) return { kind: 'item', item, report }
   }
   return null
+}
+
+/** The next item that needs the user, in a collapsed report too, wrapping around. */
+export function nextAwaiting(entries: readonly AgentEntry[], current: AgentSelection | null): AgentSelection | null {
+  const awaits = (row: AgentSelection) => {
+    const shown = shownEntry(entries, row)
+    return shown?.kind === 'item' && awaitsYou(shown.item)
+  }
+
+  const rows = visibleRows(entries, () => false)
+  return nextMatching(rows, selectionId, current && selectionId(current), awaits)
 }
 
 /** An important item isn't in view while its report is collapsed, so the heading says there is one until it's settled. */

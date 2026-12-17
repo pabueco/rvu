@@ -156,6 +156,39 @@ describe('the list', () => {
     expect(seen).toEqual(['i2', 'i1', 'r1', question])
   })
 
+  it('n goes to the next item that needs the user, and opens its report', async () => {
+    const { app } = await openTab([
+      { report: reportBy({ key: 'r1', at: '2026-01-01T08:00:00Z' }), items: [itemOn({ key: 'i1' })] },
+      {
+        report: reportBy({ key: 'r2', at: '2026-01-01T09:00:00Z' }),
+        items: [
+          itemOn({ key: 'i2', reportKey: 'r2' }),
+          told('i3', { reportKey: 'r2' }),
+          itemOn({ key: 'i4', reportKey: 'r2' }),
+        ],
+      },
+    ])
+    await app.toggleReport('r1')
+    expect(app.agentSelection()).toBe('i2')
+
+    const seen: (string | null)[] = []
+    for (let press = 0; press < 3; press++) {
+      await app.shortcut('nextNeedingYou')
+      seen.push(app.agentSelection())
+    }
+
+    expect(seen).toEqual(['i4', 'i1', 'i2'])
+    expect(app.agentList()).toEqual(['r2', 'i2', 'i3', 'i4', 'r1', 'i1'])
+  })
+
+  it('n stays where it is with nothing left to decide', async () => {
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: agreed }), told('i2')] }])
+
+    await app.shortcut('nextNeedingYou')
+
+    expect(app.agentSelection()).toBe('r1')
+  })
+
   it('collapsing a report takes the selection from its item to its heading', async () => {
     const { app } = await openTab([{ report: reportBy(), items: [itemOn()] }])
 
