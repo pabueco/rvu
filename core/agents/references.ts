@@ -66,7 +66,7 @@ export const ITEM_REFERENCES_SCHEMA = referencesSchema({
   show_here: {
     type: 'boolean',
     description:
-      'Shows the item right at this reference too: in the diff at these lines or on this file, if the PR changes them, or under this comment. Without it, the item is only in the report. Set it where the developer should come across the item, usually on one reference. In a report that explains the PR, leave it out of most items.',
+      'Shows the item right at this reference too: in the diff at these lines or on this file, if the PR changes them, or under this comment. Without it, the item is only in the report. Set it where the developer should come across the item, usually on one reference. In a report that explains the PR, set it on a third of the items at most: the ones the developer would misread the code without.',
   },
 })
 
