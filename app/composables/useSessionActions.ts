@@ -10,6 +10,7 @@ import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
 import { usePreferences } from './usePreferences'
+import { useRunPanel } from './useRunPanel'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { outsideValues } from './workspace/runProcess'
@@ -25,7 +26,8 @@ export interface SessionAction {
 export function useSessionActions() {
   const { actions, agents } = usePreferences()
   const { snapshots } = useWorkspace()
-  const { runs, launch, showGoing } = useActionRuns()
+  const { runs, launch } = useActionRuns()
+  const { showGoing } = useRunPanel()
   const { isCheckedOutIn, isGone, isOwnCopy } = useWorktrees()
   const { isWorkingIn } = useAgentQuestions()
   const { confirm } = useAppDialogs()

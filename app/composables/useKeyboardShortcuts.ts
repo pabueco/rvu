@@ -77,7 +77,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
   const { openFind } = useFind()
-  const { togglePanel } = useActionRuns()
+  const { togglePanel } = useRunPanel()
   const toast = useToast()
   const attempt = useAttempt()
 

@@ -15,7 +15,7 @@ import {
 import { NOTIFY_DEBOUNCE_MS } from '~/lib/time'
 import { notificationsPreference } from './preferences/settings'
 import { openOnAgentTab } from './agentSelection'
-import { openRun } from './useActionRuns'
+import { openRun } from './useRunPanel'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'

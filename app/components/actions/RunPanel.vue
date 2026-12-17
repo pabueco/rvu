@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
 
-const { currentPrRuns, selectedRunId, clearFinished, starting, closePanel } = useActionRuns()
+const { clearFinished, starting } = useActionRuns()
+const { currentPrRuns, selectedRunId, closePanel } = useRunPanel()
 const { currentPr } = useWorkspace()
 
 const now = useNow()

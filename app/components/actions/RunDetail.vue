@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const { runs, selectedRunId, starting } = useActionRuns()
+const { runs, starting } = useActionRuns()
+const { selectedRunId } = useRunPanel()
 const { select } = useWorkspace()
 const copy = useCopy()
 

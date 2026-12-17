@@ -4,6 +4,7 @@ import { nextMatching, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } fr
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
 import { useActionRuns } from './useActionRuns'
+import { useRunPanel } from './useRunPanel'
 import { useCollapsed } from './useCollapsed'
 import { useConversationSince } from './useConversationSince'
 import { useDrafts } from './useDrafts'
@@ -53,7 +54,8 @@ export function useThreadNavigation() {
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
-  const { folderRunList, folderRunTree, selectedRunId, hasNews } = useActionRuns()
+  const { hasNews } = useActionRuns()
+  const { folderRunList, folderRunTree, selectedRunId } = useRunPanel()
   // On a PR page, the threads the starting point leaves listed, and below its line those it leaves quiet.
   const { groups, belowLine } = useConversationSince()
 

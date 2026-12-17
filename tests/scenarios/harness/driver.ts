@@ -767,6 +767,7 @@ async function startApp() {
   const stackNames = (await import('~/composables/useStackNames')).useStackNames()
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
+  const runPanel = (await import('~/composables/useRunPanel')).useRunPanel()
   const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
   const sessionActions = (await import('~/composables/useSessionActions')).useSessionActions()
   ;(await import('~/composables/useEditor')).useEditor()
@@ -791,6 +792,7 @@ async function startApp() {
     drafts,
     stackNames,
     actionRuns,
+    runPanel,
     agentQuestions,
     reports,
     sessionActions,
@@ -905,6 +907,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     drafts,
     stackNames,
     actionRuns,
+    runPanel,
     agentQuestions,
     reports,
     sessionActions,
@@ -1498,17 +1501,17 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
       return report !== null
     },
-    runPanelShown: () => actionRuns.panelVisible.value,
+    runPanelShown: () => runPanel.panelVisible.value,
     runPanel() {
-      const runs = actionRuns.currentPrRuns.value.map(run => run.id)
-      return { runs, shown: runs.find(id => id === actionRuns.selectedRunId.value) ?? null }
+      const runs = runPanel.currentPrRuns.value.map(run => run.id)
+      return { runs, shown: runs.find(id => id === runPanel.selectedRunId.value) ?? null }
     },
     async openRunPanel() {
-      await actionRuns.openPanel()
+      await runPanel.openPanel()
       await settle()
     },
     async closeRunPanel() {
-      await actionRuns.closePanel()
+      await runPanel.closePanel()
       await settle()
     },
     actionsRow: () => ({
@@ -1867,7 +1870,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       navigation.nextUnreadRun()
       await settle()
     },
-    openRun: () => actionRuns.selectedRunId.value,
+    openRun: () => runPanel.selectedRunId.value,
     // Updates
     async checkForUpdatesFromMenu() {
       const handler = world.eventHandlers.get('menu-check-updates')

@@ -26,6 +26,7 @@ import { useActionRuns, type RunStart } from './useActionRuns'
 import { useAppDialogs } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
+import { useRunPanel } from './useRunPanel'
 import { useRunPlace } from './useRunPlace'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
@@ -139,7 +140,8 @@ export function usePrActions() {
   const { actions, agents, defaultAgentId, checkouts } = usePreferences()
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { itemOf, itemsOf, reportsOf, textForAgent } = useReports()
-  const { runs, states, starting, launch, showGoing } = useActionRuns()
+  const { runs, states, starting, launch } = useActionRuns()
+  const { showGoing } = useRunPanel()
   const { gitPath, checkedOutIn } = useWorktrees()
   const { choosePlace } = useRunPlace()
   const { choose, confirm } = useAppDialogs()

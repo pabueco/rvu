@@ -6,7 +6,8 @@ import { refreshTerminalThemes, setTerminalFont, terminalFor, type TerminalEntry
 // A host borrows the run's terminal while it's on screen, and leaves it intact when it goes.
 const props = defineProps<{ run: ActionRun }>()
 
-const { runs, focusRequest } = useActionRuns()
+const { runs } = useActionRuns()
+const { focusRequest } = useRunPanel()
 const { contentTextSize, codeDisplay } = usePreferences()
 const fontFamily = computed(() => codeDisplay.value.font.trim())
 

@@ -30,9 +30,7 @@ import type { CodeVersion } from '@core/agents/references'
 import { reportOfRun, runsOfReport, type Report } from '@core/agents/reports'
 import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
-import { matchesRole } from '@core/views/roleFilter'
-import { folderRuns, panelRuns, prNumberOf } from '@core/views/runList'
-import { groupByStackAndPr } from '@core/views/threadGroups'
+import { panelRuns, prNumberOf } from '@core/views/runList'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
 import { errorText } from '~/lib/errorText'
@@ -42,10 +40,12 @@ import { actionsPreference, runPanelOpenPreference } from './preferences/setting
 import { reportOnScreen } from './agentSelection'
 import { cleanUpCopies, codeIn, watchClosedPrs } from './agentFolders'
 import { answerReporting } from './reportCalls'
+import { apply, changeRun, findRun, runs, save } from './workspace/runRecords'
 import { useAttempt } from './useAttempt'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
+import { openRun, useRunPanel, watchRunSelection } from './useRunPanel'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
@@ -61,13 +61,10 @@ import {
 } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
-const { runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
-  usePreferences()
+const { notificationSettings } = usePreferences()
+const { inActionsFolder, shownRunId, selectedRunId, panelOpenFor, canShowHere, selectIfOnScreen, showRun, showGoing } =
+  useRunPanel()
 
-/** Every run in the history, newest first. */
-const runs = shallowRef<ActionRun[]>([])
-/** One for the whole app: only that run's terminal is on screen. */
-const selectedRunId = ref<string | null>(null)
 /**
  * Runs that are listed while what they need is prepared and their process is spawned, which waits for the login
  * environment the first time. A terminal attaching before the host knows the run would get nothing.
@@ -79,37 +76,13 @@ const cancelling = shallowRef(new Set<string>())
 const states = shallowRef<ReadonlyMap<string, RunState>>(new Map())
 /** The running sessions that need the viewer or finished their turn, and weren't looked at since. */
 const sessionNews = shallowRef<ReadonlySet<string>>(new Set())
-/** The PRs a run opened the panel for, whatever the setting says. */
-const openedFor = shallowRef<ReadonlySet<string>>(new Set())
-/** A new object each time, so asking twice for the same run still counts. */
-const focusRequest = shallowRef<{ runId: string } | null>(null)
 // Shared and cheap to start, and what's watched below needs it before any caller exists.
 const windowFocused = useWindowFocus()
-
-function apply(changed: ActionRun[]) {
-  const byId = new Map(runs.value.map(run => [run.id, run]))
-  for (const run of changed) byId.set(run.id, run)
-  runs.value = [...byId.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-}
-
-async function save(changed: ActionRun[]) {
-  if (!changed.length) return
-  apply(changed)
-  await services().store.saveRuns(changed)
-}
 
 /** What Open report opens, if the run reported. */
 function reportOf(run: ActionRun): Report | null {
   const { reports, items } = useReports()
   return reportOfRun(run.id, reports.value, items.value)
-}
-
-const findRun = (id: string | null) => runs.value.find(run => run.id === id) ?? null
-
-/** Changes the run as it is at that moment, which may have ended since it was read. */
-async function changeRun(id: string, edit: (run: ActionRun) => ActionRun) {
-  const run = findRun(id)
-  if (run) await save([edit(run)])
 }
 
 /**
@@ -156,47 +129,8 @@ const ownerOf = (runId: string): ProcessOwner => ({
   },
 })
 
-/** The PR on screen's runs, for the panel. */
-const currentPrRuns = computed(() => {
-  const pr = useWorkspace().currentPr.value
-  return pr ? panelRuns(runs.value, pr.key) : []
-})
-
-/** The folder shows the selected run's terminal in its own detail pane, so the panel would show it twice. */
-const inActionsFolder = computed(() => {
-  const selection = useWorkspace().selection.value
-  return selection.kind === 'folder' && selection.id === 'actions'
-})
-
-/** What the Actions folder lists, as its filter has it. */
-const folderRunList = computed(() => folderRuns(runs.value, folderFilters.value.actions, useWorkspace().roleOf.value))
-
-/** The same, by stack and PR, while the folder is grouped. */
-const folderRunTree = computed(() => {
-  const { stackOf } = useWorkspace()
-  return folderViews.value.actions === 'grouped'
-    ? groupByStackAndPr(folderRunList.value, run => run.prKey, stackOf.value)
-    : null
-})
-
 /** Runs at work, for the Actions row's spinner. A session waiting for the viewer isn't. */
 const busyCount = computed(() => runs.value.filter(run => isBusy(run, states.value.get(run.id))).length)
-
-const panelOpenFor = (prKey: string) => runPanelOpen.value || openedFor.value.has(prKey)
-
-/** Where the panel can show: on a PR, which the Actions folder's own detail pane already does for its runs. */
-const panelAvailable = computed(() => useWorkspace().currentPr.value !== null && !inActionsFolder.value)
-
-const panelVisible = computed(() => {
-  const pr = useWorkspace().currentPr.value
-  return panelAvailable.value && pr !== null && panelOpenFor(pr.key)
-})
-
-/** The run whose terminal is on screen, if any. */
-const shownRunId = computed(() => {
-  const list = inActionsFolder.value ? runs.value : panelVisible.value ? currentPrRuns.value : []
-  return list.some(run => run.id === selectedRunId.value) ? selectedRunId.value : null
-})
 
 /** The run in front of the viewer, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
@@ -209,40 +143,6 @@ const watchedReport = computed(() => {
 
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
 const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, sessionNews.value))
-
-/** Whether the run can show where the viewer is: on its PR, or in the Actions folder. */
-const canShowHere = (run: ActionRun) => inActionsFolder.value || useWorkspace().currentPr.value?.key === run.prKey
-
-/** Another PR's run would only take away the terminal on screen. Its own PR selects it on the next visit. */
-function selectIfOnScreen(run: ActionRun) {
-  if (canShowHere(run)) selectedRunId.value = run.id
-}
-
-/** Selects the run and opens the panel for its PR, which is where it shows outside the Actions folder. */
-function showRun(run: ActionRun) {
-  selectIfOnScreen(run)
-  openedFor.value = new Set(openedFor.value).add(run.prKey)
-}
-
-/** Shows a run that's already going, with the keyboard in its terminal. */
-function showGoing(run: ActionRun): ActionRun {
-  showRun(run)
-  if (run.mode === 'terminal') focusRequest.value = { runId: run.id }
-  return run
-}
-
-const openPanel = () => setRunPanelOpen(true)
-
-async function closePanel() {
-  const pr = useWorkspace().currentPr.value
-  if (pr) openedFor.value = new Set([...openedFor.value].filter(key => key !== pr.key))
-  await setRunPanelOpen(false)
-}
-
-async function togglePanel() {
-  if (!panelAvailable.value) return
-  await (panelVisible.value ? closePanel() : openPanel())
-}
 
 function setSessionNews(runId: string, isNews: boolean) {
   const next = new Set(sessionNews.value)
@@ -370,7 +270,7 @@ async function load() {
   runs.value = runs.value.filter(run => !pruned.includes(run.id))
   await runsPrune(await runsToKeep())
 
-  watchSelection()
+  watchRunSelection()
   watchReading()
 }
 
@@ -381,19 +281,6 @@ async function runsToKeep(): Promise<string[]> {
   const questionRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
 
   return [...runs.value.map(run => run.id), ...questionRuns, OUTSIDE_RUN]
-}
-
-function watchSelection() {
-  // A new PR on screen, or the selected run leaving its list, selects the newest one there.
-  // The Actions folder lists every run, and its selection is the viewer's.
-  watch(
-    [currentPrRuns, inActionsFolder],
-    ([list, inFolder]) => {
-      if (inFolder || list.some(run => run.id === selectedRunId.value)) return
-      selectedRunId.value = list[0]?.id ?? null
-    },
-    { immediate: true },
-  )
 }
 
 /** Coming into view is reading it, also by being there at the start. Looking at a report is seeing that its runs ended. */
@@ -411,17 +298,6 @@ function watchReading() {
     () => void saveRead(runs.value.filter(run => isUnread(run) && isRunOfWatchedReport(run))),
     { immediate: true },
   )
-}
-
-/** From a notification: the Actions folder with that run selected, which works even once its PR has closed. */
-export async function openRun(runId: string) {
-  const { select, roleOf } = useWorkspace()
-  select({ kind: 'folder', id: 'actions' })
-  const run = findRun(runId)
-  if (!run) return
-  // It was asked for, so the list shouldn't hide it.
-  if (!matchesRole(folderFilters.value.actions, roleOf.value(run.prKey))) await setFolderFilter('actions', 'all')
-  selectedRunId.value = run.id
 }
 
 /** What a run's process starts with, once it's prepared. */
@@ -582,23 +458,11 @@ export function useActionRuns() {
     sessionNews,
     reportOf,
     hasNews: (run: ActionRun) => hasNews(run, sessionNews.value),
-    currentPrRuns,
-    folderRunList,
-    folderRunTree,
     busyCount,
-    selectedRunId,
-    openedFor,
-    panelAvailable,
-    panelVisible,
-    openPanel,
-    closePanel,
-    togglePanel,
     unread,
     starting,
     cancelling,
-    focusRequest,
     launch,
-    showGoing,
     cancel,
     dismiss,
     clearFinished,

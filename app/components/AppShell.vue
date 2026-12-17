@@ -11,7 +11,7 @@ const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, go
 const { sidebarHidden, setSidebarHidden } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
-const { panelVisible } = useActionRuns()
+const { panelVisible } = useRunPanel()
 const { prsShown: stackPrsShown } = useStacks()
 const { selected: onAgentTab } = useAgentTab()
 const { active: onboardingActive } = useOnboarding()

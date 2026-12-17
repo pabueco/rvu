@@ -4,7 +4,7 @@ import { API, actions, agents, checkouts, minutesAgo, runs, session, snapshots }
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { actionsPreference, agentsPreference } from '~/composables/preferences/settings'
-import { useActionRuns } from '~/composables/useActionRuns'
+import { useRunPanel } from '~/composables/useRunPanel'
 import RunDetail from './RunDetail.vue'
 
 const endedSession: ActionRun = {
@@ -34,7 +34,7 @@ const meta = preview.meta({
 })
 
 const selecting = (runId: string) => ({
-  decorators: [withWorkspace({ setup: () => void (useActionRuns().selectedRunId.value = runId) })],
+  decorators: [withWorkspace({ setup: () => void (useRunPanel().selectedRunId.value = runId) })],
 })
 
 export const Command = meta.story(selecting(runs[0]!.id))

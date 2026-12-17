@@ -31,6 +31,7 @@ import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
 import { useFiles } from '~/composables/useFiles'
 import { setReports, useReports } from '~/composables/useReports'
+import { useRunPanel } from '~/composables/useRunPanel'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/files/load'
 import { stackFiles } from '~/composables/files/stack'
@@ -156,7 +157,7 @@ export function resetWorkspace() {
   actionRuns.starting.value = new Set()
   actionRuns.sessionNews.value = new Set()
   reportOnScreen.value = null
-  actionRuns.openedFor.value = new Set()
+  useRunPanel().openedFor.value = new Set()
   resetPrActions()
   setQuestions([])
   useAgentQuestions().closePanel()

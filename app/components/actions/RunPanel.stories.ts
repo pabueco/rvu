@@ -14,6 +14,7 @@ import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { actionsPreference } from '~/composables/preferences/settings'
 import { useActionRuns } from '~/composables/useActionRuns'
+import { useRunPanel } from '~/composables/useRunPanel'
 import RunPanel from './RunPanel.vue'
 
 // The running run has no output to show: its terminal attaches to a live process.
@@ -42,10 +43,10 @@ export const Starting = meta.story({
     withWorkspace({
       runs,
       setup: () => {
-        const { starting, selectedRunId } = useActionRuns()
+        const { starting } = useActionRuns()
         const run = runs.find(r => !r.end)!
         starting.value = new Set([run.id])
-        selectedRunId.value = run.id
+        useRunPanel().selectedRunId.value = run.id
       },
     }),
   ],
@@ -60,7 +61,7 @@ export const SessionNeedsYou = meta.story({
       runs: [session, ...runs.filter(r => r.end)],
       runStates: { [session.id]: asksPermission },
       setup: () => {
-        useActionRuns().selectedRunId.value = session.id
+        useRunPanel().selectedRunId.value = session.id
       },
     }),
   ],
@@ -73,7 +74,7 @@ export const DeletedPrompt = meta.story({
       runs: [{ ...session, end: { status: 'succeeded', at: minutesAgo(1) } }],
       setup: () => {
         void actionsPreference.set([])
-        useActionRuns().selectedRunId.value = session.id
+        useRunPanel().selectedRunId.value = session.id
       },
     }),
   ],
