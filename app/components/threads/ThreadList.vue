@@ -41,6 +41,9 @@ const waitingTime = computed(() => {
 const count = computed(() => currentGroups.value.reduce((total, g) => total + g.threads.length, 0))
 const groupKey = collapseKeys.threadSection
 
+/** The sections whose header stands out, by group key. */
+const SECTION_HIGHLIGHTS: Record<string, 'primary' | 'draft' | undefined> = { needs_you: 'primary', pending: 'draft' }
+
 /** `collapsed` is undefined where a section can't fold: one without a header, or one below the quiet line. */
 interface SectionEntry {
   kind: 'section'
@@ -160,7 +163,7 @@ const emptyMessage = computed(() => {
               v-if="entry.group.label"
               :label="entry.group.label"
               :count="entry.group.threads.length"
-              :highlight="entry.group.key === 'needs_you'"
+              :highlight="SECTION_HIGHLIGHTS[entry.group.key]"
               :collapsed="entry.collapsed"
               @toggle="toggle(groupKey(entry.group.key), entry.group.collapsedByDefault ?? false)"
             >

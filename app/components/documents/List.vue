@@ -10,8 +10,8 @@ const { groups, openDocumentId, show, chooseAndOpen } = useDocuments()
 const sections = computed(() => {
   const { changed, others } = groups.value
   const all = [
-    { label: 'Changed since you sent', highlight: true, entries: changed },
-    { label: 'Others', highlight: false, entries: others },
+    { label: 'Changed since you sent', highlight: 'primary' as const, entries: changed },
+    { label: 'Others', highlight: undefined, entries: others },
   ]
   return all.filter(section => section.entries.length > 0)
 })
