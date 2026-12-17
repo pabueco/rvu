@@ -1,4 +1,5 @@
-import { commentPlace, commentTarget, fileOfTarget, itemForGitHub, type CommentTarget } from '@core/agents/itemText'
+import { commentPlace, fileOfTarget } from '@core/agents/codeLines'
+import { commentTarget, itemForGitHub, type CommentTarget } from '@core/agents/itemText'
 import type { CodeLines, LinesOrFile, Reference } from '@core/agents/references'
 import type { DraftRef, Item, Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
@@ -51,7 +52,8 @@ async function linesOnPr({ code, prKey }: Item, lines: CodeLines): Promise<Lines
   if (!code.snapshot) return { ...lines, kind: 'lines' }
 
   const pr = prOf(prKey)
-  return followLines(pr.repo, lines, code, () => commitsOf(pr))
+  const now = await followLines(pr.repo, lines, code, () => commitsOf(pr))
+  return now.kind === 'lines' ? now : { kind: 'file', path: now.path }
 }
 
 /** The item as GitHub's readers can follow it: lines they don't have are only named by their file. */

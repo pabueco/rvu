@@ -1,10 +1,6 @@
 // An item as text for an agent and for GitHub, and where a comment made from it goes.
 import { fileLines, fileName, pathWithLines } from '../domain/codeLocation'
-import { clipChanges, parseDiffHunk, splitHunks } from '../domain/diffHunk'
-import { mapLine, ownChanges } from '../domain/ownChanges'
-import type { FileChange } from '../domain/prFiles'
 import { fenced } from '../domain/threadForAgent'
-import type { CommentPlace } from '../domain/types'
 import { shortSha } from '../domain/words'
 import { answerForGitHub, type GitHubNames } from './answer'
 import {
@@ -13,7 +9,6 @@ import {
   type CodeLines,
   type ItemReference,
   type LinesCode,
-  type LinesOrFile,
   type Reference,
 } from './references'
 import { noteOf, type Item } from './reports'
@@ -90,43 +85,6 @@ const asSentence = (title: string): string => (/[.!?]$/.test(title) ? title : `$
 /** The title as a sentence, then the text with what it points at: Comment on the PR's text. */
 export const itemForGitHub = (item: Item, names: GitHubNames): string =>
   `${asSentence(item.title)}\n\n${answerForGitHub(item, names)}`
-
-/** The changed file that has them. Lines from before the PR are in a renamed file under its old name. */
-export const fileOfTarget = (target: LinesOrFile, files: readonly FileChange[]): FileChange | undefined =>
-  files.find(
-    ({ path, previousPath }) =>
-      path === target.path || (target.kind === 'lines' && target.at === 'base' && previousPath === target.path),
-  )
-
-/** The lines clipped to the diff hunk they touch, so GitHub takes the comment. */
-export function commentPlace({ at, start, end }: CodeLines, patch: string | null): CommentPlace {
-  const side = at === 'head' ? 'new' : 'old'
-
-  const numbersInRange = splitHunks(parseDiffHunk(patch)).map(({ lines }) =>
-    lines
-      .map(line => (side === 'new' ? line.newLine : line.oldLine))
-      .filter((number): number is number => number !== null && number >= start && number <= end),
-  )
-  const numbers = numbersInRange.find(inHunk => inHunk.length > 0)
-  if (!numbers) return { subject: 'file' }
-
-  return { subject: 'lines', side, startSide: side, start: Math.min(...numbers), end: Math.max(...numbers) }
-}
-
-/** Where the lines are once these changes are made. Only their file if they change any of them, or don't say. */
-export function linesAfter(lines: CodeLines, changes: readonly FileChange[]): LinesOrFile {
-  const { start, end } = lines
-  const file = changes.find(file => (file.previousPath ?? file.path) === lines.path)
-  if (!file) return { ...lines, kind: 'lines' }
-
-  const { path, patch, status } = file
-  // Git has no patch for a file that was only renamed.
-  if (patch === null && status === 'renamed') return { ...lines, kind: 'lines', path }
-  if (patch === null || clipChanges(patch, 'old', start, end)) return { kind: 'file', path }
-
-  const movedTo = mapLine(start, { onlyOlder: [], onlyNewer: ownChanges(patch), anchors: [] })
-  return { ...lines, kind: 'lines', path, start: movedTo, end: movedTo + end - start }
-}
 
 export type CommentTarget =
   { kind: 'reply'; threadKey: string } | { kind: 'lines'; lines: CodeLines } | { kind: 'file'; path: string }

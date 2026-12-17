@@ -34,7 +34,7 @@ export const reportBy = (extra: Partial<Report> = {}) =>
 export const itemOn = (extra: Partial<Item> = {}) => item({ references: [around], code: pushed, ...extra })
 
 /**
- * Anna's PR 1 with the reports, and what git knows of it: one changed line, at its head and after a push. In the
+ * Anna's PR 1 with the reports, and what git knows of it: one changed line, which a push to `h2` changes again. In the
  * snapshot, lines 1 and 4 of `a.ts` were never pushed, so its line 5 is the changed one.
  */
 export async function openReportedApp(
@@ -42,12 +42,12 @@ export async function openReportedApp(
 ) {
   const opened = await openCommentedApp({}, { reported })
   const changed = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
-  const moved = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 43' })
+  const pushedLater = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 42\n+const answer = 43' })
   const uncommitted = fileChange('a.ts', { patch: '@@ -1,4 +1,2 @@\n-// Mine\n one\n two\n-// Mine too' })
   opened.world.git.setHistory(CHECKOUT, {
     repo: 'o/r',
     parents: { older: [], base: ['older'], h1: ['base'], h2: ['h1'], snap1: ['h1'] },
-    diffs: { 'base..h1': [changed], 'base..h2': [moved], 'snap1..h1': [uncommitted], 'older..base': [] },
+    diffs: { 'base..h1': [changed], 'h1..h2': [pushedLater], 'snap1..h1': [uncommitted], 'older..base': [] },
   })
   await opened.app.defineAgents([reporter])
   return opened

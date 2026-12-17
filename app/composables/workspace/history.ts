@@ -1,6 +1,6 @@
 import { parseGitDiff, remoteFor } from '@adapters/git/localPr'
-import { linesAfter } from '@core/agents/itemText'
-import type { CodeLines, CodeVersion, LinesCode, LinesOrFile } from '@core/agents/references'
+import { linesAfter, type LinesNow } from '@core/agents/codeLines'
+import type { CodeLines, CodeVersion, LinesCode } from '@core/agents/references'
 import { fileLines } from '@core/domain/codeLocation'
 import { clipChanges } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
@@ -154,19 +154,19 @@ async function changedHunk(repo: string, code: Commits, { path, at, start, end }
   return patch ? clipChanges(patch, at === 'head' ? 'new' : 'old', start, end) : null
 }
 
-/** Where lines read at `then` are at the commits `now` gives. Only their file if any was changed since, or when git can't say. */
+/** Where lines read at `then` are at the commits `now` gives. */
 export async function followLines(
   repo: string,
   lines: CodeLines,
   then: Commits,
   now: () => Promise<Commits>,
-): Promise<LinesOrFile> {
+): Promise<LinesNow> {
   try {
     const [base, head] = [then[lines.at], (await now())[lines.at]]
     return linesAfter(lines, base === head ? [] : await changesIn(repo, { base, head }))
   } catch {
     // Offline, or the snapshot is gone, as nothing in git points at it.
-    return { kind: 'file', path: lines.path }
+    return { kind: 'unknown', path: lines.path }
   }
 }
 

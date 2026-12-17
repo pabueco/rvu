@@ -1,5 +1,5 @@
 // Where the items agents reported show in a diff: at the lines and files their references are marked to show at.
-import { commentPlace, fileOfTarget } from '../agents/itemText'
+import { commentPlace, fileOfTarget } from '../agents/codeLines'
 import type { CodeLines, LinesOrFile } from '../agents/references'
 import type { Item } from '../agents/reports'
 import type { FileChange } from '../domain/prFiles'

@@ -426,8 +426,8 @@ export interface App {
   commentBlocker(number: number, key: string): string | null
   /** The unsent comment or reply drafted from the item, by its draft's key. */
   itemDraft(number: number, key: string): string | null
-  /** "Code changed since the report" on an item: who pushed which head, or null. */
-  itemChange(number: number, key: string): Promise<{ by: string | null; head: string; at: string } | null>
+  /** Whether an item says "Code changed since the report". */
+  itemChanged(number: number, key: string): Promise<boolean>
   /** What a report offers for its session: "Continue in terminal", "Show session", or null. */
   reportSession(number: number, key: string): string | null
   /** Picks it. */
@@ -1636,11 +1636,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     commentBlocker: (number, key) => itemActions.commentBlocker(itemOf(number, key)),
     itemDraft: (number, key) => itemActions.draftOf(itemOf(number, key))?.threadKey ?? null,
-    async itemChange(number, key) {
+    async itemChanged(number, key) {
       // After boot, so it's the booted app's own module. The item's pane watches it, so it needs a scope.
-      const { useCodeChange } = await import('~/composables/useCodeChange')
+      const { useCodeChanged } = await import('~/composables/useCodeChanged')
       const scope = effectScope()
-      const { changed } = scope.run(() => useCodeChange(itemOf(number, key)))!
+      const { changed } = scope.run(() => useCodeChanged(itemOf(number, key)))!
       await settle()
       const result = changed.value
       scope.stop()

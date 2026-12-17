@@ -571,23 +571,54 @@ describe('Comment on the PR', () => {
 })
 
 describe('code changed since the report', () => {
-  it("says that the item's lines changed, also when GitHub doesn't say who pushed", async () => {
-    const { app, world } = await openTab()
-    expect(await app.itemChange(1, 'i1')).toBeNull()
-
-    world.github.push('o/r#1', 'h2')
+  const push = async (app: App) => {
+    app.world.github.push('o/r#1', 'h2')
     await app.passTime(FOCUSED_INTERVAL_MS)
+  }
 
-    expect(await app.itemChange(1, 'i1')).toMatchObject({ by: null, head: 'h2' })
+  it("says that the item's lines changed", async () => {
+    const { app } = await openTab()
+    expect(await app.itemChanged(1, 'i1')).toBe(false)
+
+    await push(app)
+
+    expect(await app.itemChanged(1, 'i1')).toBe(true)
   })
 
   it('says nothing about code that was never pushed', async () => {
-    const { app, world } = await openTab([{ report: reportBy(), items: [itemOn({ code: neverPushed })] }])
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn({ code: neverPushed })] }])
 
-    world.github.push('o/r#1', 'h2')
-    await app.passTime(FOCUSED_INTERVAL_MS)
+    await push(app)
 
-    expect(await app.itemChange(1, 'i1')).toBeNull()
+    expect(await app.itemChanged(1, 'i1')).toBe(false)
+  })
+
+  it("says nothing when git can't compare", async () => {
+    const { app, world } = await openTab()
+    world.git.setHistory(CHECKOUT, { repo: 'o/r', parents: { base: [], h1: ['base'] }, diffs: {}, gone: ['h2'] })
+
+    await push(app)
+
+    expect(await app.itemChanged(1, 'i1')).toBe(false)
+    expect(world.git.fetches).toContainEqual(['h2'])
+  })
+
+  it('says nothing after a rebase that only moved the lines', async () => {
+    const rewritten = { ...around, start: 20, end: 20 }
+    const items = [itemOn(), itemOn({ key: 'i2', references: [rewritten] })]
+    const { app, world } = await openTab([{ report: reportBy(), items }])
+    // The new base has a line on top, and another line 20.
+    const fromBase = fileChange('a.ts', { patch: '@@ -0,0 +1 @@\n+// New\n@@ -20 +21 @@\n-old\n+new' })
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], newBase: ['base'], h1: ['base'], h2: ['newBase'] },
+      diffs: { 'h1..h2': [fromBase] },
+    })
+
+    await push(app)
+
+    expect(await app.itemChanged(1, 'i1')).toBe(false)
+    expect(await app.itemChanged(1, 'i2')).toBe(true)
   })
 })
 

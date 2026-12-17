@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { QuestionSubject } from '@core/agents/conversation'
 import { awaitsYou, type Item } from '@core/agents/reports'
-import { agoText } from '@core/domain/preview'
-import { shortSha } from '@core/domain/words'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** One item of a report: what the agent says, the code it points at, the chat about it, and the user's answer. */
@@ -11,9 +9,8 @@ const props = defineProps<{ item: Item }>()
 const { snapshots } = useWorkspace()
 const { chatOf } = useAgentQuestions()
 const { copyForAgent } = useItemActions()
-const { changed } = useCodeChange(() => props.item)
+const { changed } = useCodeChanged(() => props.item)
 const attempt = useAttempt()
-const now = useNow()
 
 const pr = computed(() => snapshots.value.get(props.item.prKey)?.pr ?? null)
 const subject = computed((): QuestionSubject => ({ kind: 'item', itemKey: props.item.key }))
@@ -21,12 +18,6 @@ const chat = computed(() => chatOf(props.item.prKey, props.item.key))
 useConversationShown(() => chat.value?.id ?? null)
 
 const textHtml = computed(() => renderLocally(props.item.text))
-
-const changedSince = computed(() => {
-  if (!changed.value) return null
-  const { by, head, at } = changed.value
-  return `${by ?? 'Someone'} pushed ${shortSha(head)} ${agoText(at, now.value)}`
-})
 
 const menu = [
   [
@@ -55,11 +46,9 @@ const menu = [
     </div>
 
     <AgentConversation v-if="pr" :key="`${item.prKey}:${item.key}`" :conversation="chat" :subject="subject" :pr="pr">
-      <p v-if="changedSince" class="flex items-center gap-1.5 text-sm">
-        <UIcon name="i-lucide-git-commit-horizontal" class="size-4 shrink-0 text-warning" />
-        <span class="text-warning">Code changed since the report</span>
-        <span class="text-muted">·</span>
-        <span class="min-w-0 truncate text-muted">{{ changedSince }}</span>
+      <p v-if="changed" class="flex items-center gap-1.5 text-sm text-warning">
+        <UIcon name="i-lucide-git-commit-horizontal" class="size-4 shrink-0" />
+        <span>Code changed since the report</span>
       </p>
 
       <h2 class="text-lg font-semibold text-highlighted select-text">{{ item.title }}</h2>
