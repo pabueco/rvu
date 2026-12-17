@@ -176,9 +176,10 @@ const turnsBefore = ({ turns }: Conversation, turnId: string): Turn[] =>
   )
 
 /**
- * The previous message's session when the same agent answered it and can continue it. Messages that never ran don't
- * count, as no session knows of them. For the first message that runs, the one the conversation comes from, to fork.
- * A later one never forks: the first may have failed because the agent doesn't have that session any more.
+ * The session of the last answer, when the same agent gave it and can continue it. A message that failed since may work
+ * the next time, but after a second one the agent may not have that session any more. Messages that never ran don't
+ * count, as no session knows of them. For the first message that runs, the one the conversation comes from, to fork. A
+ * later one never forks, as the first may have failed because that session is gone.
  */
 export function usableSession(
   conversation: Conversation,
@@ -186,15 +187,19 @@ export function usableSession(
   agent: Agent,
   origin: SessionOrigin | null,
 ): UsableSession | null {
-  const previous = turnsBefore(conversation, turnId).findLast(turn => turn.runId !== null)
+  const ran = turnsBefore(conversation, turnId).filter(turn => turn.runId !== null)
 
-  if (!previous) {
+  if (ran.length === 0) {
     if (!agent.forkCommand || origin?.agentId !== agent.id) return null
     return { kind: 'fork', command: agent.forkCommand, sessionId: origin.sessionId, folder: origin.folder }
   }
 
-  const { status, agentId, sessionId, worktree } = previous
-  if (!agent.continueCommand || status !== 'answered' || agentId !== agent.id) return null
+  const answered = ran.findLastIndex(({ status }) => status === 'answered')
+  const failures = ran.slice(answered + 1).filter(({ status }) => status === 'failed').length
+  const last = ran[answered]
+  if (!last || failures > 1 || !agent.continueCommand || last.agentId !== agent.id) return null
+
+  const { sessionId, worktree } = last
   return sessionId && worktree
     ? { kind: 'continue', command: agent.continueCommand, sessionId, folder: worktree }
     : null
