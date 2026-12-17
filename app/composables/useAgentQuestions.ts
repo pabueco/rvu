@@ -33,6 +33,7 @@ import type { Report } from '@core/agents/reports'
 import { READING_TOOLS } from '@core/agents/reportTools'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
 import { forkEnv } from '@core/agents/variables'
+import { linesIn } from '@core/domain/codeLocation'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
@@ -325,12 +326,7 @@ async function linesOf({ path, place }: NewCommentAnchor, pr: PullRequest, code:
   if (place.subject !== 'lines') return null
 
   const text = await historyOf(pr.repo).fileText(place.side === 'old' ? code.base : code.head, path)
-  if (text === null) return null
-
-  return text
-    .split('\n')
-    .slice(place.start - 1, place.end)
-    .join('\n')
+  return text === null ? null : linesIn(text, place).join('\n')
 }
 
 /** Keeps the answer as the agent gave it: only the call's shape is checked. */

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
-import { editorContextOf, quoteBlock } from '@core/compose/editing'
+import { quoteBlock } from '@core/compose/editing'
 import { canReplyIn, canResolve } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { pendingFileComments } from '@core/views/fileComments'
+import { threadEditorContext } from './threadEditorContext'
 import { useReplyActions } from './useReplyActions'
 
 const props = defineProps<{
@@ -33,7 +34,7 @@ const sending = computed(() => draft.value?.status === 'sending')
 const body = ref(sending.value ? '' : (draft.value?.body ?? ''))
 const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
-const editorContext = computed(() => editorContextOf(props.view))
+const editorContext = computed(() => threadEditorContext(props.view))
 const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
 const uploading = computed(() => hasUploadPlaceholder(body.value))

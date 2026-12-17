@@ -1,4 +1,4 @@
-import { fileLines, type SideLines } from './codeLocation'
+import { linesIn, type SideLines } from './codeLocation'
 import type { DiffSide } from './types'
 
 export interface DiffLine {
@@ -51,6 +51,13 @@ function isWithin(line: DiffLine, { side, start, end }: SideLines): boolean {
   return number !== null && number >= start && number <= end
 }
 
+/** The text of these lines, as far as the hunks have them. */
+export function textWithin(hunks: string | null, lines: SideLines): string[] {
+  return parseDiffHunk(hunks)
+    .filter(line => isWithin(line, lines))
+    .map(line => line.text)
+}
+
 /**
  * The last `count` lines of a hunk, or more where `lines` start further up, as a hunk of their
  * own. Its header counts only what's kept, so a renderer numbers the lines as the full hunk does.
@@ -90,9 +97,12 @@ function asHunk(lines: DiffLine[]): string {
 
 /** Lines start..end of a text as a hunk of context lines, for drawing unchanged code. */
 export function contextHunk(text: string, start: number, end: number): string {
-  const lines = fileLines(text)
-    .slice(start - 1, end)
-    .map((line, i): DiffLine => ({ type: 'context', text: line, oldLine: start + i, newLine: start + i }))
+  const lines = linesIn(text, { start, end }).map((line, i): DiffLine => ({
+    type: 'context',
+    text: line,
+    oldLine: start + i,
+    newLine: start + i,
+  }))
 
   return asHunk(lines)
 }

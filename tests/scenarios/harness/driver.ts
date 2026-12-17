@@ -262,6 +262,8 @@ export interface App {
   draftReview(threadKey: string): ReviewVerdict | null
   /** The labels of the thread's reply box's send buttons, Cmd+Enter's first. */
   replyActions(threadKey: string): [string, string | null]
+  /** What Suggest change puts in the thread's reply box, or null when the box doesn't offer it. */
+  suggestion(threadKey: string): Promise<string | null>
   /** Sends the draft now, as a comment or into the user's review. Says whether sending started. */
   send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Holds the draft for the PR's next push. */
@@ -673,6 +675,7 @@ type ItemActions = ReturnType<typeof import('~/composables/useItemActions').useI
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type AgentPanel = import('~/composables/useAgentQuestions').AgentPanel
 type ReplyActionsOf = typeof import('~/components/detail/useReplyActions').useReplyActions
+type ThreadEditorContext = (typeof import('~/components/detail/threadEditorContext'))['threadEditorContext']
 type AskAboutLines = typeof import('~/components/files/askAboutLines').askAboutLines
 type OnScreen = ReturnType<typeof import('~/composables/useThreadAndFileOnScreen').useThreadAndFileOnScreen>
 type ShortcutActions = ReturnType<typeof import('~/composables/useKeyboardShortcuts').useShortcutActions>
@@ -859,6 +862,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let shortcutActions: ShortcutActions
   let onScreen: OnScreen
   let replyActionsOf: ReplyActionsOf
+  let editorContextOfThread: ThreadEditorContext
   let askAboutLines: AskAboutLines
   let updatesHost: VueWrapper | null = null
   try {
@@ -870,6 +874,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     onScreen = (await import('~/composables/useThreadAndFileOnScreen')).useThreadAndFileOnScreen()
     // As a thread's reply box does.
     replyActionsOf = (await import('~/components/detail/useReplyActions')).useReplyActions
+    editorContextOfThread = (await import('~/components/detail/threadEditorContext')).threadEditorContext
     // As a new comment's box does.
     askAboutLines = (await import('~/components/files/askAboutLines')).askAboutLines
     // As the PR page's tab row does.
@@ -1308,6 +1313,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const { primary, secondary } = replyActionsOf(() => threadOf(threadKey), { ready: () => true })
       return [primary.value.label, secondary.value?.label ?? null]
     },
+    suggestion: async threadKey => (await editorContextOfThread(threadOf(threadKey)).suggestion?.()) ?? null,
     async send(threadKey, how) {
       const started = await drafts.sendThreadDraft(threadOf(threadKey), how)
       await settle()

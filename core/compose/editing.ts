@@ -1,4 +1,5 @@
-import { parseDiffHunk } from '../domain/diffHunk'
+import { fenced } from '../domain/codeFence'
+import { linesIn, placeOf, sideLines, type LineSpan } from '../domain/codeLocation'
 import type { ThreadView } from '../domain/threadView'
 import type { ThreadRecord } from '../domain/types'
 
@@ -12,8 +13,8 @@ export interface PrEditorContext {
   repo: string
   /** Logins to offer first when @-mentioning. */
   participants: string[]
-  /** A suggestion block of the lines commented on, or null. */
-  suggestion: string | null
+  /** Gets a suggestion block of the lines commented on. Null where there's nothing to suggest on. */
+  suggestion: (() => string | Promise<string>) | null
   /** Opened by "Continue on GitHub". */
   webUrl: string
 }
@@ -21,16 +22,23 @@ export interface PrEditorContext {
 /** What an editor needs to know about where its text goes: to GitHub, or into a comment on a document. */
 export type EditorContext = PrEditorContext | { kind: 'document'; documentId: string }
 
-export function editorContextOf(view: {
-  pr: Pick<ThreadView['pr'], 'repo'>
-  thread: Pick<ThreadRecord, 'kind' | 'diffHunk' | 'lineRange' | 'isOutdated' | 'url'>
+type ThreadOfEditor = Pick<ThreadRecord, 'kind' | 'path' | 'place' | 'lineRange' | 'isOutdated' | 'url'>
+
+interface ViewOfEditor {
+  pr: Pick<ThreadView['pr'], 'repo' | 'headOid'>
+  thread: ThreadOfEditor
   messages: Pick<ThreadView['messages'][number], 'actor'>[]
-}): PrEditorContext {
+}
+
+/** A file's text at a commit, or null when it can't be read. */
+type ReadFile = (commit: string, path: string) => Promise<string | null>
+
+export function editorContextOf(view: ViewOfEditor, readFile: ReadFile): PrEditorContext {
   return {
     kind: 'pr',
     repo: view.pr.repo,
     participants: [...new Set(view.messages.flatMap(m => (m.actor ? [m.actor.login] : [])))],
-    suggestion: suggestionBlock(view.thread),
+    suggestion: threadSuggestion(view, readFile),
     webUrl: view.thread.url,
   }
 }
@@ -84,24 +92,32 @@ export function quoteBlock(text: string): string {
   return `${lines.join('\n')}\n\n`
 }
 
+/** A suggestion block that starts as these lines. */
+export const suggestionBlock = (lines: string[]): string => `${fenced(lines.join('\n'), 'suggestion')}\n`
+
 /**
- * A suggestion block holding the lines the thread is about. GitHub only applies
- * suggestions to the current version of a line, so there's none for an outdated
- * thread.
+ * The lines a thread is at now, where they can be suggested on: GitHub only applies suggestions to
+ * the new side of the current diff.
  */
-export function suggestionBlock(
-  thread: Pick<ThreadRecord, 'kind' | 'diffHunk' | 'lineRange' | 'isOutdated'>,
-): string | null {
-  if (thread.kind !== 'code' || thread.isOutdated || !thread.diffHunk) return null
-  const end = thread.lineRange?.end
-  if (!end) return null
-  const start = thread.lineRange?.start ?? end
-  const lines = parseDiffHunk(thread.diffHunk)
-    .filter(l => l.type !== 'del' && l.newLine !== null && l.newLine >= start && l.newLine <= end)
-    .map(l => l.text)
-  if (!lines.length) return null
-  // A fence longer than any in the code, so backticks in it can't close the block.
-  const longest = Math.max(2, ...lines.map(l => l.match(/`+/g)?.reduce((n, run) => Math.max(n, run.length), 0) ?? 0))
-  const fence = '`'.repeat(longest + 1)
-  return `${fence}suggestion\n${lines.join('\n')}\n${fence}\n`
+function suggestibleLines(thread: ThreadOfEditor): LineSpan | null {
+  if (thread.isOutdated) return null
+  const lines = sideLines(placeOf(thread))
+  return lines?.side === 'new' ? lines : null
+}
+
+/**
+ * Reads a suggestion block of the lines a thread is at now. They come from the file at the PR's
+ * head, as the thread's hunk stays as it was at the first comment.
+ */
+function threadSuggestion({ pr, thread }: ViewOfEditor, readFile: ReadFile): PrEditorContext['suggestion'] {
+  const { path } = thread
+  const lines = suggestibleLines(thread)
+  if (!lines || !path) return null
+
+  return async () => {
+    const text = await readFile(pr.headOid, path)
+    const code = text === null ? [] : linesIn(text, lines)
+    if (!code.length) throw new Error(`Couldn’t read these lines of ${path}.`)
+    return suggestionBlock(code)
+  }
 }
