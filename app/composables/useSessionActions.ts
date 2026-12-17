@@ -54,28 +54,28 @@ export function useSessionActions() {
 
   /**
    * Goes on with an agent's session in the run panel, in the folder it ran in, or shows it when it's still open
-   * there. False when the viewer decided against it, or it couldn't start.
+   * there.
    */
-  async function continueSession(session: TerminalSession): Promise<boolean> {
+  async function continueSession(session: TerminalSession) {
     const { agent, command, folder, prKey, name, run } = session
     if (isWorkingIn(agent.sessionId)) {
       refuse('The agent is still working in this session. Continue once it’s done.')
-      return false
+      return
     }
 
     const pr = snapshots.value.get(prKey)?.pr
     if (!pr) {
       refuse('That PR isn’t stored any more, so its session can’t continue.')
-      return false
+      return
     }
 
-    if (!openRunOf(agent.sessionId) && !(await mayContinueIn(session, pr))) return false
+    if (!openRunOf(agent.sessionId) && !(await mayContinueIn(session, pr))) return
 
     // Looked up again, as a second click may have started it meanwhile.
     const open = openRunOf(agent.sessionId)
     if (open) {
       showGoing(open)
-      return true
+      return
     }
 
     const continued: NewRun = {
@@ -91,8 +91,9 @@ export function useSessionActions() {
       items: run?.items ?? [],
       code: null,
     }
-    const runId = await launch(continued, pr, { env: {}, sessionId: agent.sessionId, prompt: null })
-    return runs.value.some(({ id, end }) => id === runId && end === null)
+    await launch(continued, pr, begin =>
+      begin({ folder, code: null, items: continued.items, sessionId: agent.sessionId, env: {}, prompt: null }),
+    )
   }
 
   async function copySessionCommand(session: TerminalSession) {

@@ -1,5 +1,6 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
 import {
+  cancelledBeforeStart,
   endRun,
   failedToStart,
   isRunning,
@@ -24,6 +25,7 @@ import {
   type RunState,
 } from '@core/actions/runState'
 import { refused } from '@core/agents/mcp'
+import type { ItemRef } from '@core/actions/items'
 import type { CodeVersion } from '@core/agents/references'
 import { reportOfRun, runsOfReport, runsWithNews, type Report } from '@core/agents/reports'
 import { REPORTING_TOOLS } from '@core/agents/reportTools'
@@ -51,6 +53,7 @@ import {
   listenToProcesses,
   OUTSIDE_RUN,
   resumeProcess,
+  runningProcesses,
   startProcess,
   stopProcess,
   type ProcessOwner,
@@ -65,8 +68,8 @@ const runs = shallowRef<ActionRun[]>([])
 /** One for the whole app: only that run's terminal is on screen. */
 const selectedRunId = ref<string | null>(null)
 /**
- * Runs saved but not yet spawned. The first one waits for the login environment.
- * A terminal attaching before the host knows the run would get nothing.
+ * Runs that are listed while what they need is prepared and their process is spawned, which waits for the login
+ * environment the first time. A terminal attaching before the host knows the run would get nothing.
  */
 const starting = shallowRef(new Set<string>())
 /** Runs the viewer asked to stop, until they have. */
@@ -232,9 +235,10 @@ function showRun(run: ActionRun) {
 }
 
 /** Shows a run that's already going, with the keyboard in its terminal. */
-function showGoing(run: ActionRun) {
+function showGoing(run: ActionRun): ActionRun {
   showRun(run)
   if (run.mode === 'terminal') focusRequest.value = { runId: run.id }
+  return run
 }
 
 const openPanel = () => setRunPanelOpen(true)
@@ -462,11 +466,21 @@ export async function openRun(runId: string) {
   selectedRunId.value = run.id
 }
 
-export interface LaunchOptions {
-  env: Record<string, string>
+/** What a run's process starts with, once it's prepared. */
+export interface RunStart {
+  folder: string
+  code: CodeVersion | null
+  /** The ones that still exist. */
+  items: ItemRef[]
+  /** What the process gets, also when the run doesn't keep it. */
   sessionId: string
+  env: Record<string, string>
   /** Given on stdin, without a terminal. Null runs the command in one. */
   prompt: string | null
+}
+
+function doneStarting(runId: string) {
+  starting.value = new Set([...starting.value].filter(id => id !== runId))
 }
 
 let initialized = false
@@ -489,33 +503,75 @@ export function useActionRuns() {
   /**
    * Selects it, unless that would take the viewer away from a program they're typing
    * into. A terminal run opens the panel and takes the keyboard. A background one
-   * stays out of the way, with a toast if its panel is closed.
+   * stays out of the way.
    */
   function reveal(run: ActionRun) {
-    const selected = findRun(selectedRunId.value)
-    const busy = selected && isRunning(selected) && selected.mode === 'terminal'
     if (run.mode === 'terminal') {
-      showRun(run)
-      focusRequest.value = { runId: run.id }
+      showGoing(run)
       return
     }
+
+    const selected = findRun(selectedRunId.value)
+    const busy = selected && isRunning(selected) && selected.mode === 'terminal'
     if (!busy) selectIfOnScreen(run)
-    if (!panelOpenFor(run.prKey) && !inActionsFolder.value) {
-      // The viewer may have gone elsewhere by the time they click.
-      const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
-      toast.add({
-        title: `Started ${run.actionName}`,
-        actions: [{ label: 'Show', onClick: show }],
-      })
-    }
   }
 
-  /** Saves the run, shows it and starts it. Its id, or null when it couldn't be saved. */
+  /** A background run works out of sight while its panel is closed. */
+  function sayStarted(run: ActionRun) {
+    if (run.mode === 'terminal' || panelOpenFor(run.prKey) || inActionsFolder.value) return
+
+    // The viewer may have gone elsewhere by the time they click.
+    const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
+    toast.add({
+      title: `Started ${run.actionName}`,
+      actions: [{ label: 'Show', onClick: show }],
+    })
+  }
+
+  const sayFailed = (run: ActionRun, error: string) =>
+    toast.add({ title: `Couldn’t start ${run.actionName}: ${error}`, color: 'error' })
+
+  /** Starts the run's process, unless the run was cancelled while this was prepared. */
+  async function begin(runId: string, pr: PullRequest, { sessionId, env, prompt, ...known }: RunStart) {
+    // Saved before starting, so what an agent reports is about the code it was given.
+    await changeRun(runId, run => ({ ...run, ...known }))
+    const run = findRun(runId)
+    if (!run || !isRunning(run)) return
+
+    await startProcess({
+      runId,
+      // The head it reads, which may not be the PR's newest.
+      pr: known.code ? { ...pr, headOid: known.code.head } : pr,
+      command: run.command,
+      folder: known.folder,
+      sessionId,
+      tools: REPORTING_TOOLS,
+      owner: ownerOf(runId),
+      env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
+      input: prompt ? { kind: 'stdin', text: prompt } : { kind: 'terminal', ...lastTerminalSize() },
+    })
+    sayStarted(run)
+  }
+
+  /** One that was cancelled meanwhile stays cancelled. */
+  async function failStart(runId: string, error: string) {
+    const run = findRun(runId)
+    if (!run || !isRunning(run)) return
+
+    if (shownRunId.value !== runId) sayFailed(run, error)
+    forgetProgress(runId)
+    await save([failedToStart(run, error, nowIso(), watchedRunId.value === runId)])
+  }
+
+  /**
+   * Lists the run, then has `prepare` get it ready and start it. One that can't start ends as failed, with a toast
+   * unless it's on screen. Null when it couldn't be saved.
+   */
   async function launch(
     newRun: NewRun,
     pr: PullRequest,
-    { env, sessionId, prompt }: LaunchOptions,
-  ): Promise<string | null> {
+    prepare: (start: (at: RunStart) => Promise<void>) => Promise<void>,
+  ): Promise<ActionRun | null> {
     const run = startRun(newRun, crypto.randomUUID(), nowIso())
     // Before it's listed, since being listed can put its terminal on screen.
     starting.value = new Set([...starting.value, run.id])
@@ -523,37 +579,33 @@ export function useActionRuns() {
       // Saved before starting, so a run that starts can't go unrecorded.
       await save([run])
     } catch (e) {
-      starting.value = new Set([...starting.value].filter(id => id !== run.id))
+      doneStarting(run.id)
       runs.value = runs.value.filter(({ id }) => id !== run.id)
-      toast.add({ title: `Couldn’t start ${run.actionName}: ${errorText(e)}`, color: 'error' })
+      sayFailed(run, errorText(e))
       return null
     }
+
     reveal(run)
     try {
-      await startProcess({
-        runId: run.id,
-        // The head it reads, which may not be the PR's newest.
-        pr: run.code ? { ...pr, headOid: run.code.head } : pr,
-        command: run.command,
-        folder: newRun.folder,
-        sessionId,
-        tools: REPORTING_TOOLS,
-        owner: ownerOf(run.id),
-        env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
-        input: prompt ? { kind: 'stdin', text: prompt } : { kind: 'terminal', ...lastTerminalSize() },
-      })
+      await prepare(at => begin(run.id, pr, at))
     } catch (e) {
-      // It can have been cancelled while it was being spawned.
-      forgetProgress(run.id)
-      await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])
+      await failStart(run.id, errorText(e))
     } finally {
-      starting.value = new Set([...starting.value].filter(id => id !== run.id))
+      doneStarting(run.id)
     }
-    return run.id
+    return run
   }
 
   async function cancel(run: ActionRun) {
     if (!isRunning(run)) return
+
+    const isPreparing = starting.value.has(run.id) && !runningProcesses().some(({ runId }) => runId === run.id)
+    if (isPreparing) {
+      doneStarting(run.id)
+      await changeRun(run.id, current => cancelledBeforeStart(current, nowIso()))
+      return
+    }
+
     cancelling.value = new Set([...cancelling.value, run.id])
     await attempt(
       () => stopProcess(run.id),

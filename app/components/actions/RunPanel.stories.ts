@@ -1,4 +1,3 @@
-import { promptAction } from '@core/testing/builders'
 import preview from '../../../.storybook/preview'
 import {
   API,
@@ -15,7 +14,6 @@ import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { actionsPreference } from '~/composables/preferences/settings'
 import { useActionRuns } from '~/composables/useActionRuns'
-import { preparing } from '~/composables/usePrActions'
 import RunPanel from './RunPanel.vue'
 
 // The running run has no output to show: its terminal attaches to a live process.
@@ -38,16 +36,16 @@ export const ThreeRuns = meta.story({ decorators: [withWorkspace({ runs })] })
 /** Opened from the button, before any action ran. */
 export const Empty = meta.story({})
 
-/** A prompt in the background whose PR is being fetched, above a run from before. */
-export const GettingReady = meta.story({
+/** Selected: a run whose folder is being prepared, as while its PR is fetched. */
+export const Starting = meta.story({
   decorators: [
     withWorkspace({
-      runs: runs.filter(r => r.end),
+      runs,
       setup: () => {
-        const action = promptAction({ id: 'review', name: 'Review', mode: 'background' })
-        preparing.value = new Map([
-          ['review', { action, prKey: prs.rateLimit.key, runId: new Promise<null>(() => {}) }],
-        ])
+        const { starting, selectedRunId } = useActionRuns()
+        const run = runs.find(r => !r.end)!
+        starting.value = new Set([run.id])
+        selectedRunId.value = run.id
       },
     }),
   ],

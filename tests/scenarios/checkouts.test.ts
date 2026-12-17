@@ -120,47 +120,6 @@ describe('an action on a PR that is not checked out', () => {
     expect(errors(world)).toEqual([])
   })
 
-  it('starts once when its checkout ends and is looked at again before the first look is back', async () => {
-    const { app, world } = await openApp()
-    // With a note, as an action that has one starts even while it's going.
-    await app.runAction('address', 1, { note: 'Be quick' })
-    await app.choose('Check out with Claude')
-    const session = app.runs()[0]!.id
-
-    checkedOut(world)
-    const release = world.git.holdWorktrees()
-    world.runs.report(session, 'state=done')
-    await app.settle()
-    // Only the look from before stays held, so the one after the end overtakes it.
-    world.git.holdWorktrees()()
-    world.runs.end(session, 0)
-    await app.settle()
-    expect(started(world)).toHaveLength(2)
-
-    release()
-    await app.settle()
-    expect(started(world)).toHaveLength(2)
-    expect(errors(world)).toEqual([])
-  })
-
-  it('waits for a checkout that is still getting ready when it is picked', async () => {
-    const { app, world } = await openApp()
-    await app.runAction('address', 1)
-    const release = world.git.holdWorktrees()
-    await app.checkOut('Check out with Claude', 1)
-    await app.choose('Check out with Claude')
-    expect(started(world)).toEqual([])
-    release()
-    await app.settle()
-    expect(started(world)).toHaveLength(1)
-
-    checkedOut(world)
-    world.runs.end(app.runs()[0]!.id, 0)
-    await app.settle()
-
-    expect(started(world).map(run => run.cwd)).toEqual([CHECKOUT, '/src/r-1'])
-  })
-
   it('says so once when an agent is quit without having checked it out', async () => {
     const { app, world } = await openApp()
     await app.runAction('address', 1)
@@ -207,7 +166,7 @@ describe('an action on a PR that is not checked out', () => {
     world.git.holdWorktrees()()
     await app.runAction('address', 1, { note: 'Be thorough' })
     await app.choose('Check out with Claude')
-    expect(started(world)).toEqual([])
+    expect(started(world)).toHaveLength(1)
     release()
     await app.settle()
 
@@ -263,21 +222,19 @@ describe('an action on a PR that is not checked out', () => {
     expect(world.runs.started.at(-1)!.env.RVU_PROMPT).toContain('Note: Be quick')
   })
 
-  it('starts once when it is asked for twice while the checkout is still starting', async () => {
+  it('goes on waiting when it is asked for again and the dialog is closed', async () => {
     const { app, world } = await openApp()
-    const release = world.runs.holdStart()
-    for (const note of ['Be quick', 'Be thorough']) {
-      await app.runAction('address', 1, { note })
-      await app.choose('New worktree')
-    }
-    release()
-    await app.settle()
+    await app.runAction('address', 1, { note: 'Be quick' })
+    await app.choose('New worktree')
+    await app.runAction('address', 1, { note: 'Be thorough' })
+    await app.choose(null)
 
     checkedOut(world)
     world.runs.end(app.runs()[0]!.id, 0)
     await app.settle()
 
     expect(started(world)).toHaveLength(2)
+    expect(world.runs.started[1]!.env.RVU_PROMPT).toContain('Note: Be quick')
   })
 
   it('started again with another note, waits once, with the newest note', async () => {

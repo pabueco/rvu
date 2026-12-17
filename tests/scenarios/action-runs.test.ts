@@ -5,7 +5,7 @@ import type { Agent } from '@core/agents/agent'
 import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it, vi } from 'vitest'
-import { anna, commandAction, finishedRun, pr, snapshot } from '@core/testing/builders'
+import { anna, commandAction, finishedRun, pr, promptAction, snapshot } from '@core/testing/builders'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import { boot, MAX_RUNS, type App } from './harness/driver'
 import { addRepoToDb, addRunsToDb, createWorld } from './harness/world'
@@ -128,7 +128,6 @@ describe('starting a run', () => {
       app.runAction('watch', 1),
       app.runAction('watch', 1, { note: 'Louder', fresh: true }),
     ]
-    expect(app.actionsOn(1)).toContainEqual({ name: 'Watch', going: true, problem: null })
     await Promise.all(starts)
     expect(app.runs()).toHaveLength(1)
 
@@ -146,6 +145,26 @@ describe('starting a run', () => {
     await Promise.all([app.runAgain(first.id), app.runAgain(first.id)])
 
     expect(app.runs()).toHaveLength(2)
+  })
+
+  it('running it again while that run is still prepared shows it', async () => {
+    const { app, world } = await openApp()
+    await app.defineAgents([claude])
+    await app.defineActions([promptAction({ id: 'review', name: 'Review', mode: 'background' })])
+    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+    world.git.setHistory(CHECKOUT, { repo: 'o/r', parents: { base: [], h1: ['base'] }, diffs: {} })
+    const first = await start(app, 'review')
+    world.runs.end(first.id, 0)
+    await app.settle()
+
+    const prepared = world.agents.holdPrepare()
+    await app.runAgain(first.id)
+    await app.runAgain(first.id)
+    prepared()
+    await app.settle()
+
+    expect(app.runs()).toHaveLength(2)
+    expect(world.runs.startedPiped).toHaveLength(2)
   })
 
   it('a session that needs you is shown again, and one that rests leaves room for another', async () => {

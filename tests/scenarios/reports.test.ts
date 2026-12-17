@@ -4,11 +4,7 @@ import type { ToolReply } from '@core/agents/mcp'
 import type { CodeVersion } from '@core/agents/references'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, fileChange, me, promptAction } from '@core/testing/builders'
-import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
-import type PanelButtonComponent from '~/components/actions/PanelButton.vue'
-import type RunPanelComponent from '~/components/actions/RunPanel.vue'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import type { App } from './harness/driver'
 import type { World } from './harness/world'
@@ -690,90 +686,65 @@ describe('a prompt in the background', () => {
     expect(world.agents.prepared).toEqual([])
   })
 
-  describe('while it gets ready', () => {
-    const Slot = defineComponent(
-      (_, { slots }) =>
-        () =>
-          slots.default?.(),
-    )
-    const Button = defineComponent({
-      props: { icon: { type: String, default: '' } },
-      setup: props => () => h('button', { 'data-icon': props.icon }),
-    })
+  it('is listed as starting while its folder is prepared', async () => {
+    const { app, world } = await openReview()
+    const prepared = world.agents.holdPrepare()
 
-    /** The Runs button and the panel it opens, on PR 1. */
-    async function mountRuns(app: App) {
-      await app.openPr(1)
-      const global = { stubs: { AppTooltip: Slot, UButton: Button } }
-      const button = (await import('~/components/actions/PanelButton.vue')) as { default: typeof PanelButtonComponent }
-      const panel = (await import('~/components/actions/RunPanel.vue')) as { default: typeof RunPanelComponent }
-      const shown = {
-        button: mount(button.default, { shallow: true, global }),
-        panel: mount(panel.default, { shallow: true, global }),
-      }
+    const started = app.runAction('review', 1)
+    await app.settle()
+    expect(app.runs()).toMatchObject([{ name: 'Review', status: 'running', folder: null }])
+    expect(world.runs.startedPiped).toEqual([])
+    expect(world.toasts).toEqual([])
 
-      return {
-        spins: () => shown.button.get('button').attributes('data-icon') === 'i-lucide-loader-circle',
-        text: () => shown.panel.text(),
-        unmount: () => {
-          shown.button.unmount()
-          shown.panel.unmount()
-        },
-      }
-    }
-
-    it('the Runs button spins and the panel says so, until the run is listed', async () => {
-      const { app, world } = await openReview()
-      const runs = await mountRuns(app)
-      expect(runs.spins()).toBe(false)
-      expect(runs.text()).toContain('No runs on this PR yet.')
-
-      const prepared = world.agents.holdPrepare()
-      const started = app.runAction('review', 1)
-      await app.settle()
-      expect(app.runs()).toEqual([])
-      expect(runs.spins()).toBe(true)
-      expect(runs.text()).toContain('Getting Review ready…')
-      expect(runs.text()).not.toContain('No runs on this PR yet.')
-
-      prepared()
-      await started
-      expect(app.runs()).toHaveLength(1)
-      expect(runs.text()).not.toContain('Getting Review ready…')
-      runs.unmount()
-    })
-
-    it('or until it failed', async () => {
-      const { app, world } = await openReview({ unfetched: ['h1'] })
-      const runs = await mountRuns(app)
-      world.git.failFetch('fatal: unable to access github.com')
-      const fetched = world.git.holdFetch()
-      const started = app.runAction('review', 1)
-      await app.settle()
-      expect(runs.spins()).toBe(true)
-
-      fetched()
-      await started
-      expect(runs.spins()).toBe(false)
-      expect(runs.text()).toContain('No runs on this PR yet.')
-      runs.unmount()
-    })
+    prepared()
+    await started
+    expect(app.runs()).toMatchObject([{ status: 'running', folder: '/data/worktrees/o/r/1' }])
+    expect(world.toasts.map(({ title }) => title)).toEqual(['Started Review'])
   })
 
-  it('that can’t be prepared says so, and can be started again', async () => {
+  it('cancelled while its folder is prepared, it never starts', async () => {
+    const { app, world } = await openReview()
+    const prepared = world.agents.holdPrepare()
+    const started = app.runAction('review', 1)
+    await app.settle()
+
+    await app.cancelRun(app.runs()[0]!.id)
+    expect(app.runs()).toMatchObject([{ status: 'cancelled' }])
+    prepared()
+    await started
+
+    expect(app.runs()).toMatchObject([{ status: 'cancelled' }])
+    expect(world.runs.startedPiped).toEqual([])
+    expect(world.toasts).toEqual([])
+  })
+
+  it('cancelled while its folder is prepared, it stays cancelled when that fails', async () => {
+    const { app, world } = await openReview({ unfetched: ['h1'] })
+    world.git.failFetch('fatal: unable to access github.com')
+    const fetched = world.git.holdFetch()
+    const started = app.runAction('review', 1)
+    await app.settle()
+
+    await app.cancelRun(app.runs()[0]!.id)
+    fetched()
+    await started
+
+    expect(app.runs()).toMatchObject([{ status: 'cancelled' }])
+    expect(world.toasts).toEqual([])
+  })
+
+  it('that can’t be prepared stays as failed, and says why', async () => {
     const { app, world } = await openReview({ unfetched: ['h1'] })
     world.git.failFetch('fatal: unable to access github.com')
 
     await app.runAction('review', 1)
 
-    expect(world.toasts.map(({ title }) => title)).toEqual([
-      'Couldn’t start Review: fatal: unable to access github.com',
-    ])
-    expect(app.runs()).toEqual([])
-    expect(app.actionsOn(1)).toMatchObject([{ going: false }, { name: 'Review', going: false }])
+    const error = 'fatal: unable to access github.com'
+    expect(world.toasts.map(({ title }) => title)).toEqual([`Couldn’t start Review: ${error}`])
+    expect(app.runs()).toMatchObject([{ status: 'failed', error, agent: { sessionId: null } }])
 
     await app.runAction('review', 1)
-    expect(app.runs()).toMatchObject([{ name: 'Review', status: 'running' }])
+    expect(app.runs().map(({ status }) => status)).toContain('running')
   })
 
   it("takes rvu's copy with it when the PR closed meanwhile", async () => {

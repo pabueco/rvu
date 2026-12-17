@@ -25,7 +25,7 @@ export interface ActionRun {
   prKey: string
   /** For history once the PR is no longer cached. */
   prTitle: string
-  /** Where it ran. Null when unknown. */
+  /** Where it ran. Null when unknown, as while rvu's copy of the PR is prepared for it. */
   folder: string | null
   /** For a prompt. */
   agent: RunAgent | null
@@ -64,12 +64,12 @@ export interface StartOptions {
   items?: ItemRef[]
   /** Starts another even while one is going. */
   fresh?: boolean
+  /** Starts there, wherever the PR is checked out. */
+  folder?: string
 }
 
-/** What a run starts from: all of it but what happens as it goes. Where it runs is always known by then. */
-export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'> & {
-  folder: string
-}
+/** What a run starts from: all of it but what happens as it goes. */
+export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'>
 
 export function startRun(run: NewRun, id: string, at: string): ActionRun {
   return { ...run, id, startedAt: at, end: null, readAt: null, dismissed: false }
@@ -102,8 +102,15 @@ export function endRun(run: ActionRun, end: RunEnd, watched: boolean): ActionRun
   return { ...run, end, readAt: known ? end.at : null }
 }
 
+/** Ends a run that never got a process, so there's no session of it to continue. */
+const endUnstarted = (run: ActionRun, end: RunEnd, watched: boolean): ActionRun =>
+  endRun({ ...run, agent: run.agent && { ...run.agent, sessionId: null } }, end, watched)
+
 export const failedToStart = (run: ActionRun, error: string, at: string, watched: boolean): ActionRun =>
-  endRun(run, { status: 'failed', at, exitCode: null, error }, watched)
+  endUnstarted(run, { status: 'failed', at, exitCode: null, error }, watched)
+
+export const cancelledBeforeStart = (run: ActionRun, at: string): ActionRun =>
+  endUnstarted(run, { status: 'cancelled', at }, true)
 
 function endTitle(name: string, end: Extract<RunEnd, { status: 'succeeded' | 'failed' }>): string {
   if (end.status === 'succeeded') return `✓ ${name}`

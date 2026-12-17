@@ -13,52 +13,35 @@ import { builtInCheckouts, type Checkout } from '@core/actions/checkouts'
 import { usesVariable } from '@core/actions/env'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
 import type { ActionRun, NewRun, StartOptions } from '@core/actions/run'
-import { isGoing } from '@core/actions/runState'
+import { isGoing, runStatus, type RunStatus } from '@core/actions/runState'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
 import { checkoutIcon } from '~/lib/actionModes'
 import { DEFAULT_ACTIONS } from '~/lib/actionPresets'
-import { errorText } from '~/lib/errorText'
 import { inAgentFolder, type AgentFolder } from './agentFolders'
 import { actionsPreference, defaultActionsAddedPreference } from './preferences/settings'
-import { useActionRuns, type LaunchOptions } from './useActionRuns'
+import { useActionRuns, type RunStart } from './useActionRuns'
 import { useAppDialogs } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
 import { useRunPlace } from './useRunPlace'
 import { useWorkspace } from './useWorkspace'
-import { resetWaitingActions, startKey, useWaitingActions } from './useWaitingActions'
 import { useWorktrees } from './useWorktrees'
 import { whenReady } from './workspace/services'
 
-/** An action that was started and whose run isn't listed yet. */
-interface PreparingAction {
-  action: Action
-  prKey: string
-  /** The id its run gets, or null if it doesn't start. */
-  runId: Promise<string | null>
-}
-
 /**
- * By PR and action: finding the folder and reading the items takes a moment, and fetching the PR and preparing a folder
- * for it can take long.
+ * The newest start of an action on a PR that waits for the PR to be checked out, by `waitingKey`. An earlier one gives
+ * up. Not stored, so quitting or reloading the page forgets them.
  */
-export const preparing = shallowRef<ReadonlyMap<string, PreparingAction>>(new Map())
+const waiting = new Map<string, symbol>()
 
-function donePreparing(key: string) {
-  preparing.value = new Map([...preparing.value].filter(([other]) => other !== key))
-}
+const waitingKey = (action: Action, pr: PullRequest) => `${pr.key} ${action.id}`
 
-/** The PR's actions that are getting ready, for the run panel. */
-const preparingOn = (prKey: string): Action[] =>
-  [...preparing.value.values()].filter(one => one.prKey === prKey).map(({ action }) => action)
-
-/** Forgets the starts that are on their way. */
+/** Forgets the starts that wait for a checkout. */
 export function resetPrActions() {
-  preparing.value = new Map()
-  resetWaitingActions()
+  waiting.clear()
 }
 
 /** One of the viewer's actions, as it stands on a PR. */
@@ -76,11 +59,8 @@ interface Given {
   items: ItemRef[]
 }
 
-/** What starts once the PR is checked out. */
-interface NextAction {
-  action: Action
-  options: StartOptions
-}
+/** Where it works, or for a prompt in the background what it reads: a folder, or without one rvu's copy. */
+type Place = { kind: 'works'; folder: string } | { kind: 'reads'; folder: string | null }
 
 /** The command as it ran, for an action that's deleted. Whether it checked the PR out isn't stored. */
 const actionOfRun = (run: ActionRun): CommandAction => ({
@@ -98,7 +78,7 @@ function inputFor(
   action: Action,
   given: { pr: PullRequest; note: string; items: readonly PickedText[] },
   at: AgentFolder | null,
-): Pick<LaunchOptions, 'env' | 'prompt'> {
+): Pick<RunStart, 'env' | 'prompt'> {
   if (action.does === 'command') {
     return { env: { RVU_ITEMS: itemsText(given.items), RVU_NOTE: given.note }, prompt: null }
   }
@@ -108,6 +88,31 @@ function inputFor(
 
   const { description, code, inCopy } = at
   return { env: {}, prompt: backgroundPromptText({ ...task, description, code, inCopy }) }
+}
+
+/** The action's run as it's listed, before its folder is prepared and its items are read. */
+function newRun(
+  action: Action,
+  { command, agent }: Extract<Program, { ok: true }>,
+  pr: PullRequest,
+  { note, items }: Given,
+  folder: string | null,
+  sessionId: string,
+): NewRun {
+  const knowsSession = usesVariable(command, 'RVU_SESSION_ID')
+  return {
+    actionId: action.id,
+    actionName: action.name,
+    command,
+    mode: action.mode,
+    prKey: pr.key,
+    prTitle: pr.title,
+    folder,
+    agent: agent && { id: agent.id, name: agent.name, sessionId: knowsSession ? sessionId : null },
+    note,
+    items,
+    code: null,
+  }
 }
 
 /** Once, for new and existing users alike, beside the actions they have. */
@@ -136,17 +141,16 @@ export function usePrActions() {
   const { actions, agents, defaultAgentId, checkouts } = usePreferences()
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { itemOf, itemsOf, reportsOf, textForAgent } = useReports()
-  const { runs, states, launch, showGoing } = useActionRuns()
-  const { gitPath } = useWorktrees()
+  const { runs, states, starting, launch, showGoing } = useActionRuns()
+  const { gitPath, checkedOutIn } = useWorktrees()
   const { choosePlace } = useRunPlace()
   const { choose, confirm } = useAppDialogs()
-  const { waitFor, stopWaiting } = useWaitingActions((folder, action, pr, options) =>
-    startIn(folder, action, pr, options),
-  )
   const toast = useToast()
 
-  const goingRun = (action: Action, pr: PullRequest) =>
-    runs.value.find(run => run.actionId === action.id && run.prKey === pr.key && isGoing(run, states.value.get(run.id)))
+  const goingRuns = (action: Action, pr: PullRequest) =>
+    runs.value.filter(
+      run => run.actionId === action.id && run.prKey === pr.key && isGoing(run, states.value.get(run.id)),
+    )
 
   const programFor = (action: Action) => programOf(action, agents.value, defaultAgentId.value)
 
@@ -156,7 +160,7 @@ export function usePrActions() {
 
       return {
         action,
-        going: preparing.value.has(startKey(action, pr)) || goingRun(action, pr) !== undefined,
+        going: goingRuns(action, pr).length > 0,
         problem: program.ok ? null : program.problem,
       }
     })
@@ -188,121 +192,141 @@ export function usePrActions() {
     return item && textForAgent(item, pr)
   }
 
-  /** The run in that folder, and what it's started with, once the items are read. */
-  async function prepare(
-    folder: string,
-    at: AgentFolder | null,
-    action: Action,
-    program: Extract<Program, { ok: true }>,
-    pr: PullRequest,
-    { note, items }: Given,
-  ): Promise<{ run: NewRun; options: LaunchOptions }> {
+  /** The items that still exist, as they read now. */
+  async function readItems(items: ItemRef[], pr: PullRequest): Promise<PickedText[]> {
     const read = await Promise.all(items.map(async ref => ({ ref, text: await textOf(ref, pr) })))
-    const found = read.flatMap(({ ref, text }) => (text === null ? [] : [{ ref, text }]))
-
-    const { command, agent } = program
-    const sessionId = crypto.randomUUID()
-    const knowsSession = usesVariable(command, 'RVU_SESSION_ID')
-    const run: NewRun = {
-      actionId: action.id,
-      actionName: action.name,
-      command,
-      mode: action.mode,
-      prKey: pr.key,
-      prTitle: pr.title,
-      folder,
-      agent: agent && { id: agent.id, name: agent.name, sessionId: knowsSession ? sessionId : null },
-      note,
-      items: found.map(item => item.ref),
-      code: at && at.code,
-    }
-
-    return { run, options: { sessionId, ...inputFor(action, { pr, note, items: found }, at) } }
+    return read.flatMap(({ ref, text }) => (text === null ? [] : [{ ref, text }]))
   }
-
-  const refuse = (title: string) => toast.add({ title, color: 'error' })
 
   /**
-   * Starts the action in the folder, or without one where the PR is checked out, or asks to check it out first. A
-   * prompt in the background needs no checkout, as it can read the PR in rvu's own copy. One that's
-   * already going on the PR is shown instead, unless the viewer wrote a note or asked for another. While one gets
-   * ready, this starts no other. Returns the id of the run that's going then, if there is one.
+   * The run to show instead of starting another: one that's still starting, whatever the new one comes with, or one
+   * that's going, unless the viewer wrote a note or asked for another.
    */
-  async function startIn(
-    knownFolder: string | null,
-    action: Action,
-    pr: PullRequest,
-    options: StartOptions,
-  ): Promise<string | null> {
-    const key = startKey(action, pr)
-    const underway = preparing.value.get(key)
-    if (underway) return underway.runId
+  function runInstead(action: Action, pr: PullRequest, { note }: Given, { fresh }: StartOptions): ActionRun | null {
+    const going = goingRuns(action, pr)
+    const isStarting = going.find(run => starting.value.has(run.id))
+    if (isStarting) return isStarting
 
-    const given = givenTo(action, pr, options)
-    const going = goingRun(action, pr)
-    if (going && !given.note && !options.fresh) {
-      showGoing(going)
-      return going.id
-    }
-
-    const program = programFor(action)
-    if (!program.ok) {
-      refuse(program.problem)
-      return null
-    }
-
-    const checkout = checkouts.value[pr.repo]
-    if (!checkout) {
-      refuse(`Set a checkout for ${pr.repo} to run actions.`)
-      return null
-    }
-
-    const launchIn = async (folder: string, at: AgentFolder | null): Promise<string | null> => {
-      const prepared = await prepare(folder, at, action, program, pr, given)
-
-      donePreparing(key)
-      // Started directly, it has nothing left to wait for.
-      stopWaiting(key)
-      // Lists the run before it awaits anything, so it's going from here on.
-      return launch(prepared.run, pr, prepared.options)
-    }
-
-    /** Null when it has to be checked out first, or the viewer decided against it. */
-    const launchWhereItBelongs = async (): Promise<string | null> => {
-      const inBackground = isBackgroundPrompt(action)
-      if (knownFolder && !inBackground) return launchIn(knownFolder, null)
-
-      const place = await choosePlace(pr, `Where should ${action.name} run?`, { copyWillDo: inBackground })
-      if (!place) return null
-      if (inBackground) return inAgentFolder(pr, place.folder, at => launchIn(at.folder, at))
-
-      const folder = place.folder ?? (action.checksOutPr ? checkout : null)
-      if (folder) return launchIn(folder, null)
-
-      void askCheckout(pr, { action, options: { ...options, ...given } })
-      return null
-    }
-
-    const prepareAndLaunch = async (): Promise<string | null> => {
-      try {
-        const runId = await launchWhereItBelongs()
-        if (runId) return runId
-      } catch (e) {
-        refuse(`Couldn’t start ${action.name}: ${errorText(e)}`)
-      }
-
-      donePreparing(key)
-      return null
-    }
-
-    // Getting ready always takes a moment, so this is marked before it's done.
-    const runId = prepareAndLaunch()
-    preparing.value = new Map(preparing.value).set(key, { action, prKey: pr.key, runId })
-    return runId
+    return note || fresh ? null : (going[0] ?? null)
   }
 
-  async function start(action: Action, pr: PullRequest, options: StartOptions = {}) {
-    await startIn(null, action, pr, options)
+  function refuse(title: string): null {
+    toast.add({ title, color: 'error' })
+    return null
+  }
+
+  /** Asks how to check the PR out, for an action that can only start once it is. */
+  const chooseCheckout = (action: Action, pr: PullRequest): Promise<Checkout | null> =>
+    choose({
+      title: `Check out #${pr.number} first`,
+      description: `“${action.name}” starts when that’s done.`,
+      choices: checkoutsOn(pr).map(checkout => ({
+        label: checkout.action.name,
+        icon: checkoutIcon(checkout),
+        folder: checkout.folder === null ? undefined : folderName(checkout.folder),
+        value: checkout,
+      })),
+    })
+
+  /**
+   * Where the PR is once the run has checked it out. Null when it ended without doing so. `known` is where that ends up,
+   * as in `Checkout`.
+   */
+  function checkedOutBy(run: ActionRun, known: string | null, pr: PullRequest): Promise<string | null> {
+    const folderAfter = async (status: RunStatus): Promise<string | null> => {
+      if (status === 'succeeded') return known ?? checkedOutIn(pr)
+      return status === 'idle' ? checkedOutIn(pr) : null
+    }
+
+    return new Promise(resolve => {
+      const look = async () => {
+        const current = runs.value.find(({ id }) => id === run.id) ?? run
+        const state = states.value.get(run.id)
+        if (isGoing(current, state)) return
+
+        const status = runStatus(current, state)
+        const folder = await folderAfter(status)
+        // An agent can rest before it's done, as when it only just opened.
+        if (!folder && status === 'idle') return
+
+        stop()
+        resolve(folder)
+      }
+
+      const stop = watch([runs, states], () => void look())
+      void look()
+    })
+  }
+
+  /** Asks how to check the PR out and waits for it. Null when the viewer decided against it, or it didn't work. */
+  async function checkOutFor(action: Action, pr: PullRequest): Promise<string | null> {
+    const checkout = await chooseCheckout(action, pr)
+    if (!checkout || !(await mayCheckOut(checkout, pr))) return null
+
+    // Only set by now, so a start that the viewer gave up leaves an earlier one waiting.
+    const key = waitingKey(action, pr)
+    const token = Symbol(key)
+    waiting.set(key, token)
+    const run = await startCheckout(checkout, pr)
+    const folder = run && (await checkedOutBy(run, checkout.folder, pr))
+    if (waiting.get(key) !== token) return null
+
+    waiting.delete(key)
+    if (run && !folder) refuse(`${action.name} didn’t start: #${pr.number} isn’t checked out.`)
+    return folder
+  }
+
+  /** Null when the viewer decided against it, or the PR couldn't be checked out. */
+  async function placeFor(action: Action, pr: PullRequest, { folder: given }: StartOptions): Promise<Place | null> {
+    if (given) return { kind: 'works', folder: given }
+
+    const reads = isBackgroundPrompt(action)
+    const place = await choosePlace(pr, `Where should ${action.name} run?`, { copyWillDo: reads })
+    if (!place) return null
+    if (reads) return { kind: 'reads', folder: place.folder }
+
+    const found = place.folder ?? (action.checksOutPr ? checkouts.value[pr.repo] : null)
+    // Started directly, an earlier one has nothing left to wait for.
+    if (found) waiting.delete(waitingKey(action, pr))
+
+    const folder = found ?? (await checkOutFor(action, pr))
+    return folder ? { kind: 'works', folder } : null
+  }
+
+  /**
+   * Starts the action where the PR is checked out, or asks to check it out first. A prompt in the background needs no
+   * checkout, as it can read the PR in rvu's own copy. Returns the run that's going then, if there is one.
+   */
+  async function start(action: Action, pr: PullRequest, options: StartOptions = {}): Promise<ActionRun | null> {
+    const given = givenTo(action, pr, options)
+    const going = runInstead(action, pr, given, options)
+    if (going) return showGoing(going)
+
+    const program = programFor(action)
+    if (!program.ok) return refuse(program.problem)
+    if (!checkouts.value[pr.repo]) return refuse(`Set a checkout for ${pr.repo} to run actions.`)
+
+    const place = await placeFor(action, pr, options)
+    if (!place) return null
+    // Pressed twice, the first may have started it while this one looked for the folder.
+    const meanwhile = runInstead(action, pr, given, options)
+    if (meanwhile) return showGoing(meanwhile)
+
+    const sessionId = crypto.randomUUID()
+    return launch(newRun(action, program, pr, given, place.folder, sessionId), pr, async begin => {
+      const items = await readItems(given.items, pr)
+      const startIn = (folder: string, at: AgentFolder | null) =>
+        begin({
+          folder,
+          code: at && at.code,
+          items: items.map(item => item.ref),
+          sessionId,
+          ...inputFor(action, { pr, note: given.note, items }, at),
+        })
+
+      if (place.kind === 'works') await startIn(place.folder, null)
+      else await inAgentFolder(pr, place.folder, at => startIn(at.folder, at))
+    })
   }
 
   /** The ways to check the PR out: the main checkout first, a new worktree, then the viewer's own actions. */
@@ -330,45 +354,19 @@ export function usePrActions() {
     })
   }
 
-  /** The id of the run that checks the PR out, which is the one already doing so if there is one. */
-  async function startCheckout({ action, folder }: Checkout, pr: PullRequest): Promise<string | null> {
-    // The viewer's own starts where any action that checks the PR out does.
-    if (folder === null) return startIn(null, action, pr, {})
-
-    const main = checkouts.value[pr.repo] ?? null
-    const switchesBranch = folder === main && !goingRun(action, pr)
-    if (switchesBranch && !(await maySwitchBranch(folder, pr.repo))) return null
-
-    return startIn(main, action, pr, {})
+  /** Whether the viewer agrees to it, as the one to the main checkout can switch a branch that's in use. */
+  async function mayCheckOut({ action, folder }: Checkout, pr: PullRequest): Promise<boolean> {
+    const switchesBranch = folder !== null && folder === checkouts.value[pr.repo] && !goingRuns(action, pr).length
+    return !switchesBranch || maySwitchBranch(folder, pr.repo)
   }
 
-  /** Asks how to check the PR out, for an action that can only start once it is. */
-  async function askCheckout(pr: PullRequest, next: NextAction) {
-    const checkout = await choose({
-      title: `Check out #${pr.number} first`,
-      description: `“${next.action.name}” starts when that’s done.`,
-      choices: checkoutsOn(pr).map(one => ({
-        label: one.action.name,
-        icon: checkoutIcon(one),
-        folder: one.folder === null ? undefined : folderName(one.folder),
-        value: one,
-      })),
-    })
-    if (checkout) await checkOut(checkout, pr, next)
-  }
+  /** The viewer's own start where any action that checks the PR out does, and rvu's in the main checkout. */
+  const startCheckout = ({ action, folder }: Checkout, pr: PullRequest) =>
+    start(action, pr, folder === null ? {} : { folder: checkouts.value[pr.repo] })
 
-  /** Checks the PR out in a run of its own. `next` starts once that's done. */
-  async function checkOut(checkout: Checkout, pr: PullRequest, next?: NextAction) {
-    if (!next) {
-      await startCheckout(checkout, pr)
-      return
-    }
-
-    const runId = await startCheckout(checkout, pr)
-    if (!runId) return
-
-    await waitFor({ ...next, pr, runId, folder: checkout.folder })
-  }
+  /** Checks the PR out in a run of its own, or shows the one already doing so. */
+  const checkOut = async (checkout: Checkout, pr: PullRequest): Promise<ActionRun | null> =>
+    (await mayCheckOut(checkout, pr)) ? startCheckout(checkout, pr) : null
 
   const definedAction = (run: ActionRun) => actions.value.find(action => action.id === run.actionId)
 
@@ -392,5 +390,5 @@ export function usePrActions() {
     await start(definedAction(run) ?? actionOfRun(run), pr, { note: run.note, items: run.items, fresh: true })
   }
 
-  return { actionsOn, itemsOn, preparingOn, start, runAgain, canRunAgain, checkoutsOn, checkOut }
+  return { actionsOn, itemsOn, start, runAgain, canRunAgain, checkoutsOn, checkOut }
 }

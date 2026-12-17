@@ -153,6 +153,7 @@ export function resetWorkspace() {
   const actionRuns = useActionRuns()
   actionRuns.runs.value = []
   actionRuns.states.value = new Map()
+  actionRuns.starting.value = new Set()
   actionRuns.sessionNews.value = new Set()
   reportOnScreen.value = null
   actionRuns.openedFor.value = new Set()
