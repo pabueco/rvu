@@ -130,12 +130,14 @@ describe('planRun', () => {
     const ended = (id: string, stopped: boolean) =>
       endTurn(startTurn(newTurn(id, id, 'now'), run('s1')), { exitCode: 1, stopped })
     const refused = failTurn(newTurn('t2', 'q2', 'now'), 'no')
+    const neverStarted = failTurn(startTurn(newTurn('t2', 'q2', 'now'), run('s1')), 'no')
     const planAfter = (...turns: Turn[]) =>
       planOf(conversationOf(answered('t1', 'q1', 's1'), ...turns, newTurn('next', 'q', 'now')), 'next')
     const sameSession = { kind: 'continue', sessionId: 's1' }
     const newSession = { kind: 'start', sessionId: 'new' }
 
     expect(planAfter(refused)).toMatchObject(sameSession)
+    expect(planAfter(neverStarted)).toMatchObject(sameSession)
     expect(planAfter(ended('t2', true), ended('t3', true))).toMatchObject(sameSession)
     expect(planAfter(ended('t2', false))).toMatchObject(newSession)
     expect(planAfter(ended('t2', false), ended('t3', true))).toMatchObject(newSession)

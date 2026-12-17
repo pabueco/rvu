@@ -182,7 +182,8 @@ export function usableSession(
   agent: Agent,
   origin: AgentSession | null,
 ): UsableSession | null {
-  const ran = turnsBefore(conversation, turnId).filter(turn => turn.runId !== null)
+  // One with an error never started, though it may have got a run.
+  const ran = turnsBefore(conversation, turnId).filter(({ runId, error }) => runId !== null && error === null)
 
   if (ran.length === 0) {
     if (!agent.forkCommand || origin?.agentId !== agent.id) return null

@@ -60,11 +60,6 @@ export function useSessionActions() {
   async function continueSession(terminalSession: TerminalSession) {
     const { session, agentName, command, prKey, name, run } = terminalSession
     const { agentId, sessionId, folder } = session
-    if (isWorkingIn(sessionId)) {
-      refuse('The agent is still working in this session. Continue once it’s done.')
-      return
-    }
-
     const pr = snapshots.value.get(prKey)?.pr
     if (!pr) {
       refuse('That PR isn’t stored any more, so its session can’t continue.')
@@ -73,7 +68,12 @@ export function useSessionActions() {
 
     if (!openRunOf(sessionId) && !(await mayContinueIn(terminalSession, pr))) return
 
-    // Looked up again, as a second click may have started it meanwhile.
+    // After the question, as a follow-up or a second click may have started it meanwhile.
+    if (isWorkingIn(sessionId)) {
+      refuse('The agent is still working in this session. Continue once it’s done.')
+      return
+    }
+
     const open = openRunOf(sessionId)
     if (open) {
       showGoing(open)
