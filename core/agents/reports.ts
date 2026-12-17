@@ -126,11 +126,11 @@ export function withNote(item: Item, note: string): Item {
   return answer ? { ...item, answer: { ...answer, note } } : item
 }
 
-/** A comment drafted from it agrees with it too. */
-export function withDraft(item: Item, { threadKey, createdAt }: DraftRef, at: string): Item {
-  const agreed = item.answer?.kind === 'agree' ? item : toggleAnswer(item, 'agree', at)
+/** A comment drafted from it agrees with it too, unless it isn't answered as it was `before` drafting. */
+export function withDraft(item: Item, { threadKey, createdAt }: DraftRef, before: ItemAnswer | null, at: string): Item {
+  const agrees = item.answer === before && before?.kind !== 'agree'
 
-  return { ...agreed, draft: { threadKey, createdAt } }
+  return { ...(agrees ? toggleAnswer(item, 'agree', at) : item), draft: { threadKey, createdAt } }
 }
 
 /** An agent's word that it's done. What the user marked done themselves stays theirs. */

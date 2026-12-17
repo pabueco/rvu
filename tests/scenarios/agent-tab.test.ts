@@ -5,6 +5,7 @@ import { fileChange, item, pr, report, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
+import type ItemComponent from '~/components/agent/Item.vue'
 import type ReferencesComponent from '~/components/agent/References.vue'
 import { CHECKOUT, claude, openCommentedApp } from './harness/commentedPr'
 import { SAVE_DELAY_MS, type App } from './harness/driver'
@@ -75,6 +76,13 @@ async function answerChat(app: App) {
   app.world.agents.end(runId, 0)
   await app.settle()
   return reply
+}
+
+/** The newest run's agent calls a reporting tool, which takes it. */
+async function reportTool(app: App, tool: string, args: unknown) {
+  const reply = app.world.agents.call(app.runs()[0]!.id, tool, args)
+  await app.settle()
+  expect((await reply).isError).toBe(false)
 }
 
 describe('the list', () => {
@@ -159,18 +167,11 @@ describe('the list', () => {
   })
 
   it('an agent reporting more leaves the selection where it is', async () => {
-    const { app, world } = await openTab([{ report: reportBy(), items: [itemOn()] }])
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn()] }])
     await app.runAction('address', 1, { fresh: true })
-    const runId = app.runs()[0]!.id
 
-    for (const [tool, args] of [
-      ['report', { title: 'More', introduction: 'One more.' }],
-      ['report_item', { report: 'r2', title: 'Another', text: 'Look.', needs_you: true }],
-    ] as const) {
-      const reply = world.agents.call(runId, tool, args)
-      await app.settle()
-      expect((await reply).isError).toBe(false)
-    }
+    await reportTool(app, 'report', { title: 'More', introduction: 'One more.' })
+    await reportTool(app, 'report_item', { report: 'r2', title: 'Another', text: 'Look.', needs_you: true })
 
     expect(app.agentList()).toEqual(['r2', 'i2', 'r1', 'i1'])
     expect(app.agentSelection()).toBe('i1')
@@ -189,13 +190,11 @@ describe('answering an item', () => {
   })
 
   it('so does an agent that marks it done', async () => {
-    const { app, world } = await openTab()
+    const { app } = await openTab()
     await app.runAction('address', 1, { fresh: true })
 
-    const reply = world.agents.call(app.runs()[0]!.id, 'mark_done', { item: 'i1', note: 'Fixed.' })
-    await app.settle()
+    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
 
-    expect((await reply).isError).toBe(false)
     expect(item1(app).answer).toMatchObject({ kind: 'done', by: 'Claude Code' })
     expect(app.agentSelection()).toBe('i1')
     expect(app.agentList()).toEqual(['r1', 'i1'])
@@ -389,6 +388,45 @@ describe('Comment on the PR', () => {
     expect(app.itemDraft(1, 'i1')).toBeNull()
   })
 
+  it('on lines from before the PR, goes on the old side of the file under its new name', async () => {
+    const before = { ...around, path: 'old.ts', at: 'base' } as const
+    const { app, world } = await openTab([{ report: reportBy(), items: [itemOn({ references: [before] })] }])
+    const renamed = fileChange('a.ts', { previousPath: 'old.ts', status: 'renamed', patch: '@@ -3 +4 @@\n-old\n+new' })
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h1: ['base'] },
+      diffs: { 'base..h1': [renamed] },
+    })
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.newComments(1, 'a.ts')).toMatchObject([
+      { place: { subject: 'lines', side: 'old', startSide: 'old', start: 3, end: 3 }, commit: 'h1' },
+    ])
+  })
+
+  it('answered differently while the commits are fetched, the item keeps that answer and the draft', async () => {
+    const { app, world } = await openTab()
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h1: ['base'] },
+      diffs: { 'base..h1': [fileChange('a.ts', { patch: '@@ -3 +3 @@\n-41\n+42' })] },
+      unfetched: ['h1'],
+    })
+    const release = world.git.holdFetch()
+    const commenting = app.commentOnItem(1, 'i1')
+    await app.settle()
+    expect(app.newComments(1, 'a.ts')).toEqual([])
+
+    await app.answerItem(1, 'i1', 'dismiss')
+    release()
+    await commenting
+
+    expect(answerOf(app)).toBe('dismiss')
+    expect(app.newComments(1, 'a.ts')).toHaveLength(1)
+    expect(app.itemDraft(1, 'i1')).not.toBeNull()
+  })
+
   it('pressed twice at once, it drafts one comment', async () => {
     const { app } = await openTab()
 
@@ -557,21 +595,93 @@ describe("an item's chat", () => {
   })
 })
 
-describe('a reference to another item', () => {
+describe('the note', () => {
+  const Slots = defineComponent((_, { slots }) => () => [slots.default?.(), slots.footer?.()])
+  const Textarea = defineComponent({
+    props: { modelValue: { type: String, default: '' } },
+    emits: ['update:modelValue'],
+    setup:
+      (props, { emit }) =>
+      () =>
+        h('textarea', {
+          value: props.modelValue,
+          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+        }),
+  })
+
+  it('is saved on its own item as the viewer goes to another one, or leaves', async () => {
+    const items = [itemOn({ answer: agreed }), itemOn({ key: 'i2', answer: agreed })]
+    const { app } = await openTab([{ report: reportBy(), items }])
+    const module = (await import('~/components/agent/Item.vue')) as { default: typeof ItemComponent }
+    const pane = mount(module.default, {
+      props: { item: item1(app) },
+      shallow: true,
+      global: { stubs: { AgentConversation: Slots, AgentItemAnswers: false, UTextarea: Textarea } },
+    })
+
+    await pane.get('textarea').setValue('Only the last page')
+    await pane.setProps({ item: item1(app, 'i2') })
+    await app.settle()
+    expect(pane.get('textarea').element.value).toBe('')
+
+    await pane.get('textarea').setValue('With a test')
+    pane.unmount()
+    await app.settle()
+
+    expect(item1(app).answer).toMatchObject({ note: 'Only the last page' })
+    expect(item1(app, 'i2').answer).toMatchObject({ note: 'With a test' })
+  })
+})
+
+describe('references of an item', () => {
   const LinkButton = defineComponent({
     props: { label: { type: String, required: true } },
     setup: props => () => h('button', props.label),
   })
 
-  it('opens that item, also from another tab', async () => {
-    const { app } = await openApp([{ report: reportBy(), items: [itemOn(), told('i2')] }])
-    await app.openPr(1)
+  async function mountReferences(app: App, { references, code }: Item) {
     const module = (await import('~/components/agent/References.vue')) as { default: typeof ReferencesComponent }
     const list = mount(module.default, {
-      props: { references: [{ kind: 'item', itemKey: 'i2' }], prKey: 'o/r#1', code: null },
+      props: { references, prKey: 'o/r#1', code },
       shallow: true,
       global: { stubs: { UButton: LinkButton } },
     })
+    await app.settle()
+    return list
+  }
+
+  it('a file links to Files while the PR changes it, also with no lines beside it', async () => {
+    const { app, world } = await openTab()
+    await app.runAction('address', 1, { fresh: true })
+    await reportTool(app, 'report', { title: 'More', introduction: 'One more.' })
+    const references = [{ path: 'a.ts' }]
+    await reportTool(app, 'report_item', {
+      report: 'r2',
+      title: 'Split it',
+      text: 'It does two things [1].',
+      references,
+    })
+    const list = await mountReferences(app, item1(app, 'i2'))
+
+    expect(list.findAll('button').map(link => link.text())).toEqual(['a.ts'])
+
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h1: ['base'], h2: ['h1'] },
+      diffs: { 'base..h2': [fileChange('b.ts')] },
+    })
+    world.github.push('o/r#1', 'h2')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(list.findAll('button')).toEqual([])
+    expect(list.text()).toBe('[1]a.ts')
+  })
+
+  it('an item opens, also from another tab', async () => {
+    const about = told('i1', { references: [{ kind: 'item', itemKey: 'i2' }] })
+    const { app } = await openApp([{ report: reportBy(), items: [about, told('i2')] }])
+    await app.openPr(1)
+    const list = await mountReferences(app, item1(app))
     expect(list.text()).toBe('[1]Item i2')
 
     await list.find('button').trigger('click')

@@ -85,8 +85,9 @@ const answer = (item: Item, kind: ItemAnswer['kind']) =>
 
 const setNote = (item: Item, note: string) => changeItem(item, current => withNote(current, note))
 
-/** Agrees with the item too. */
-const setDraft = (item: Item, draft: DraftRef) => changeItem(item, current => withDraft(current, draft, nowIso()))
+/** Agrees with the item too, unless it was answered since it was as given. */
+const setDraft = (item: Item, draft: DraftRef) =>
+  changeItem(item, current => withDraft(current, draft, item.answer, nowIso()))
 
 async function markRead({ prKey, key }: Report) {
   const current = reportOf(prKey, key)

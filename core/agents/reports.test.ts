@@ -136,14 +136,20 @@ describe('withDraft', () => {
   const draft = { threadKey: 't', createdAt: AT }
 
   it('agrees, whatever it was answered with', () => {
-    expect(withDraft(item(), draft, AT)).toMatchObject({ answer: agreed(), draft })
-    expect(withDraft(item({ answer: dismissed }), draft, AT)).toMatchObject({ answer: agreed(), draft })
+    expect(withDraft(item(), draft, null, AT)).toMatchObject({ answer: agreed(), draft })
+    expect(withDraft(item({ answer: dismissed }), draft, dismissed, AT)).toMatchObject({ answer: agreed(), draft })
   })
 
   it('leaves an agreement as it is', () => {
     const before = item({ answer: agreed('But keep it short') })
 
-    expect(withDraft(before, draft, '2026-12-13T12:00:00Z').answer).toEqual(before.answer)
+    expect(withDraft(before, draft, before.answer, '2026-12-13T12:00:00Z').answer).toEqual(before.answer)
+  })
+
+  it('leaves an answer given while it was drafted', () => {
+    const changed = item({ answer: dismissed })
+
+    expect(withDraft(changed, draft, null, AT)).toMatchObject({ answer: dismissed, draft })
   })
 })
 

@@ -3,7 +3,7 @@ import type { CodeLines, CodeVersion, Reference } from '@core/agents/references'
 import { subjectLabel } from '@core/agents/subject'
 import { pathWithLines } from '@core/domain/codeLocation'
 import { repoOfPrKey } from '@core/domain/types'
-import { changesIn } from '~/composables/workspace/history'
+import { changesIn, commitsOf } from '~/composables/workspace/history'
 import { AGENT_ICON } from '~/lib/badges'
 
 /** What an agent points at, under the numbers its text names them by: code as snippets, the rest as links. */
@@ -14,23 +14,32 @@ const props = defineProps<{
   code: Pick<CodeVersion, 'base' | 'head'> | null
 }>()
 
-const { findThread, openThread } = useWorkspace()
+const { snapshots, findThread, openThread } = useWorkspace()
 const { openFileIn } = useFiles()
 const { itemOf } = useReports()
 
 const repo = computed(() => repoOfPrKey(props.prKey))
 
-/** The files the PR changed, which are the ones Files lists. None until they're read, or when they can't be. */
+const pr = computed(() => snapshots.value.get(props.prKey)?.pr ?? null)
+const pointsAtFile = computed(() => props.references.some(({ kind }) => kind === 'file'))
+
+/** The files the PR changes as it is now, as Files lists them. None until they're read, or when they can't be. */
 const changedPaths = shallowRef<ReadonlySet<string>>(new Set())
 watch(
-  [repo, () => props.code?.base, () => props.code?.head],
-  async ([repo, base, head]) => {
-    changedPaths.value = new Set()
-    if (!base || !head) return
+  // Not `pr` itself, which every sync replaces.
+  [pointsAtFile, () => props.prKey, () => pr.value?.baseOid, () => pr.value?.headOid],
+  async (_, __, onCleanup) => {
+    const superseded = new AbortController()
+    onCleanup(() => superseded.abort())
 
-    const files = await changesIn(repo, { base, head }).catch(() => [])
-    const isCurrent = props.code?.base === base && props.code.head === head
-    if (isCurrent) changedPaths.value = new Set(files.map(file => file.path))
+    changedPaths.value = new Set()
+    const current = pr.value
+    if (!current || !pointsAtFile.value) return
+
+    const files = await commitsOf(current)
+      .then(commits => changesIn(current.repo, commits))
+      .catch(() => [])
+    if (!superseded.signal.aborted) changedPaths.value = new Set(files.map(file => file.path))
   },
   { immediate: true },
 )

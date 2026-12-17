@@ -209,4 +209,4 @@ export const itemDraft: Draft = {
   ),
   body: 'A failure halfway saves a cut-off file. Rows go out with 200 before the query ends.',
 }
-export const draftedItem = withDraft(items.cutOff, itemDraft, minutesAgo(3))
+export const draftedItem = withDraft(items.cutOff, itemDraft, items.cutOff.answer, minutesAgo(3))

@@ -53,7 +53,7 @@ import {
 import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
-import { historyOf } from './workspace/history'
+import { commitsOf, historyOf } from './workspace/history'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
@@ -253,14 +253,8 @@ interface Versions {
 
 async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> {
   if (from === 'remote') {
-    const history = historyOf(pr.repo)
-    await history.ensure([pr.baseOid, pr.headOid])
-    // GitHub's patches compare the head with where it parts from the base.
-    return {
-      read: (commit, path) => history.fileText(commit, path),
-      from: await history.mergeBase(pr.baseOid, pr.headOid),
-      to: pr.headOid,
-    }
+    const { base, head } = await commitsOf(pr)
+    return { read: (commit, path) => historyOf(pr.repo).fileText(commit, path), from: base, to: head }
   }
   const local = localVersion.value
   const checkout = usePreferences().checkouts.value[pr.repo]

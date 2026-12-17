@@ -1,5 +1,5 @@
 import { commentPlace, commentTarget, itemForGitHub, type CommentTarget } from '@core/agents/itemText'
-import type { CodeLines, CodeVersion } from '@core/agents/references'
+import type { CodeLines } from '@core/agents/references'
 import type { DraftRef, Item, Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
 import type { Draft } from '@core/drafts/drafts'
@@ -9,7 +9,7 @@ import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { useReports } from './useReports'
 import { useWorkspace } from './useWorkspace'
-import { changesIn, historyOf } from './workspace/history'
+import { changesIn, commitsOf } from './workspace/history'
 
 /** Items whose comment is being drafted, so pressing it again meanwhile doesn't draft a second one. */
 const drafting = new Set<string>()
@@ -42,26 +42,18 @@ async function draftReply(threadKey: string, text: string): Promise<DraftRef> {
   return draft
 }
 
-/** What the item was read at, or the PR as it is now if GitHub doesn't have that. */
-async function commentable(pr: PullRequest, code: CodeVersion | null): Promise<Pick<CodeVersion, 'base' | 'head'>> {
-  if (code && !code.snapshot) return code
-
-  const history = historyOf(pr.repo)
-  await history.ensure([pr.baseOid, pr.headOid])
-  return { base: await history.mergeBase(pr.baseOid, pr.headOid), head: pr.headOid }
-}
-
 async function draftComment(item: Item, path: string, lines: CodeLines | null, text: string): Promise<DraftRef> {
   const pr = prOf(item.prKey)
-  const { base, head } = await commentable(pr, item.code)
-  const files = await changesIn(pr.repo, { base, head })
+  // What the item was read at, or the PR as it is now if GitHub doesn't have that.
+  const commits = item.code && !item.code.snapshot ? item.code : await commitsOf(pr)
+  const files = await changesIn(pr.repo, commits)
   const file = files.find(file => file.path === path || (lines?.at === 'base' && file.previousPath === path))
   if (!file) throw new Error(`This PR doesn’t change ${path}, so it can’t go there.`)
 
   const place = lines ? commentPlace(lines, file.patch) : ({ subject: 'file' } as const)
   const { drafts, startNewComment } = useDrafts()
   // At the head its lines are in: the draft goes out against it if the PR moved on.
-  const key = await startNewComment(pr, file.path, place, text, head)
+  const key = await startNewComment(pr, file.path, place, text, commits.head)
   return drafts.value.get(key)!
 }
 
@@ -78,8 +70,9 @@ function startDraft(item: Item, target: CommentTarget): Promise<DraftRef> {
 }
 
 /**
- * Drafts a comment on what the item points at, or a reply to the comment it's about, and agrees. Nothing goes to
- * GitHub. Again, it opens the draft. Nothing for an item that points at neither.
+ * Drafts a comment on what the item points at, or a reply to the comment it's about, and agrees, unless the user
+ * answers it while the draft is made. Nothing goes to GitHub. Again, it opens the draft. Nothing for an item that points
+ * at neither.
  */
 async function commentOnPr(item: Item) {
   const { openDraft } = useDrafts()

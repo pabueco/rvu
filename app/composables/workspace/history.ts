@@ -3,6 +3,7 @@ import type { CodeLines, CodeVersion, LinesCode } from '@core/agents/references'
 import { fileLines } from '@core/domain/codeLocation'
 import { clipPatch, parseDiffHunk } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
+import type { PullRequest } from '@core/domain/types'
 import type { History } from '@core/views/threadChanges'
 import {
   gitDiff,
@@ -129,7 +130,14 @@ export function historyOf(repo: string): CheckoutHistory {
 
 type Commits = Pick<CodeVersion, 'base' | 'head'>
 
-/** What the PR changed, as of the commits an agent read. They're fetched first. */
+/** Where the PR parts from its base, and its head, which is what GitHub's diff compares. They're fetched first. */
+export async function commitsOf({ repo, baseOid, headOid }: PullRequest): Promise<Commits> {
+  const history = historyOf(repo)
+  await history.ensure([baseOid, headOid])
+  return { base: await history.mergeBase(baseOid, headOid), head: headOid }
+}
+
+/** What changed between the commits, which are fetched first. */
 export async function changesIn(repo: string, { base, head }: Commits): Promise<FileChange[]> {
   const history = historyOf(repo)
   await history.ensure([base, head])

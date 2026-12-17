@@ -1341,11 +1341,18 @@ describe('references', () => {
 
   it("a file Files doesn't list is only its path", async () => {
     const { app } = await openApp()
-    const unchanged = await mountReferences(app, [{ kind: 'file', path: 'other.ts' }], atH1)
-    const withoutCode = await mountReferences(app, [{ kind: 'file', path: 'a.ts' }], null)
-    const unreadable = await mountReferences(app, [{ kind: 'file', path: 'a.ts' }], { base: 'base', head: 'nowhere' })
+    const list = await mountReferences(app, [{ kind: 'file', path: 'other.ts' }], atH1)
 
-    expect([unchanged, withoutCode, unreadable].map(list => list.text())).toEqual(['[1]other.ts', '[1]a.ts', '[1]a.ts'])
-    for (const list of [unchanged, withoutCode, unreadable]) expect(list.find('button').exists()).toBe(false)
+    expect(list.text()).toBe('[1]other.ts')
+    expect(list.find('button').exists()).toBe(false)
+  })
+
+  it('so is any file while what the PR changes can’t be read', async () => {
+    const { app, world } = await openApp()
+    world.git.setHistory(CHECKOUT, { repo: 'o/r', parents: { base: [] }, diffs: {} })
+    const list = await mountReferences(app, [{ kind: 'file', path: 'a.ts' }], atH1)
+
+    expect(list.text()).toBe('[1]a.ts')
+    expect(list.find('button').exists()).toBe(false)
   })
 })

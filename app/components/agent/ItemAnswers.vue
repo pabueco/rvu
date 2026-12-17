@@ -11,6 +11,13 @@ const { answer, setNote } = useReports()
 const { draftOf, commentOnPr } = useItemActions()
 const attempt = useAttempt()
 
+// Its commits may have to be fetched first.
+const { busy, run } = useBusy<'comment'>()
+const startComment = () =>
+  run('comment', async () => {
+    await attempt(() => commentOnPr(props.item))
+  })
+
 const ANSWERS: { kind: ItemAnswer['kind']; label: string; shortcut: ShortcutId }[] = [
   { kind: 'agree', label: 'Agree', shortcut: 'agree' },
   { kind: 'done', label: 'Done', shortcut: 'markDone' },
@@ -64,7 +71,8 @@ onBeforeUnmount(saveNote)
           :color="comment.color"
           size="sm"
           variant="soft"
-          @click="attempt(() => commentOnPr(item))"
+          :loading="busy === 'comment'"
+          @click="startComment"
         />
       </AppTooltip>
       <AppTooltip v-for="each in answers" :key="each.kind" :text="each.label" :shortcut="each.shortcut">
