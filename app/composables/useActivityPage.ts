@@ -8,8 +8,8 @@ import {
 import { lineTarget, type ActivityComment, type ActivityLine } from '@core/views/activityLines'
 import { stepItem } from '@core/views/navigation'
 import { local, repos, selection, snapshots, viewer } from './workspace/state'
-import { openInPrView, openPr, openStack, select } from './workspace/navigation'
-import { findThread, policy, roleOf, stackLookup, stackViews } from './workspace/views'
+import { openPr, openStack, openThreadAt, select } from './workspace/navigation'
+import { policy, roleOf, stackLookup, stackViews } from './workspace/views'
 
 const MINUTE_MS = 60_000
 
@@ -97,13 +97,6 @@ const followedLines = computed(() => (flat.value ? page.value.days.flatMap(flatL
 
 /** What J, K and Enter move through: the followed PR's lines, else the entries. */
 const stops = computed<{ key: string }[]>(() => (flat.value ? followedLines.value : entries.value))
-
-/** Opens a thread at one message in PR view, or the PR itself when the thread is gone. */
-function openThreadAt(prKey: string, threadKey: string, messageId: string | undefined) {
-  const view = findThread(threadKey)
-  if (view) void openInPrView(view, { messageId })
-  else openPr(prKey)
-}
 
 function step(direction: 1 | -1) {
   const next = stepItem({ items: stops.value, keyOf: stop => stop.key, currentKey: cursor.value, lastIndex }, direction)

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { lineSpan } from '@core/domain/codeLocation'
-import type { ConvEvent, ThreadRecord } from '@core/domain/types'
+import type { ConvEvent } from '@core/domain/types'
 import { plural } from '@core/domain/words'
 import type { ActivityComment } from '@core/views/activityLines'
-import { THREAD_OUTCOME_BADGES } from '~/lib/badges'
+import { threadOutcomeBadge } from '~/lib/badges'
 
 // What someone said, in a quiet box under their line. A code comment, on its own line or in
 // a review, starts with where it is and what came of it. A long one folds as a long code block does.
@@ -12,13 +12,6 @@ defineEmits<{ open: [] }>()
 
 /** Past this many lines it folds, to its first 5 (see the styles). */
 const FOLD_AFTER_LINES = 8
-
-/** What came of the comment's thread. Resolving says more than the code having moved on. */
-function outcomeOf(thread: ThreadRecord) {
-  if (thread.isResolved) return THREAD_OUTCOME_BADGES.resolved
-  if (thread.isOutdated) return THREAD_OUTCOME_BADGES.outdated
-  return null
-}
 
 const header = computed(() => {
   const thread = props.comment?.thread
@@ -29,7 +22,7 @@ const header = computed(() => {
     path: thread.path,
     lines: lineSpan(thread.lineRange),
     replies: replies ? plural(replies, 'reply', 'replies') : null,
-    outcome: outcomeOf(thread),
+    outcome: threadOutcomeBadge(thread),
   }
 })
 

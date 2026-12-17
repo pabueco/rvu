@@ -14,7 +14,7 @@ import {
   resolveProvider,
   threadWebUrl,
 } from '@core/domain/prLinks'
-import type { PrProgress } from '@core/domain/prProgress'
+import { prProgress, type PrProgress } from '@core/domain/prProgress'
 import { titleParserFor } from '@core/domain/prTitle'
 import { deriveRole, isAuthor, type PrRole } from '@core/domain/roles'
 import { shownStackName } from '@core/domain/stackNames'
@@ -429,6 +429,22 @@ const progressByPr = computed(() => {
 export const currentProgress = computed<PrProgress | null>(() =>
   currentPr.value ? (progressByPr.value.get(currentPr.value.key) ?? null) : null,
 )
+
+/** A PR's progress as the lists show it, or worked out the same way for a PR that's in none. */
+export function progressOf(snapshot: PullSnapshot): PrProgress | null {
+  const listed = progressByPr.value.get(snapshot.pr.key)
+  if (listed !== undefined) return listed
+
+  const me = viewer.value
+  if (!me) return null
+  return prProgress(snapshot, {
+    viewer: me,
+    role: deriveRole(snapshot, me),
+    needsYou: 0,
+    reviewBots: reviewBots.value,
+    requireAllApprovals: requireAllApprovals.value,
+  })
+}
 
 export const prHeaderOf = (prKey: string): PrGroupHeader | null => {
   const pr = snapshots.value.get(prKey)?.pr

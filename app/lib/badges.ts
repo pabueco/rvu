@@ -3,8 +3,8 @@ import type { TurnStatus } from '@core/agents/conversation'
 import type { DismissReason } from '@core/agents/findings'
 import type { FitKind, PartKind } from '@core/agents/parts'
 import type { CommentStatus } from '@core/documents/comments'
-import type { PrState } from '@core/domain/prStatus'
-import type { CheckKind, ReviewVerdict } from '@core/domain/types'
+import type { PrState, ReviewStatus } from '@core/domain/prStatus'
+import type { CheckKind, CheckSummary, ReviewVerdict, ThreadRecord } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
 import type { FindingMark } from '@core/views/findingList'
 import type { StageRow } from '@core/views/syncProgress'
@@ -41,18 +41,39 @@ export const ACTIVITY_ACTION_TEXT: Partial<Record<ActivityLine['kind'], string>>
   closed: PR_STATE_BADGES.closed.text,
 }
 
-/** What came of a review comment's thread, as Activity's comment headers say it. */
+/** What came of a review comment's thread, as the headers of comments say it. */
 export const THREAD_OUTCOME_BADGES = {
   resolved: { icon: 'i-lucide-check', label: 'Resolved' },
   outdated: { icon: 'i-lucide-history', label: 'Outdated' },
 } as const satisfies Record<string, { icon: string; label: string }>
 
-/** The verdicts every place that shows a review says the same way. The rest stay beside their users. */
+/** What came of a comment's thread, or null while it's open and current. Resolved wins, as it says more. */
+export function threadOutcomeBadge(
+  thread: Pick<ThreadRecord, 'isResolved' | 'isOutdated'>,
+): { icon: string; label: string } | null {
+  if (thread.isResolved) return THREAD_OUTCOME_BADGES.resolved
+  if (thread.isOutdated) return THREAD_OUTCOME_BADGES.outdated
+  return null
+}
+
+/** The verdicts every place that shows a review says the same way. */
 export const REVIEW_BADGES = {
   approved: { icon: 'i-lucide-circle-check', color: 'success', text: 'text-success' },
   changes_requested: { icon: 'i-lucide-file-diff', color: 'caution', text: 'text-caution' },
   commented: { icon: 'i-lucide-message-square', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<string, Badge>
+
+/** Where a PR's reviews stand as a whole. */
+const REVIEW_STATUS_BADGES: Record<ReviewStatus, Badge> = {
+  approved: REVIEW_BADGES.approved,
+  changes_requested: REVIEW_BADGES.changes_requested,
+  review_required: { icon: 'i-lucide-eye', color: 'warning', text: 'text-warning' },
+  review_requested: { icon: 'i-lucide-eye', color: 'neutral', text: 'text-muted' },
+}
+
+/** Without a status, the only reviews there are comments. */
+export const reviewStatusBadge = (status: ReviewStatus | null): Badge =>
+  status ? REVIEW_STATUS_BADGES[status] : REVIEW_BADGES.commented
 
 export type ReviewStateBadge = Badge & { label: string }
 
@@ -111,6 +132,24 @@ export const CHECK_BADGES = {
   passed: { icon: 'i-lucide-circle-check', color: 'success', text: 'text-success' },
   skipped: { icon: 'i-lucide-circle-minus', color: 'neutral', text: 'text-dimmed' },
 } as const satisfies Record<CheckKind, Badge>
+
+const CHECK_KINDS: Record<CheckSummary['state'], CheckKind> = {
+  success: 'passed',
+  failure: 'failed',
+  cancelled: 'cancelled',
+  pending: 'running',
+  waiting: 'waiting',
+}
+
+/** A PR's checks as a whole. */
+export const checksBadge = (state: CheckSummary['state']): Badge => CHECK_BADGES[CHECK_KINDS[state]]
+
+export const CONFLICTS_BADGE = {
+  icon: 'i-lucide-git-merge-conflict',
+  color: 'error',
+  text: 'text-error',
+  label: 'Conflicts',
+} as const satisfies Badge & { label: string }
 
 export const DRAFT_BADGES = {
   held: { icon: 'i-lucide-pencil', color: 'draft', text: 'text-draft' },
