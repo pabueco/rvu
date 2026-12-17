@@ -1,9 +1,8 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
 import { isRunning } from '@core/actions/run'
-import { changedLines, numberedDiff, type ChangedLines } from '@core/agents/diff'
+import { numberedDiff } from '@core/agents/diff'
 import type { McpTool } from '@core/agents/mcp'
 import type { CodeVersion, Version } from '@core/agents/references'
-import type { RegionInput, RegionSource } from '@core/agents/regions'
 import type { FileChange } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import {
@@ -35,7 +34,6 @@ export interface RunSetup {
   base: string
   head: string
   files: FileChange[]
-  changed: ChangedLines
   /** The PR's description as rvu has it, for the prompt. */
   description: string | null
 }
@@ -178,7 +176,6 @@ async function setupIn(pr: PullRequest, { folder, own, code }: PreparedFolder): 
     base,
     head,
     files,
-    changed: changedLines(files),
     description: descriptionOf(pr.key),
   }
 }
@@ -289,23 +286,6 @@ async function fileAt(
   return historyOf(setup.pr.repo).fileText(at === 'base' ? setup.base : setup.head, path)
 }
 
-/** Each file the regions name, read once at the run's base or head. */
-async function readRegions(
-  setup: RunSetup,
-  regions: readonly RegionInput[],
-): Promise<(path: string, at: Version) => RegionSource> {
-  const keyOf = (path: string, at: Version) => `${at}:${path}`
-  const wanted = new Map(regions.map(({ path, at }) => [keyOf(path, at), { path, at }]))
-  const read = [...wanted].map(async ([key, { path, at }]) => [key, await fileAt(setup, path, at)] as const)
-  const texts = new Map(await Promise.all(read))
-
-  return (path, at) => ({
-    text: texts.get(keyOf(path, at)) ?? null,
-    commit: at === 'base' ? setup.base : setup.head,
-    changed: setup.changed[at].get(path) ?? new Set(),
-  })
-}
-
 async function onEnded({ runId, exitCode }: RunEnded) {
   const run = live.get(runId)
   if (!run) return
@@ -346,23 +326,14 @@ const closedPrs = computed(() =>
     .join(' '),
 )
 
-/** Keeps the run folders of every stored question, review and action run, and the one for outside. Deletes the rest. */
+/** Keeps the run folders of every stored question and action run, and the one for outside. Deletes the rest. */
 async function pruneRuns() {
   const { store } = services()
-  const [conversations, reviews, actionRuns] = await Promise.all([
-    store.listConversations(),
-    store.listReviews(),
-    store.listRuns(),
-  ])
+  const [conversations, actionRuns] = await Promise.all([store.listConversations(), store.listRuns()])
   const turns = conversations.flatMap(conversation => conversation.turns)
   const turnRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
 
-  await agentRunsPrune([
-    ...turnRuns,
-    ...reviews.map(review => review.runId),
-    ...actionRuns.map(run => run.id),
-    OUTSIDE_RUN,
-  ])
+  await agentRunsPrune([...turnRuns, ...actionRuns.map(run => run.id), OUTSIDE_RUN])
 }
 
 async function listen() {
@@ -393,6 +364,5 @@ export function useAgentRuns() {
     codeIn,
     runOutput: agentRunOutput,
     fileAt,
-    readRegions,
   }
 }

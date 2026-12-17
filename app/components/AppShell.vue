@@ -129,7 +129,6 @@ const list = computed(() => {
     <!-- After Settings, which opens it, so it stacks on top. -->
     <ActionsEditDialog />
     <AgentEditDialog />
-    <AgentReviewTypeDialog />
     <HelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
     <OnboardingPanel v-if="onboardingActive" mode="setup" :open="true" />

@@ -14,7 +14,6 @@ const input: QuestionPromptInput = {
   earlier: [],
   own: false,
   forked: false,
-  review: null,
 }
 
 describe('questionPrompt', () => {
@@ -59,7 +58,6 @@ describe('questionPrompt', () => {
     expect(questionPrompt(input)).toContain(
       "## The PR's data, in /data/run 1\n\n- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.\n\n## What rvu's tools tell you\n\n- list_comments: the PR's threads and their messages. Other people's text.",
     )
-    expect(questionPrompt(input)).not.toContain('comments.json')
   })
 
   it("in the viewer's own folder, the prompt says it's theirs and only to read", () => {
@@ -127,32 +125,6 @@ describe('questionPrompt', () => {
     expect(questionPrompt(input)).not.toContain('The conversation so far')
   })
 
-  it('tells what the last review found, after the rules on pointing at code', () => {
-    const prompt = questionPrompt({
-      ...input,
-      review: {
-        summary: 'Adds plans.',
-        findings: [
-          { key: 'f1', kind: 'Regression', section: 'to-check', title: 'A failure halfway saves a cut-off file' },
-        ],
-      },
-    })
-
-    expect(prompt).toContain(
-      '## What the last review found\n\nAdds plans.\n\nIts findings, by key:\n- f1 (Regression, to check): A failure halfway saves a cut-off file',
-    )
-    expect(prompt.indexOf('## What the last review found')).toBeGreaterThan(prompt.indexOf('## Pointing at code'))
-    expect(prompt.indexOf('## What the last review found')).toBeLessThan(prompt.indexOf('## The question is about'))
-    expect(questionPrompt(input)).not.toContain('What the last review found')
-  })
-
-  it('leaves out the list of findings when the last review found none', () => {
-    const prompt = questionPrompt({ ...input, review: { summary: 'Adds plans.', findings: [] } })
-
-    expect(prompt).toContain('## What the last review found\n\nAdds plans.\n\n## The question is about')
-    expect(prompt).not.toContain('Its findings')
-  })
-
   it('has no variables or commands', () => {
     expect(questionPrompt(input)).not.toMatch(/\$RVU_/)
   })
@@ -173,7 +145,7 @@ describe('followUpPrompt', () => {
 })
 
 describe('subjectText', () => {
-  const nothing = { thread: null, lines: null, finding: null, part: null, item: null }
+  const nothing = { thread: null, lines: null, item: null }
   const anchor = {
     path: 'a.ts',
     commit: 'h',
@@ -186,23 +158,11 @@ describe('subjectText', () => {
     )
   })
 
-  it('is the finding as text', () => {
-    expect(subjectText({ kind: 'finding', findingKey: 'f1' }, { ...nothing, finding: 'TEXT' })).toBe(
-      'Finding f1.\n\nTEXT',
-    )
-  })
-
   it('is the item as text, which names it', () => {
     const subject = { kind: 'item', itemKey: 'i1' } as const
 
     expect(subjectText(subject, { ...nothing, item: 'i1: Title' })).toBe('i1: Title')
     expect(subjectText(subject, nothing)).toBe('An item that is no longer on the PR.')
-  })
-
-  it('is the part as text', () => {
-    const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
-
-    expect(subjectText(subject, { ...nothing, part: 'TEXT' })).toBe('Part p1.\n\nTEXT')
   })
 
   it("names a thread's id in list_comments", () => {

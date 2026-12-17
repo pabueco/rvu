@@ -27,8 +27,6 @@ import {
   type Turn,
   type TurnRun,
 } from '@core/agents/conversation'
-import { findingForAgent, findingPlace } from '@core/agents/findingText'
-import { partForAgent } from '@core/agents/partText'
 import { refused, unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText, type SubjectContext } from '@core/agents/prompt'
 import type { Report } from '@core/agents/reports'
@@ -39,8 +37,6 @@ import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { answerReading } from './reportCalls'
-import { useAgentFindings } from './useAgentFindings'
-import { allReviews, useAgentReviews } from './useAgentReviews'
 import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
@@ -80,18 +76,6 @@ const find = (id: string) => conversations.value.find(conversation => conversati
 const conversationOfThread = (threadKey: string) =>
   conversations.value.find(({ subject }) => subject.kind === 'thread' && subject.threadKey === threadKey) ?? null
 
-/** A finding's one follow-up. */
-const followUpOf = (prKey: string, findingKey: string) =>
-  conversations.value.find(
-    ({ prKey: key, subject }) => key === prKey && subject.kind === 'finding' && subject.findingKey === findingKey,
-  ) ?? null
-
-/** A part's one conversation. Every map numbers its parts from p1, so the review tells them apart. */
-const conversationOfPart = (reviewId: string, partId: string) =>
-  conversations.value.find(
-    ({ subject }) => subject.kind === 'part' && subject.reviewId === reviewId && subject.partId === partId,
-  ) ?? null
-
 /** An item's one chat. */
 const chatOf = (prKey: string, itemKey: string) =>
   conversations.value.find(
@@ -101,9 +85,7 @@ const chatOf = (prKey: string, itemKey: string) =>
 /** The conversation a new message on this subject goes to, or null when it starts one. */
 function existingOf(prKey: string, subject: QuestionSubject): Conversation | null {
   if (subject.kind === 'thread') return conversationOfThread(subject.threadKey)
-  if (subject.kind === 'finding') return followUpOf(prKey, subject.findingKey)
   if (subject.kind === 'item') return chatOf(prKey, subject.itemKey)
-  if (subject.kind === 'part') return conversationOfPart(subject.reviewId, subject.partId)
   return null
 }
 
@@ -294,22 +276,17 @@ async function promptFor(
       question,
       earlier: plan.earlier,
       forked: plan.kind === 'fork',
-      review: useAgentReviews().reviewContextOf(prKey),
     })
 }
 
 async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup): Promise<SubjectContext> {
-  const nothing: SubjectContext = { thread: null, lines: null, finding: null, part: null, item: null }
+  const nothing: SubjectContext = { thread: null, lines: null, item: null }
 
   switch (subject.kind) {
     case 'thread':
       return { ...nothing, thread: useWorkspace().findThread(subject.threadKey) }
     case 'lines':
       return { ...nothing, lines: await linesOf(subject.anchor, setup) }
-    case 'finding':
-      return { ...nothing, finding: findingTextOf(prKey, subject.findingKey, setup) }
-    case 'part':
-      return { ...nothing, part: partTextOf(subject, setup) }
     case 'item':
       return { ...nothing, item: await itemTextOf(prKey, subject.itemKey, setup) }
   }
@@ -320,19 +297,6 @@ async function itemTextOf(prKey: string, itemKey: string, { pr }: RunSetup): Pro
   const { itemOf, textForAgent } = useReports()
   const item = itemOf(prKey, itemKey)
   return item && textForAgent(item, pr)
-}
-
-/** The finding as the prompt gives it, with no code: the agent has the checkout to read. Null once it's gone. */
-function findingTextOf(prKey: string, findingKey: string, { pr }: RunSetup): string | null {
-  const finding = useAgentFindings().findingOf(prKey, findingKey)
-  return finding && findingForAgent(finding, pr, () => null)
-}
-
-/** The part as the prompt gives it, from the review whose map it's in. Null once either is gone. */
-function partTextOf({ reviewId, partId }: { reviewId: string; partId: string }, { pr }: RunSetup): string | null {
-  const review = allReviews.value.find(({ id }) => id === reviewId)
-  const part = review?.parts.find(({ id }) => id === partId)
-  return review && part ? partForAgent(part, review, pr) : null
 }
 
 async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {
@@ -374,14 +338,9 @@ function notifyEnd(conversation: Conversation, turnId: string) {
   if (notification) notify(notification)
 }
 
-/** "a.ts:3", a part's or an item's title, or the PR's title for a thread not on code. */
+/** "a.ts:3", an item's title, or the PR's title for a thread not on code. */
 function placeOf({ subject, prKey }: Conversation): string {
   const { findThread, snapshots } = useWorkspace()
-  if (subject.kind === 'part') return subject.title
-  if (subject.kind === 'finding') {
-    const finding = useAgentFindings().findingOf(prKey, subject.findingKey)
-    if (finding) return findingPlace(finding)
-  }
   if (subject.kind === 'item') {
     const item = useReports().itemOf(prKey, subject.itemKey)
     if (item) return item.title
@@ -547,9 +506,7 @@ export function useAgentQuestions() {
     panel: shallowReadonly(panel),
     panelConversation,
     conversationOfThread,
-    followUpOf,
     chatOf,
-    conversationOfPart,
     blocker,
     ask,
     askAgain,

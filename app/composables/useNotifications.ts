@@ -16,7 +16,6 @@ import { NOTIFY_DEBOUNCE_MS } from '~/lib/time'
 import { notificationsPreference } from './preferences/settings'
 import { openOnAgentTab } from './agentSelection'
 import { openRun } from './useActionRuns'
-import { openReview } from './useAgentReviews'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
@@ -96,7 +95,6 @@ function openClicked(id: number | undefined) {
   void showMainWindow()
   if (target.kind === 'run') void openRun(target.runId)
   else if (target.kind === 'agent') openOnAgentTab(target.prKey, target.entry)
-  else if (target.kind === 'review') openReview(target.prKey, target.reviewId)
   else void useWorkspace().openFromOutside(target.kind === 'thread' ? target.threadKey : null)
 }
 

@@ -611,6 +611,10 @@ describe('a prompt in the background', () => {
     expect(moves(world)).toEqual([true, false])
     expect(world.agents.started[0]!.env.RVU_HEAD_SHA).toBe('h1')
 
+    // What it reports is about the head it reads.
+    await report(app, runId, 'report', aReport)
+    expect(app.reports(1)[0]!.code).toEqual(atHead('h1'))
+
     // Once neither is going, the next one moves it.
     world.agents.end(world.agents.started[0]!.runId, 0)
     await end(app, runId)

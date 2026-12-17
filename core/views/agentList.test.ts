@@ -64,11 +64,10 @@ describe('agentEntries', () => {
     expect(entry).toMatchObject({ kind: 'report', items: [{ key: 'i1' }, { key: 'i3' }] })
   })
 
-  it("leaves out an item's chat and a finding's follow-up", () => {
+  it("leaves out an item's chat", () => {
     const chat = conversation('i', at('10:00'), { kind: 'item', itemKey: 'i1' })
-    const followUp = conversation('f', at('10:00'), { kind: 'finding', findingKey: 'f1' })
 
-    expect(agentEntries([], [], [chat, followUp])).toEqual([])
+    expect(agentEntries([], [], [chat])).toEqual([])
   })
 })
 
@@ -180,11 +179,5 @@ describe('questionRow', () => {
       unread: true,
       at: at('10:02'),
     })
-  })
-
-  it('names a part by its title', () => {
-    const part: QuestionSubject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' }
-
-    expect(questionRow(conversation('p', at('10:00'), part), () => null).about).toBe('part: Moves the CSV helpers')
   })
 })

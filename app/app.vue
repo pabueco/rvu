@@ -18,7 +18,6 @@ if (!isPanel) {
   useMenuBar()
   useActionRuns()
   useAgentQuestions()
-  useAgentReviews()
   useEditor()
   useCodeDisplay()
   useWorktrees()

@@ -4,7 +4,6 @@ import type { CodeLines } from '@core/agents/references'
 import { lineSpan, pathWithLines, type LineSpan } from '@core/domain/codeLocation'
 import { previewOf } from '@core/domain/preview'
 import type { Actor } from '@core/domain/types'
-import { PART_ICONS } from '~/lib/badges'
 
 /** A question on the Agent tab: what it's about, quoted, then its conversation. */
 const props = defineProps<{ conversation: Conversation }>()
@@ -12,8 +11,6 @@ const props = defineProps<{ conversation: Conversation }>()
 const { remove, terminalSession } = useAgentQuestions()
 const { sessionItems } = useSessionActions()
 const { snapshots, findThread, openThread } = useWorkspace()
-const { shownMap, openPart } = useAgentParts()
-const { reviews } = useAgentReviews()
 const { openFileIn } = useFiles()
 const attempt = useAttempt()
 const copy = useCopy()
@@ -49,19 +46,18 @@ interface Open {
   run: () => void
 }
 
-/** What the question is about, quoted above it: a thread, lines of a file, or a part of the review's map. */
+/** What the question is about, quoted above it: a thread or lines of a file. */
 interface About {
   label: string
-  /** Before the label: a thread's author, or a part's group. */
-  mark?: { kind: 'avatar'; actor: Actor | null } | { kind: 'icon'; name: string }
+  /** Before the label: a thread's author, or null for a deleted account. */
+  author?: Actor | null
   /** "on" before a thread's path; lines have only theirs. */
   placeWord?: string
   place?: { path: string; lines: LineSpan | null }
-  title?: string
   text?: string
   /** The asked lines, drawn as they are. */
   code?: { lines: CodeLines; base: string; head: string }
-  open: Open | null
+  open: Open
 }
 
 const about = computed((): About | null => {
@@ -77,7 +73,7 @@ const about = computed((): About | null => {
       const { path, lineRange } = view.thread
       return {
         label: author?.login ?? 'ghost',
-        mark: { kind: 'avatar', actor: author },
+        author,
         placeWord: 'on',
         place: path ? { path, lines: lineSpan(lineRange) } : undefined,
         // Whole sentences, for the three lines it gets.
@@ -99,23 +95,6 @@ const about = computed((): About | null => {
       }
     }
 
-    case 'part': {
-      // Its group's icon, which turns neutral once its review is gone. It opens in Breakdown only while its map is
-      // the one shown there.
-      const review = reviews.value.find(({ id }) => id === subject.reviewId)
-      const found = review?.parts.find(({ id }) => id === subject.partId)
-      const shown = found && shownMap.value?.id === subject.reviewId
-      return {
-        label: 'Part',
-        mark: { kind: 'icon', name: found ? PART_ICONS[found.kind] : 'i-lucide-square-dashed' },
-        title: subject.title,
-        open: shown
-          ? { label: 'Open in Breakdown', run: () => openPart(prKey, subject.reviewId, subject.partId) }
-          : null,
-      }
-    }
-
-    case 'finding':
     case 'item':
       return null
   }
@@ -165,8 +144,7 @@ function copyPath(path: string, span: LineSpan | null) {
       <!-- Narrow, the button keeps only its icon, so the file's name stays readable. -->
       <AgentQuotedCard v-if="about" class="@container">
         <div class="flex items-center gap-1.5 text-sm">
-          <DetailMessageAvatar v-if="about.mark?.kind === 'avatar'" :actor="about.mark.actor" size="card" />
-          <UIcon v-else-if="about.mark" :name="about.mark.name" class="size-4 shrink-0 text-muted" />
+          <DetailMessageAvatar v-if="about.author !== undefined" :actor="about.author" size="card" />
           <span class="shrink-0 font-semibold text-toned">{{ about.label }}</span>
           <template v-if="about.place">
             <span v-if="about.placeWord" class="shrink-0 text-muted">{{ about.placeWord }}</span>
@@ -176,9 +154,8 @@ function copyPath(path: string, span: LineSpan | null) {
               @copy="copyPath(about.place.path, about.place.lines)"
             />
           </template>
-          <span v-if="about.title" class="min-w-0 truncate text-toned select-text">{{ about.title }}</span>
           <span class="flex-1" />
-          <AppTooltip v-if="about.open" :text="about.open.label">
+          <AppTooltip :text="about.open.label">
             <UButton
               :label="about.open.label"
               :aria-label="about.open.label"

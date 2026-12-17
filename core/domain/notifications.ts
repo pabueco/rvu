@@ -81,7 +81,6 @@ export type NotificationTarget =
   | { kind: 'inbox' }
   | { kind: 'run'; runId: string }
   | { kind: 'agent'; prKey: string; entry: AgentSelection }
-  | { kind: 'review'; prKey: string; reviewId: string }
 
 export interface NotificationContent {
   title: string

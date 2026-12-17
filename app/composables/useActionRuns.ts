@@ -28,7 +28,7 @@ import type { CodeVersion } from '@core/agents/references'
 import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
-import { entryPrKey, folderEntries, panelRuns, prNumberOf } from '@core/views/runList'
+import { folderRuns, panelRuns, prNumberOf } from '@core/views/runList'
 import { groupByStackAndPr } from '@core/views/threadGroups'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
@@ -45,7 +45,6 @@ import {
 import { nowIso } from '~/lib/time'
 import { actionsPreference, runPanelOpenPreference } from './preferences/settings'
 import { answerReporting } from './reportCalls'
-import { allReviews } from './useAgentReviews'
 import { useAgentRuns } from './useAgentRuns'
 import { useAttempt } from './useAttempt'
 import { notify } from './useNotifications'
@@ -175,26 +174,19 @@ const inActionsFolder = computed(() => {
   return selection.kind === 'folder' && selection.id === 'actions'
 })
 
-/** What the Actions folder lists, runs and reviews, as its filter has it. */
-const folderEntryList = computed(() => {
-  const { roleOf } = useWorkspace()
-  return folderEntries(runs.value, allReviews.value, folderFilters.value.actions, roleOf.value)
-})
+/** What the Actions folder lists, as its filter has it. */
+const folderRunList = computed(() => folderRuns(runs.value, folderFilters.value.actions, useWorkspace().roleOf.value))
 
 /** The same, by stack and PR, while the folder is grouped. */
-const folderEntryTree = computed(() => {
+const folderRunTree = computed(() => {
   const { stackOf } = useWorkspace()
   return folderViews.value.actions === 'grouped'
-    ? groupByStackAndPr(folderEntryList.value, entryPrKey, stackOf.value)
+    ? groupByStackAndPr(folderRunList.value, run => run.prKey, stackOf.value)
     : null
 })
 
-/** Runs and reviews at work, for the Actions row's spinner. A session waiting for the viewer isn't. */
-const busyCount = computed(
-  () =>
-    runs.value.filter(run => isBusy(run, states.value.get(run.id))).length +
-    allReviews.value.filter(review => review.status === 'running').length,
-)
+/** Runs at work, for the Actions row's spinner. A session waiting for the viewer isn't. */
+const busyCount = computed(() => runs.value.filter(run => isBusy(run, states.value.get(run.id))).length)
 
 const panelOpenFor = (prKey: string) => runPanelOpen.value || openedFor.value.has(prKey)
 
@@ -215,8 +207,8 @@ const shownRunId = computed(() => {
 /** The run in front of the viewer, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
-/** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs and reviews. */
-const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value, news.value))
+/** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
+const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, news.value))
 
 /** Whether the run can show where the viewer is: on its PR, or in the Actions folder. */
 const canShowHere = (run: ActionRun) => inActionsFolder.value || useWorkspace().currentPr.value?.key === run.prKey
@@ -365,7 +357,7 @@ async function load() {
   apply(reconciled)
   adoptStates(live)
 
-  // Before anything is saved: questions and reviews get their answers through this too, whether or not saving works.
+  // Before anything is saved: questions get their answers through this too, whether or not saving works.
   for (const { id, agent } of runs.value.filter(isRunning)) answerCallsOf(id, agent?.sessionId ?? null, answersOf(id))
   await listenToCalls()
 
@@ -511,8 +503,8 @@ export function useActionRuns() {
     news,
     hasNews: (run: ActionRun) => hasNews(run, news.value),
     currentPrRuns,
-    folderEntryList,
-    folderEntryTree,
+    folderRunList,
+    folderRunTree,
     busyCount,
     selectedRunId,
     openedFor,

@@ -1,9 +1,6 @@
 import type { CommandAction, PromptAction } from '@core/actions/action'
 import { startRun, type ActionRun, type NewRun } from '@core/actions/run'
-import type { Finding, ReviewPoint } from '@core/agents/findings'
-import type { Region } from '@core/agents/regions'
 import { newItem, newReport, type Item, type Report } from '@core/agents/reports'
-import { newReview, type Review } from '@core/agents/review'
 import { newDraft, type Draft } from '@core/drafts/drafts'
 import type { FileChange } from '@core/domain/prFiles'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '@core/domain/types'
@@ -180,78 +177,6 @@ export function onlyStack(snapshots: PullSnapshot[]): StackView {
   const stacks = buildStackViews({ repo: 'o/r', snapshots, viewer: stackViewer })
   if (stacks.length !== 1) throw new Error(`Expected one stack, got ${stacks.length}`)
   return stacks[0]!
-}
-
-/** Lines 20–21 of `server/export.ts` at the head `h1`, changed in the PR. */
-export function region(extra: Partial<Region> = {}): Region {
-  return {
-    path: 'server/export.ts',
-    at: 'head',
-    start: 20,
-    end: 21,
-    firstLine: 'x',
-    role: 'the change',
-    commit: 'h1',
-    changed: true,
-    ...extra,
-  }
-}
-
-/** Review `r1` of `o/r#1`, of type Thorough, running since 10:00, read at `b1..h1`. */
-export function review(extra: Partial<Review> = {}): Review {
-  return {
-    ...newReview({
-      id: 'r1',
-      prKey: 'o/r#1',
-      typeId: 't',
-      typeName: 'Thorough',
-      scope: 'findings',
-      agentId: 'a',
-      runId: 'run-r1',
-      sessionId: 's',
-      worktree: '/w',
-      own: false,
-      base: 'b1',
-      head: 'h1',
-      startedAt: '2026-12-12T10:00:00Z',
-    }),
-    ...extra,
-  }
-}
-
-/** Review `r1`, of type Thorough, read at `b1..h1`. */
-export function reviewPoint(extra: Partial<ReviewPoint> = {}): ReviewPoint {
-  return {
-    reviewId: 'r1',
-    typeName: 'Thorough',
-    base: 'b1',
-    head: 'h1',
-    own: false,
-    at: '2026-12-12T10:00:00Z',
-    ...extra,
-  }
-}
-
-/** Finding `f1` of `o/r#1`, to check, on `region()`. */
-export function finding(extra: Partial<Finding> = {}): Finding {
-  return {
-    prKey: 'o/r#1',
-    key: 'f1',
-    order: 1,
-    kind: 'Regression',
-    severity: 'medium',
-    title: 'Drops rows',
-    before: 'kept',
-    now: 'dropped',
-    regions: [region()],
-    howToCheck: 'run it',
-    unconfirmed: '',
-    threadKey: null,
-    found: reviewPoint(),
-    decision: null,
-    addressed: null,
-    ...extra,
-  }
 }
 
 /** Report `r1` of `o/r#1`, by run `run-1` in Claude Code's session `s1`, read at `b1..h1`, with nothing seen of it yet. */

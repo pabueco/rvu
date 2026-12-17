@@ -4,9 +4,7 @@ import { h } from 'vue'
 import type { ActionRun } from '@core/actions/run'
 import type { RunState } from '@core/actions/runState'
 import type { Conversation } from '@core/agents/conversation'
-import type { Finding } from '@core/agents/findings'
 import type { Item, Report } from '@core/agents/reports'
-import type { Review } from '@core/agents/review'
 import type { MentionableUser } from '@core/compose/editing'
 import type { DocumentComment, DocumentRound } from '@core/documents/comments'
 import type { DocumentEntry } from '@core/documents/documents'
@@ -21,10 +19,7 @@ import { agentSelection } from '~/composables/agentSelection'
 import { overrides as collapsed } from '~/composables/collapsed/overrides'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
-import { setFindings, useAgentFindings } from '~/composables/useAgentFindings'
-import { useAgentParts } from '~/composables/useAgentParts'
 import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
-import { setReviews } from '~/composables/useAgentReviews'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { resetCommentWriting } from '~/composables/useCommentWriting'
 import { resetDocumentComments } from '~/composables/useDocumentComments'
@@ -71,9 +66,6 @@ export interface WorkspaceSeed {
   runNews?: string[]
   /** Questions to agents, with their messages. */
   questions?: Conversation[]
-  /** Reviews by agents, and what they found. */
-  reviews?: Review[]
-  findings?: Finding[]
   /** Reports by agents, and their items. */
   reports?: Report[]
   items?: Item[]
@@ -109,7 +101,6 @@ export async function resetPreferences() {
     preferences.actionsPreference,
     preferences.defaultActionsAddedPreference,
     preferences.runPanelOpenPreference,
-    preferences.agentSegmentPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,
     preferences.stackNameStylePreference,
@@ -167,13 +158,9 @@ export function resetWorkspace() {
   resetPrActions()
   setQuestions([])
   useAgentQuestions().closePanel()
-  setReviews([])
-  setFindings([])
   setReports([], [])
   agentSelection.value = null
   collapsed.value = {}
-  useAgentFindings().selectedKey.value = null
-  useAgentParts().selectedPartId.value = null
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
   stackFiles.value = null
@@ -208,7 +195,6 @@ function closeDialogs() {
   dialogs.linkRuleEdit.value = null
   dialogs.actionEdit.value = null
   dialogs.agentEdit.value = null
-  dialogs.reviewTypeEdit.value = null
   dialogs.checkoutRequest.value = null
   dialogs.stopRunsRequest.value = null
   dialogs.confirmRequest.value = null
@@ -266,8 +252,6 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.runStates) useActionRuns().states.value = new Map(Object.entries(seed.runStates))
   if (seed.runNews) useActionRuns().news.value = new Set(seed.runNews)
   if (seed.questions) setQuestions(seed.questions)
-  if (seed.reviews) setReviews(seed.reviews)
-  if (seed.findings) setFindings(seed.findings)
   if (seed.reports || seed.items) {
     const { reports, items } = useReports()
     setReports(seed.reports ?? reports.value, seed.items ?? items.value)

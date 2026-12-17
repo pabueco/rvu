@@ -3,8 +3,6 @@ import { fenced, threadForAgent } from '../domain/threadForAgent'
 import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
 import type { QuestionSubject } from './conversation'
-import type { FindingSection } from './findings'
-import type { ReviewContext } from './review'
 
 export interface QuestionPromptInput {
   pr: PullRequest
@@ -19,8 +17,6 @@ export interface QuestionPromptInput {
   own: boolean
   /** The session is a fork of the one that reported the item asked about. */
   forked: boolean
-  /** What the PR's last review found, when it has been reviewed. */
-  review: ReviewContext | null
 }
 
 interface Where {
@@ -70,7 +66,7 @@ export function descriptionSection(description: string | null): string {
 }
 
 /** The file every run in the background gets. */
-export const DIFF_FILE = '- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.'
+const DIFF_FILE = '- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.'
 
 /** What's in the folder of a run in the background. */
 export const dataSection = (runDir: string): string => `## The PR's data, in ${runDir}\n\n${DIFF_FILE}`
@@ -87,23 +83,6 @@ A reference is lines of a file, a whole file, or a comment on the PR.
 - at: the version the numbers are from. head, unless you say base: for code the PR removes, and for how code was before.
 - Keep lines short, usually 3 to 20: rvu shows them under your answer.
 - A whole file: only its path. A comment: its id from list_comments, as comment.`
-
-const SECTION_LABELS: Record<FindingSection, string> = {
-  'to-check': 'to check',
-  agreed: 'agreed',
-  addressed: 'addressed',
-  dismissed: 'dismissed',
-}
-
-function reviewSection({ summary, findings }: ReviewContext): string {
-  const list = findings.map(
-    ({ key, kind, section, title }) => `- ${key} (${kind}, ${SECTION_LABELS[section]}): ${title}`,
-  )
-
-  return ['## What the last review found', summary, list.length > 0 ? `Its findings, by key:\n${list.join('\n')}` : '']
-    .filter(part => part !== '')
-    .join('\n\n')
-}
 
 const HEARD =
   "They read your answer in rvu, a desktop app for reviewing pull requests, and see only what you send with rvu's answer tool."
@@ -127,7 +106,6 @@ export function questionPrompt({
   earlier,
   own,
   forked,
-  review,
 }: QuestionPromptInput): string {
   const conversation = earlier.map(
     message => `The developer asked:\n${message.question}\n\nYou answered:\n${message.answer}`,
@@ -143,7 +121,6 @@ export function questionPrompt({
 - Read the code before you answer. Back each statement about the code with a reference, and refer to references in the text as [1], [2] in the order you list them, right after the statement they back.
 - Keep it short: a few sentences and the references that matter.`,
     POINTING_SECTION,
-    ...(review ? [reviewSection(review)] : []),
     `## The question is about\n\n${subject}`,
     ...(earlier.length ? [`## The conversation so far\n\n${conversation.join('\n\n')}`] : []),
     `## The question\n\n${question}`,
@@ -174,25 +151,14 @@ export function followUpPrompt({
 export interface SubjectContext {
   thread: ThreadView | null
   lines: string | null
-  finding: string | null
-  part: string | null
   item: string | null
 }
 
 /**
- * What the question is about, for the prompt: threadForAgent, the finding as findingForAgent writes it, the
- * part as partForAgent does, the item as itemForAgent does, or the lines with their text.
+ * What the question is about, for the prompt: threadForAgent, the item as itemForAgent writes it, or the lines
+ * with their text.
  */
 export function subjectText(subject: QuestionSubject, context: SubjectContext): string {
-  if (subject.kind === 'finding') {
-    return context.finding
-      ? `Finding ${subject.findingKey}.\n\n${context.finding}`
-      : 'A finding that is no longer on the PR.'
-  }
-  if (subject.kind === 'part') {
-    return context.part ? `Part ${subject.partId}.\n\n${context.part}` : 'A part that is no longer on the PR.'
-  }
-
   if (subject.kind === 'item') return context.item ?? 'An item that is no longer on the PR.'
 
   if (subject.kind === 'thread') {

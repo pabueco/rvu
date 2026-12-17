@@ -69,7 +69,7 @@ export function itemPlace({ references }: Pick<Item, 'references'>): string | nu
   return file ? fileName(file.path) : null
 }
 
-export const asSentence = (title: string): string => (/[.!?]$/.test(title) ? title : `${title}.`)
+const asSentence = (title: string): string => (/[.!?]$/.test(title) ? title : `${title}.`)
 
 /** The title as a sentence, then the text with the places it points at: Comment on the PR's text. */
 export const itemForGitHub = (item: Item): string => `${asSentence(item.title)}\n\n${answerForGitHub(item)}`

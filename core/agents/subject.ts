@@ -4,11 +4,11 @@ import type { ThreadRecord } from '../domain/types'
 import type { QuestionSubject } from './conversation'
 
 /**
- * 'plans.ts:12', the file's name and the first line; null for a thread not on code. A finding's is
- * findingPlace's, and a part and an item have their titles instead.
+ * 'plans.ts:12', the file's name and the first line; null for a thread not on code. An item has its title
+ * instead.
  */
 export function subjectPlace(subject: QuestionSubject, thread: ThreadRecord | null): string | null {
-  if (subject.kind === 'finding' || subject.kind === 'part' || subject.kind === 'item') return null
+  if (subject.kind === 'item') return null
 
   if (subject.kind === 'lines') {
     const { path, place } = subject.anchor
@@ -23,11 +23,9 @@ export function subjectPlace(subject: QuestionSubject, thread: ThreadRecord | nu
   return pathWithLines(fileName(thread.path), span && { start: span.start, end: span.start })
 }
 
-/** "coderabbit's thread · plans.ts:12", "lines stream.ts:2", "part: Moves the CSV helpers". */
+/** "coderabbit's thread · plans.ts:12", "lines stream.ts:2", "item i3". */
 export function subjectLabel(subject: QuestionSubject, thread: ThreadView | null): string {
-  if (subject.kind === 'finding') return 'a finding'
   if (subject.kind === 'item') return `item ${subject.itemKey}`
-  if (subject.kind === 'part') return `part: ${subject.title}`
   if (subject.kind === 'lines') return `lines ${subjectPlace(subject, null)}`
 
   const author = thread?.messages[0]?.actor?.login

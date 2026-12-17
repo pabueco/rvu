@@ -131,13 +131,3 @@ export const openInTerminalQuestion = prConversation('q-open', answeredOnThread.
     error: 'This session is open in the terminal. Go on there, or quit it first.',
   },
 ])
-
-/** A follow-up on finding f1, asked after jonas pushed, and answered with the code that fixes it. */
-export const findingFollowUp = prConversation('q-follow-up', { kind: 'finding', findingKey: 'f1' }, [
-  answeredTurn(
-    runningTurn('t-follow-up', 'jonas pushed again. Does it fix this?', 6),
-    'Not yet. The rows are still read in full before the response starts, so a failing query still answers 500, but a failure while sending still cuts the file off.',
-    [{ kind: 'lines', ...changedLines, start: 16, end: 17 }],
-    5,
-  ),
-])

@@ -1,7 +1,7 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, agents, reviewTypes } from '../../../.storybook/fixtures'
+import { API, WEB, agents } from '../../../.storybook/fixtures'
 import { withWorkspace } from '../../../.storybook/workspace'
-import { agentsPreference, defaultAgentPreference, reviewTypesPreference } from '~/composables/preferences/settings'
+import { agentsPreference, defaultAgentPreference } from '~/composables/preferences/settings'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import Dialog from './Dialog.vue'
 
@@ -25,7 +25,6 @@ export const WithPresets = meta.story({
       setup: () => {
         void agentsPreference.set(agents)
         void defaultAgentPreference.set(agents[1]!.id)
-        void reviewTypesPreference.set(reviewTypes)
       },
     }),
   ],

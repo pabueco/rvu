@@ -1,14 +1,11 @@
 import { isRunning, type NewRun } from '@core/actions/run'
 import { continuedBy, sessionCommand, type TerminalSession } from '@core/actions/session'
-import type { Finding } from '@core/agents/findings'
 import type { Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
 import { CONTINUE_ICON, SHOW_SESSION_ICON } from '~/lib/badges'
 import { useActionRuns } from './useActionRuns'
-import { useAgentFindings } from './useAgentFindings'
 import { useAgentQuestions } from './useAgentQuestions'
-import { useAgentReviews } from './useAgentReviews'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
@@ -33,8 +30,6 @@ export function useSessionActions() {
   const { isWorkingIn } = useAgentQuestions()
   const { confirm } = useAppDialogs()
   const toast = useToast()
-  const { terminalSession } = useAgentReviews()
-  const { agreeWith } = useAgentFindings()
   const copy = useCopy()
   const attempt = useAttempt()
 
@@ -142,11 +137,5 @@ export function useSessionActions() {
     return { label: 'Continue in terminal', icon: CONTINUE_ICON, onSelect: () => void continueSession(session) }
   }
 
-  /** Continues the session of the finding's review, and agrees once it goes on. */
-  async function continueInTerminal(finding: Finding) {
-    const session = terminalSession(finding.found.reviewId)
-    if (session && (await continueSession(session))) await agreeWith(finding, null)
-  }
-
-  return { sessionItems, reportSession, copySessionCommand, continueSession, continueInTerminal }
+  return { sessionItems, reportSession, copySessionCommand, continueSession }
 }

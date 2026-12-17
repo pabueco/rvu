@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
- * Under a thread's messages: what the agent said about it, which only the viewer sees. The line opens
- * it; without a button, a chevron says so.
+ * Under a thread's messages: what the agent said about it, which only the viewer sees. The line opens it.
  */
-defineProps<{ icon: string; lead: string; text: string; button?: string }>()
+defineProps<{ icon: string; lead: string; text: string; button: string }>()
 const emit = defineEmits<{ open: []; button: [] }>()
 </script>
 
@@ -18,10 +17,8 @@ const emit = defineEmits<{ open: []; button: [] }>()
           <span>{{ text }}</span>
         </template>
       </span>
-      <UIcon v-if="!button" name="i-lucide-chevron-right" class="me-1.5 size-4 shrink-0" />
     </button>
     <UButton
-      v-if="button"
       :label="button"
       icon="i-lucide-arrow-right"
       size="sm"

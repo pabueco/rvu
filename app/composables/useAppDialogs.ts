@@ -1,7 +1,6 @@
 import type { Action } from '@core/actions/action'
 import type { StartOptions } from '@core/actions/run'
 import type { Agent } from '@core/agents/agent'
-import type { ReviewType } from '@core/agents/reviewType'
 import type { RuleDraft } from '@core/domain/commentLinks'
 import type { PullRequest } from '@core/domain/types'
 
@@ -59,8 +58,6 @@ const linkRuleEdit = shallowRef<{ draft: RuleDraft; ruleId: string | null } | nu
 const actionEdit = shallowRef<{ action: Action | null } | null>(null)
 /** An agent being made, or changed when there is one. */
 const agentEdit = shallowRef<{ agent: Agent | null } | null>(null)
-/** A review type being made, or changed when there is one. */
-const reviewTypeEdit = shallowRef<{ type: ReviewType | null } | null>(null)
 const checkoutRequest = shallowRef<CheckoutRequest | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
 const confirmRequest = shallowRef<ConfirmRequest | null>(null)
@@ -96,7 +93,6 @@ export function useAppDialogs() {
     linkRuleEdit,
     actionEdit,
     agentEdit,
-    reviewTypeEdit,
     checkoutRequest,
     stopRunsRequest,
     confirmRequest,

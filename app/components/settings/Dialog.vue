@@ -82,7 +82,7 @@ const groups = computed<{ label?: string; panes: PaneEntry[] }[]>(() => [
         id: 'agents',
         label: 'Agents',
         icon: 'i-lucide-bot',
-        description: 'Commands that answer your questions, review PRs and run your prompts.',
+        description: 'Commands that answer your questions and run your prompts.',
         count: agents.value.length,
       },
     ],

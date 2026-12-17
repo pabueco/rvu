@@ -12,7 +12,7 @@ import {
   type Report,
 } from '@core/agents/reports'
 import { parseDone, parseItem, parseReport, reportsText } from '@core/agents/reportTools'
-import { commentsText } from '@core/agents/runFolder'
+import { commentsText } from '@core/agents/commentsText'
 import { nowIso } from '~/lib/time'
 import { useReports } from './useReports'
 import { useWorkspace } from './useWorkspace'

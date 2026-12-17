@@ -3,9 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
 import { newComment, sentInRound, type DocumentComment } from '../../core/documents/comments'
 import { withOpened, type DocumentEntry } from '../../core/documents/documents'
-import type { Finding } from '../../core/agents/findings'
-import type { Review } from '../../core/agents/review'
-import { item, newRun, report, review as reviewOf } from '../../core/testing/builders'
+import { item, newRun, report } from '../../core/testing/builders'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
@@ -85,6 +83,15 @@ const documentComment = (documentId: string, id: string): DocumentComment =>
     now: '2026-12-14T11:00:00Z',
   })
 
+/** A database as it was before the migration with this statement ran. */
+async function databaseBefore(statement: string) {
+  const db = nodeDb()
+  const version = MIGRATIONS.findIndex(statements => statements.some(sql => sql.includes(statement)))
+  for (const statements of MIGRATIONS.slice(0, version)) await db.batch(statements.map(sql => ({ sql })))
+  await db.batch([{ sql: `PRAGMA user_version = ${version}` }])
+  return db
+}
+
 describe('migrations', () => {
   it('reaches the latest schema and records it', async () => {
     const db = nodeDb()
@@ -112,6 +119,47 @@ describe('migrations', () => {
     await migrate(db)
 
     expect((await new SqliteStore(db).loadLocalState()).overrides).toEqual({ T: { state: 'done', at: 't1' } })
+  })
+
+  it('deletes reviews, findings and the questions about them, and keeps the other questions', async () => {
+    const db = await databaseBefore('DROP TABLE agent_review')
+    const lines = { subject: 'lines', side: 'new', startSide: 'new', start: 1, end: 2 }
+    const region = { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'x', role: 'r', commit: 'h', changed: true }
+    const question = (id: string, subject: { kind: string; [field: string]: unknown }) => {
+      const answer = { text: 'because', regions: [region], at: '2026-12-01T10:05:00Z' }
+      const turn = { ...newTurn(`${id}-t`, 'why?', '2026-12-01T10:00:00Z'), answer }
+      const data = { id, prKey: 'o/r#1', subject, createdAt: turn.askedAt, readAt: null, turns: [turn] }
+      return {
+        sql: 'INSERT INTO agent_conversation (id, pr_key, data) VALUES (?, ?, ?)',
+        params: [id, 'o/r#1', JSON.stringify(data)],
+      }
+    }
+    await db.batch([
+      { sql: `INSERT INTO agent_review (id, pr_key, data) VALUES ('r1', 'o/r#1', '{}')` },
+      { sql: `INSERT INTO agent_finding (pr_key, key, data) VALUES ('o/r#1', 'f1', '{}')` },
+      question('thread', { kind: 'thread', threadKey: 'o/r#1:t:finding' }),
+      question('lines', { kind: 'lines', anchor: { path: 'a.ts', place: lines, commit: 'h' } }),
+      question('item', { kind: 'item', itemKey: 'i1' }),
+      question('finding', { kind: 'finding', findingKey: 'f1' }),
+      question('part', { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the helpers' }),
+      { sql: `INSERT INTO setting (key, value) VALUES ('reviewTypes', '[]')` },
+      { sql: `INSERT INTO setting (key, value) VALUES ('agentSegment', '"findings"')` },
+      { sql: `INSERT INTO setting (key, value) VALUES ('reviewBots', '["coderabbitai"]')` },
+    ])
+
+    await migrate(db)
+
+    const tables = await db.select(`SELECT name FROM sqlite_master WHERE name IN ('agent_review', 'agent_finding')`)
+    expect(tables).toEqual([])
+
+    const kept = await new SqliteStore(db).listConversations()
+    expect(kept.map(({ id }) => id)).toEqual(['thread', 'lines', 'item'])
+    for (const { turns } of kept) {
+      expect(turns[0]!.answer!.references).toEqual([{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }])
+    }
+
+    const settings = await db.select(`SELECT key FROM setting WHERE key != 'cache_version'`)
+    expect(settings.map(({ key }) => key)).toEqual(['reviewBots'])
   })
 
   it('wipes the cache on a new cache version but keeps local state', async () => {
@@ -399,85 +447,6 @@ describe('SqliteStore', () => {
     })
   })
 
-  describe('reviews and findings', () => {
-    const review = (id: string, prKey: string, summary = ''): Review =>
-      reviewOf({ id, prKey, typeName: 'Default', runId: `${id}-run`, finished: { summary, notCovered: '' } })
-
-    const finding = (prKey: string, key: string, title = 'Drops rows'): Finding => ({
-      prKey,
-      key,
-      order: 1,
-      kind: 'Regression',
-      severity: 'medium',
-      title,
-      before: 'kept',
-      now: 'dropped',
-      regions: [],
-      howToCheck: 'run it',
-      unconfirmed: '',
-      threadKey: null,
-      found: { reviewId: 'r1', typeName: 'Default', base: 'b1', head: 'h1', own: false, at: '2026-12-12T10:00:00Z' },
-      decision: null,
-      addressed: null,
-    })
-
-    it('a review and a finding round-trip, and saving again replaces them', async () => {
-      const savedReview = review('r1', 'o/r#1', 'first')
-      const savedFinding = finding('o/r#1', 'f1')
-      await store.saveReview(savedReview)
-      await store.saveFinding(savedFinding)
-
-      expect(await store.listReviews()).toEqual([savedReview])
-      expect(await store.listFindings()).toEqual([savedFinding])
-
-      await store.saveReview(review('r1', 'o/r#1', 'second'))
-      await store.saveFinding(finding('o/r#1', 'f1', 'Other title'))
-
-      expect((await store.listReviews()).map(r => r.finished?.summary)).toEqual(['second'])
-      expect((await store.listFindings()).map(f => f.title)).toEqual(['Other title'])
-    })
-
-    it('a review saved with parts and a map reads back equal', async () => {
-      const mapped = { uncovered: [{ path: 'a.ts', at: 'head' as const, start: 3, end: 4 }], generated: ['lock.json'] }
-      const withMap: Review = { ...review('r1', 'o/r#1'), scope: 'map', parts: [], mapped }
-      await store.saveReview(withMap)
-
-      expect(await store.listReviews()).toEqual([withMap])
-    })
-
-    it('keeps findings with the same key on different PRs apart', async () => {
-      await store.saveFinding(finding('o/r#1', 'f1'))
-      await store.saveFinding(finding('o/r#2', 'f1'))
-
-      expect((await store.listFindings()).map(f => f.prKey).sort()).toEqual(['o/r#1', 'o/r#2'])
-    })
-
-    it('removing a repo removes its reviews and findings', async () => {
-      await store.saveReview(review('r1', 'o/r#1'))
-      await store.saveReview(review('r2', 'o/s#1'))
-      await store.saveFinding(finding('o/r#1', 'f1'))
-      await store.saveFinding(finding('o/s#1', 'f1'))
-
-      await store.removeRepo('o/r')
-
-      expect((await store.listReviews()).map(r => r.id)).toEqual(['r2'])
-      expect((await store.listFindings()).map(f => f.prKey)).toEqual(['o/s#1'])
-    })
-
-    it('pruning a closed PR removes its reviews and findings', async () => {
-      await store.putSnapshots([closedSnapshot(1), closedSnapshot(2)])
-      await store.saveReview(review('r1', 'o/r#1'))
-      await store.saveReview(review('r2', 'o/r#3'))
-      await store.saveFinding(finding('o/r#1', 'f1'))
-      await store.saveFinding(finding('o/r#3', 'f1'))
-
-      await store.pruneClosed('2026-06-01')
-
-      expect((await store.listReviews()).map(r => r.id)).toEqual(['r2'])
-      expect((await store.listFindings()).map(f => f.prKey)).toEqual(['o/r#3'])
-    })
-  })
-
   describe('reports and items', () => {
     const keysOf = (records: { prKey: string; key: string }[]) => records.map(({ prKey, key }) => `${prKey} ${key}`)
 
@@ -635,13 +604,8 @@ describe('SqliteStore', () => {
   })
 
   it('reads a run saved before runs kept their input', async () => {
-    const db = nodeDb()
-    const before = MIGRATIONS.findIndex(statements =>
-      statements.some(sql => sql.includes('action_run ADD COLUMN input')),
-    )
-    for (const statements of MIGRATIONS.slice(0, before)) await db.batch(statements.map(sql => ({ sql })))
+    const db = await databaseBefore('action_run ADD COLUMN input')
     await db.batch([
-      { sql: `PRAGMA user_version = ${before}` },
       {
         sql: `INSERT INTO action_run (id, action_id, action_name, command, mode, pr_key, pr_title, started_at, dismissed)
               VALUES ('r1', 'a', 'Dev', 'pnpm dev', 'interactive', 'o/r#1', 'T', '2026-11-09T10:00:00Z', 0)`,

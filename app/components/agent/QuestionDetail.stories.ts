@@ -5,10 +5,7 @@ import {
   agentWithoutTerminal,
   agents,
   fileTexts,
-  mapWithMove,
-  moveTexts,
   openInTerminalQuestion,
-  partQuestion,
   prs,
   questions,
   questionsHistory,
@@ -60,13 +57,5 @@ export const WithoutTerminalCommand = meta.story({
       questions: [questions.answeredOnLines],
       setup: () => void agentsPreference.set([agentWithoutTerminal]),
     }),
-  ],
-})
-
-/** A question about Breakdown's moved helpers, whose map is the one shown, so it opens there. */
-export const AboutAPart = meta.story({
-  args: { conversation: partQuestion },
-  decorators: [
-    withWorkspace({ questions: [partQuestion], reviews: [mapWithMove], files: { ...fileTexts, ...moveTexts } }),
   ],
 })

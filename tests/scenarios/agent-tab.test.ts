@@ -324,6 +324,16 @@ describe('Comment on the PR', () => {
     expect(app.newComments(1, 'a.ts')).toEqual([{ place: onLine3, body: text, commit: 'h1' }])
   })
 
+  it("after a push, is written on the head the item's lines are from", async () => {
+    const { app, world } = await openTab()
+    world.github.push('o/r#1', 'h2')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.newComments(1, 'a.ts')).toEqual([{ place: onLine3, body: text, commit: 'h1' }])
+  })
+
   it("goes on the whole file when its lines aren't in the PR's diff", async () => {
     const elsewhere = { ...around, start: 40, end: 42 }
     const { app } = await openTab([

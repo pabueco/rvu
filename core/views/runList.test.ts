@@ -1,26 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { endRun, startRun, type ActionRun } from '../actions/run'
-import type { Part } from '../agents/parts'
-import { endReview, interruptReview, withFinish, type Review } from '../agents/review'
-import { newRun, review as reviewOf } from '../testing/builders'
+import { newRun } from '../testing/builders'
 import type { PrRole } from '../domain/roles'
-import {
-  entryRoleCounts,
-  folderEntries,
-  formatElapsed,
-  panelRuns,
-  prNumberOf,
-  reviewCard,
-  runCard,
-  sessionLine,
-  type FolderEntry,
-} from './runList'
+import { folderRuns, formatElapsed, panelRuns, prNumberOf, runCard, runRoleCounts, sessionLine } from './runList'
 
 const at = (minute: number) => `2026-11-09T10:${String(minute).padStart(2, '0')}:00.000Z`
 const run = (id: string, prKey: string, minute: number): ActionRun =>
   startRun(newRun({ actionName: 'Run tests', prKey, prTitle: 'T' }), id, at(minute))
-const review = (id: string, prKey: string, minute: number): Review =>
-  reviewOf({ id, prKey, runId: `run-${id}`, base: 'b', head: 'h', startedAt: at(minute) })
 
 describe('panelRuns', () => {
   it("lists the PR's runs that aren't dismissed, newest first", () => {
@@ -87,86 +73,23 @@ describe('runCard', () => {
   })
 })
 
-describe('folderEntries and entryRoleCounts', () => {
+describe('folderRuns and runRoleCounts', () => {
   const roles: Record<string, PrRole> = { m: 'mine', r: 'reviewing', o: 'other' }
   const roleOf = (prKey: string) => roles[prKey]!
   const runs = [run('a', 'm', 1), run('b', 'r', 3), { ...run('c', 'm', 2), dismissed: true }, run('d', 'o', 4)]
-  const reviews = [review('x', 'm', 5), review('y', 'r', 0)]
-  const ids = (entries: FolderEntry[]) => entries.map(entry => (entry.kind === 'run' ? entry.run.id : entry.review.id))
+  const ids = (listed: ActionRun[]) => listed.map(({ id }) => id)
 
   it('keeps every run, dismissed or not, newest first', () => {
-    expect(ids(folderEntries(runs, [], 'all', roleOf))).toEqual(['d', 'b', 'c', 'a'])
+    expect(ids(folderRuns(runs, 'all', roleOf))).toEqual(['d', 'b', 'c', 'a'])
   })
 
-  it('reviews list with runs, newest first, filtered by role', () => {
-    expect(ids(folderEntries(runs, reviews, 'all', roleOf))).toEqual(['x', 'd', 'b', 'c', 'a', 'y'])
-    expect(ids(folderEntries(runs, reviews, 'mine', roleOf))).toEqual(['x', 'c', 'a'])
-    expect(folderEntries(runs, reviews, 'reviewing', roleOf).map(entry => entry.kind)).toEqual(['run', 'review'])
+  it('filters by role', () => {
+    expect(ids(folderRuns(runs, 'mine', roleOf))).toEqual(['c', 'a'])
+    expect(ids(folderRuns(runs, 'reviewing', roleOf))).toEqual(['b'])
   })
 
-  it('counts each tab, reviews included', () => {
-    expect(entryRoleCounts(runs, reviews, roleOf)).toEqual({ all: 6, mine: 3, reviewing: 2 })
-  })
-})
-
-describe('reviewCard', () => {
-  const now = new Date(at(10)).getTime()
-
-  it('counts up while running, as a run does', () => {
-    expect(reviewCard(review('r', 'p', 9), 0, now)).toEqual({
-      status: 'running',
-      name: 'Review · Thorough',
-      detail: null,
-      message: null,
-      time: '1:00',
-      unread: false,
-    })
-  })
-
-  it('reviewCard says what a done review left to check', () => {
-    const done = endReview(
-      withFinish(review('r', 'p', 1), { summary: 'S', notCovered: '' }),
-      { exitCode: 0, stopped: false },
-      at(5),
-    )
-
-    expect(reviewCard(done, 3, now)).toEqual({
-      status: 'succeeded',
-      name: 'Review · Thorough',
-      detail: '3 findings to check',
-      message: null,
-      time: '5m',
-      unread: true,
-    })
-    expect(reviewCard(done, 1, now).detail).toBe('1 finding to check')
-    expect(reviewCard(done, 0, now).detail).toBe('nothing to check')
-  })
-
-  it("says a done map review's parts", () => {
-    const part: Part = { id: 'p1', kind: 'unmentioned', title: 'T', summary: '', changes: [], moves: [] }
-    const map = endReview(
-      withFinish(
-        { ...review('r', 'p', 1), scope: 'map', parts: [part, { ...part, id: 'p2' }] },
-        { summary: 'S', notCovered: '' },
-      ),
-      { exitCode: 0, stopped: false },
-      at(5),
-    )
-
-    expect(reviewCard(map, 0, now).detail).toBe('2 parts')
-  })
-
-  it('says a failed review stopped without finishing; stopped and interrupted ones say nothing more', () => {
-    const ended = (stopped: boolean) => endReview(review('r', 'p', 1), { exitCode: 1, stopped }, at(5))
-
-    expect(reviewCard(ended(false), 2, now)).toMatchObject({ status: 'failed', detail: 'stopped without finishing' })
-    expect(reviewCard(ended(true), 2, now)).toMatchObject({ status: 'cancelled', detail: null })
-    expect(reviewCard(interruptReview(review('r', 'p', 1), at(5)), 2, now)).toMatchObject({
-      status: 'interrupted',
-      detail: null,
-      time: '5m',
-      unread: false,
-    })
+  it('counts each tab', () => {
+    expect(runRoleCounts(runs, roleOf)).toEqual({ all: 4, mine: 2, reviewing: 1 })
   })
 })
 

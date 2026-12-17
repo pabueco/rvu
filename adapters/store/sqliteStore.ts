@@ -1,9 +1,7 @@
 import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
 import { storedConversation, type Conversation } from '../../core/agents/conversation'
-import type { Finding } from '../../core/agents/findings'
 import type { Item, Report } from '../../core/agents/reports'
-import type { Review } from '../../core/agents/review'
 import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
@@ -17,16 +15,7 @@ import type { Db, SqlValue, Statement } from './db'
 const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null : String(v))
 
 /** What belongs to a PR and goes with it. */
-const PR_TABLES = [
-  'file_seen',
-  'seen_head',
-  'agent_conversation',
-  'agent_review',
-  'agent_finding',
-  'agent_report',
-  'agent_item',
-  'agent_used_key',
-]
+const PR_TABLES = ['file_seen', 'seen_head', 'agent_conversation', 'agent_report', 'agent_item', 'agent_used_key']
 
 /** What a run was given, and whether it reported. */
 type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items' | 'code' | 'reported'>
@@ -466,34 +455,6 @@ export class SqliteStore implements Store {
       },
       saveDocument(document),
       ...sent.map(saveDocumentComment),
-    ])
-  }
-
-  async listReviews(): Promise<Review[]> {
-    const rows = await this.db.select('SELECT data FROM agent_review')
-    return rows.map(r => JSON.parse(String(r.data)) as Review)
-  }
-
-  async saveReview(review: Review) {
-    await this.db.batch([
-      {
-        sql: 'INSERT OR REPLACE INTO agent_review (id, pr_key, data) VALUES (?, ?, ?)',
-        params: [review.id, review.prKey, JSON.stringify(review)],
-      },
-    ])
-  }
-
-  async listFindings(): Promise<Finding[]> {
-    const rows = await this.db.select('SELECT data FROM agent_finding')
-    return rows.map(r => JSON.parse(String(r.data)) as Finding)
-  }
-
-  async saveFinding(finding: Finding) {
-    await this.db.batch([
-      {
-        sql: 'INSERT OR REPLACE INTO agent_finding (pr_key, key, data) VALUES (?, ?, ?)',
-        params: [finding.prKey, finding.key, JSON.stringify(finding)],
-      },
     ])
   }
 

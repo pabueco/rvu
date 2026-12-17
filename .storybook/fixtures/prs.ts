@@ -446,6 +446,51 @@ export const rateLimitWithCode: PullSnapshot = {
   ],
 }
 
+/** coderabbit's comment on the export's content type. */
+const rabbitExportThread = codeThread(
+  rateLimit,
+  'T112r',
+  'server/export.ts',
+  18,
+  `@@ -6,3 +16,3 @@ export async function exportOrders(req: Request) {
+   const rows = await db.orders.findMany({ where: { token } })
+   return new Response(toCsv(rows), {
+     headers: { 'content-type': 'text/csv' },`,
+)
+
+/** coderabbit's comment on the anonymous bucket. */
+const rabbitLimitThread = codeThread(
+  rateLimit,
+  'T112l',
+  'server/rateLimit.ts',
+  10,
+  `@@ -0,0 +8,3 @@
++    take(key: string | null): number {
++      const now = Date.now()
++      const id = key ?? 'anonymous'`,
+)
+
+/** The rate-limit PR with two threads of coderabbit's. */
+export const botThreadsSnapshot: PullSnapshot = {
+  ...snapshotOf.rateLimit,
+  threads: [...snapshotOf.rateLimit.threads, rabbitExportThread, rabbitLimitThread],
+  events: [
+    ...snapshotOf.rateLimit.events,
+    said(
+      rabbitExportThread,
+      coderabbit,
+      hoursAgo(3),
+      'The file has no byte order mark, so Excel reads it as Windows-1252.',
+    ),
+    said(
+      rabbitLimitThread,
+      coderabbit,
+      hoursAgo(3),
+      'Requests without a token all share the anonymous bucket, so one busy script can lock out every other anonymous caller.',
+    ),
+  ],
+}
+
 /** Many open PRs in one repo, for lists that have to scroll. */
 export const crowdedSnapshots: PullSnapshot[] = Array.from({ length: 28 }, (_, i) => {
   const number = 200 + i

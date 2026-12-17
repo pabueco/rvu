@@ -8,11 +8,8 @@ import type { CodeLines, Reference } from './references'
 export type QuestionSubject =
   | { kind: 'thread'; threadKey: string }
   | { kind: 'lines'; anchor: NewCommentAnchor }
-  | { kind: 'finding'; findingKey: string }
   /** An item of a report. */
   | { kind: 'item'; itemKey: string }
-  /** Part ids repeat across maps, so the review names the map. The title lets it read without the review. */
-  | { kind: 'part'; reviewId: string; partId: string; title: string }
 
 /**
  * The code a question about lines shows: the lines as they are at the commit they were picked on, the anchor's head,
@@ -34,7 +31,7 @@ export function askedCode(
 
 /**
  * Where an answer can go on GitHub: a thread's into its reply, an answer about lines into a comment on them.
- * A finding, a part and an item have their own ways to comment, so answers about them offer none.
+ * An item has its own way to comment, so answers about it offer none.
  */
 export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null {
   switch (subject.kind) {
@@ -42,8 +39,6 @@ export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null 
       return 'reply'
     case 'lines':
       return 'comment'
-    case 'finding':
-    case 'part':
     case 'item':
       return null
   }
@@ -87,7 +82,7 @@ export interface Conversation {
   turns: Turn[]
 }
 
-/** An answer saved before references: its regions were checked lines, each with the turn's own commit. */
+/** An answer saved before references: its regions are lines, each with the turn's own commit. */
 type LegacyAnswer = Omit<Answer, 'references'> & { regions: CodeLines[] }
 
 type StoredTurn = Omit<Turn, 'answer'> & { answer: Answer | LegacyAnswer | null }

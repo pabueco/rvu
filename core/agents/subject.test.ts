@@ -42,25 +42,11 @@ describe('subject', () => {
     expect(subjectLabel(subject, null)).toBe('lines stream.ts:2')
   })
 
-  it('has no place for a finding, and calls it a finding', () => {
-    const subject = { kind: 'finding', findingKey: 'f1' } as const
-
-    expect(subjectPlace(subject, null)).toBeNull()
-    expect(subjectLabel(subject, null)).toBe('a finding')
-  })
-
   it('has no place for an item, and names it by its key', () => {
     const subject = { kind: 'item', itemKey: 'i1' } as const
 
     expect(subjectPlace(subject, null)).toBeNull()
     expect(subjectLabel(subject, null)).toBe('item i1')
-  })
-
-  it('names a part by its title, with no place', () => {
-    const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
-
-    expect(subjectPlace(subject, null)).toBeNull()
-    expect(subjectLabel(subject, null)).toBe('part: Moves the CSV helpers')
   })
 
   it('has no place for a thread not on code', () => {

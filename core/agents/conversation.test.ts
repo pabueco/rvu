@@ -315,10 +315,8 @@ describe('answerUse', () => {
     expect(answerUse({ kind: 'lines', anchor })).toBe('comment')
   })
 
-  it("offers nothing for a finding's or a part's follow-up, or an item's chat", () => {
+  it("offers nothing for an item's chat", () => {
     expect(answerUse({ kind: 'item', itemKey: 'i1' })).toBeNull()
-    expect(answerUse({ kind: 'finding', findingKey: 'f1' })).toBeNull()
-    expect(answerUse({ kind: 'part', reviewId: 'r', partId: 'p1', title: 'T' })).toBeNull()
   })
 })
 

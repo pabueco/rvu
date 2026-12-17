@@ -5,7 +5,7 @@
 </template>
 
 <style scoped>
-/* Set apart from the messages below it, as a quote is: what a question is about, or what a review said. */
+/* Set apart from the messages below it, as a quote is: what a question is about. */
 .quoted-card {
   display: flex;
   flex-direction: column;

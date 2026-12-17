@@ -6,10 +6,7 @@ import type { Action } from '@core/actions/action'
 import type { Agent, RunAgent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import type { CodeVersion } from '@core/agents/references'
-import type { DismissReason, Finding, FindingSection } from '@core/agents/findings'
 import type { Item, ItemAnswer, Report } from '@core/agents/reports'
-import type { Review, ThreadVerdict } from '@core/agents/review'
-import type { ReviewType } from '@core/agents/reviewType'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
@@ -34,11 +31,9 @@ import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import { visibleRows } from '@core/views/agentList'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
-import { partOrder, type PartGroup } from '@core/views/partList'
-import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
+import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, effectScope } from 'vue'
@@ -48,8 +43,6 @@ import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
 import type { DocumentContent } from '~/composables/useDocuments'
-import type FindingListComponent from '~/components/agent/FindingList.vue'
-import type NoReviewComponent from '~/components/agent/NoReview.vue'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type ItemComponent from '~/components/agent/Item.vue'
 import type ReportComponent from '~/components/agent/Report.vue'
@@ -358,27 +351,18 @@ export interface App {
   openRunPanel(): Promise<void>
   /** The panel's hide button. */
   closeRunPanel(): Promise<void>
-  /** The sidebar's Actions row: spinning while a run or review is at work, with a dot while one has news. */
+  /** The sidebar's Actions row: spinning while a run is at work, with a dot while one has news. */
   actionsRow(): { busy: boolean; unread: boolean }
-  /** What the Actions folder lists, newest first, as `run:<id>` and `review:<id>`. */
-  actionsFolder(): string[]
-  /** Clicks a review in the Actions folder. */
-  openFolderReview(reviewId: string): Promise<void>
   // Agents
   /** The person's agents, as Settings defines them, and the one questions use. */
   defineAgents(agents: Agent[], defaultAgentId?: string): Promise<void>
   /**
-   * Ask agent on a thread, a finding, an item of a report, a part of the map Breakdown shows, or lines of the new
-   * side, of PR `o/r#<number>`. Gives the conversation's id.
+   * Ask agent on a thread, an item of a report, or lines of the new side, of PR `o/r#<number>`. Gives the
+   * conversation's id.
    */
   askAgent(
     number: number,
-    subject:
-      | { threadKey: string }
-      | { findingKey: string }
-      | { itemKey: string }
-      | { partId: string }
-      | { path: string; start: number; end: number },
+    subject: { threadKey: string } | { itemKey: string } | { path: string; start: number; end: number },
     question: string,
   ): Promise<string>
   /** Ask agent in a new comment's box, with the text it holds. Gives the conversation's id. */
@@ -421,23 +405,10 @@ export interface App {
   copySessionCommand(conversationId: string): Promise<void>
   /** The session actions a question's ⋯ menu offers, by label. */
   sessionActions(conversationId: string): string[]
-  /** The same for a review. */
-  reviewSessionActions(reviewId: string): string[]
   /** Picks one of a question's. */
   runSessionAction(conversationId: string, label: string): Promise<void>
   /** What Show output shows for a message whose run ended without an answer. */
   questionOutput(conversationId: string, turnId: string): Promise<string>
-  /** The person's review types, as Settings defines them. */
-  defineReviewTypes(types: ReviewType[]): Promise<void>
-  /**
-   * Run review on PR `o/r#<number>`, with that type. Returns once the review started, or while its run is
-   * still being prepared. Rejects when it couldn't start, which the app shows as a toast.
-   */
-  runReview(number: number, typeId: string): Promise<void>
-  /** Why Run review can't be used on PR `o/r#<number>`, or null when it can. */
-  reviewBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
-  /** PR `o/r#<number>`'s reviews, in the order they started. */
-  reviews(number: number): Review[]
   /** What agents reported on PR `o/r#<number>`, in the order they started it. */
   reports(number: number): Report[]
   /** The items of those reports. */
@@ -456,54 +427,6 @@ export interface App {
   openReportSession(number: number, key: string): Promise<void>
   /** Delete in a report's ⋯ menu, and yes to the question it asks. */
   deleteReport(number: number, key: string): Promise<void>
-  /** PR `o/r#<number>`'s findings, in the order they were reported. */
-  findings(number: number): Finding[]
-  /** Stop on the review line of PR `o/r#<number>`. */
-  stopReview(number: number): Promise<void>
-  /** Try again on a review that ended without finishing. */
-  tryAgainReview(reviewId: string): Promise<void>
-  /** The review being prepared or running on PR `o/r#<number>`, or null. */
-  reviewing(number: number): { typeName: string; review: Review | null } | null
-  /** "Code changed since the review" on a finding of PR `o/r#<number>`: who pushed which head, or null. */
-  findingChange(number: number, key: string): Promise<{ by: string | null; head: string; at: string } | null>
-  /** Agree on a finding of PR `o/r#<number>`, or undoing it when it's agreed, as A does. */
-  agreeFinding(number: number, key: string): Promise<void>
-  /** Comment on the PR, or Reply in a bot's thread, on a finding. */
-  commentOnFinding(number: number, key: string): Promise<void>
-  /** Dismiss on a finding, then a reason and a note. */
-  dismissFinding(number: number, key: string, reason: DismissReason, note: string): Promise<void>
-  /** Undo on a decided finding. */
-  undoFinding(number: number, key: string): Promise<void>
-  /** Continue in terminal on a finding of the viewer's own PR. */
-  continueFindingInTerminal(number: number, key: string): Promise<void>
-  /** Copy for agent on a finding, from its footer or its ⋯. */
-  copyFindingForAgent(number: number, key: string): Promise<void>
-  /** Copy agreed findings for agent, in the review line's ⋯. */
-  copyAgreedFindings(number: number): Promise<void>
-  /** Whether the comment or reply agreeing started is still a draft. */
-  findingDrafted(number: number, key: string): boolean
-  /** Clicks a section's header in Agent › Findings of PR `o/r#<number>`, which folds or opens it. */
-  toggleFindingSection(number: number, section: FindingSection): Promise<void>
-  /** Whether a section of PR `o/r#<number>`'s findings is folded. */
-  findingSectionFolded(number: number, section: FindingSection): boolean
-  /** A bot thread's newest verdict, from the reviews of PR `o/r#<number>`. */
-  latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
-  /** Use in a reply on a bot thread's verdict, in the agent's side panel. */
-  useVerdictInReply(number: number, threadKey: string): Promise<void>
-  /** Whether Agent › Findings of the PR open shows its empty state, "No review yet". */
-  findingsShowNoReview(): Promise<boolean>
-  /** The ids of PR `o/r#<number>`'s newest map, as Agent › Breakdown lists them, leaving out folded groups. */
-  shownParts(number: number): string[]
-  /** Clicks a group's header in Agent › Breakdown of PR `o/r#<number>`, which folds or opens it. */
-  togglePartGroup(number: number, group: PartGroup): Promise<void>
-  /** Whether a group of PR `o/r#<number>`'s parts is folded. */
-  partGroupFolded(number: number, group: PartGroup): boolean
-  /** The keys of the findings a part of the map shown lists, with PR `o/r#<number>` open. */
-  partFindings(number: number, partId: string): string[]
-  /** The segment the Agent tab shows. */
-  agentSegment(): AgentSegment
-  /** Picks a segment of the Agent tab. */
-  showAgentSegment(segment: AgentSegment): Promise<void>
   /** The new comments started on a file of PR `o/r#<number>`, oldest first, with the head each was written on. */
   newComments(number: number, path: string): { place: CommentPlace; body: string; commit: string }[]
   // PR commands
@@ -707,17 +630,6 @@ async function settle() {
   await nextMacrotask()
 }
 
-/**
- * Waits for a review to start, or for what's going to run out while its run is being prepared, which a
- * held prepare stretches out. Rejects when it couldn't start by then, as the app shows a toast.
- */
-async function untilStarted(starting: Promise<void>) {
-  // A held prepare's later failure is no scenario's concern.
-  starting.catch(() => {})
-  await Promise.race([starting, settle()])
-  await settle()
-}
-
 // The app's own timings, under the names the scenarios use.
 export {
   CLOSED_RETENTION_MS,
@@ -847,7 +759,6 @@ async function startApp() {
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
   const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
-  const agentReviews = (await import('~/composables/useAgentReviews')).useAgentReviews()
   const agentRuns = (await import('~/composables/useAgentRuns')).useAgentRuns()
   const sessionActions = (await import('~/composables/useSessionActions')).useSessionActions()
   ;(await import('~/composables/useEditor')).useEditor()
@@ -866,10 +777,6 @@ async function startApp() {
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
   // Not started by the app on its own: the runs start it.
   const reports = (await import('~/composables/useReports')).useReports()
-  // Not started by the app on its own: the reviews start it.
-  const agentFindings = (await import('~/composables/useAgentFindings')).useAgentFindings()
-  // Started by Breakdown's list and the shortcuts, which a scenario doesn't mount.
-  const agentParts = (await import('~/composables/useAgentParts')).useAgentParts()
   return {
     workspace,
     preferences,
@@ -877,10 +784,7 @@ async function startApp() {
     stackNames,
     actionRuns,
     agentQuestions,
-    agentReviews,
     reports,
-    agentFindings,
-    agentParts,
     agentRuns,
     sessionActions,
     checkoutChooser,
@@ -993,10 +897,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     stackNames,
     actionRuns,
     agentQuestions,
-    agentReviews,
     reports,
-    agentFindings,
-    agentParts,
     agentRuns,
     sessionActions,
     checkoutChooser,
@@ -1047,11 +948,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     return found
   }
   const idOf = (entry: AgentSelection) => (entry.kind === 'question' ? entry.id : entry.key)
-  const findingOf = (number: number, key: string) => {
-    const found = agentFindings.findingOf(snapshotOf(number).pr.key, key)
-    if (!found) throw new Error(`No finding ${key} on PR ${number}`)
-    return found
-  }
   /**
    * Mounts what the Agent tab's detail pane shows. From this boot's module graph, as openAgentPanel's, and shallow:
    * only whether it's on screen counts.
@@ -1093,17 +989,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     await settle()
   }
 
-  /** What Ask agent is about. A part is one of the map Breakdown shows for the PR. */
   const askedSubject = (pullRequest: PullRequest, subject: Parameters<App['askAgent']>[1]): QuestionSubject => {
     if ('threadKey' in subject) return { kind: 'thread', threadKey: subject.threadKey }
-    if ('findingKey' in subject) return { kind: 'finding', findingKey: subject.findingKey }
     if ('itemKey' in subject) return { kind: 'item', itemKey: subject.itemKey }
-    if ('partId' in subject) {
-      const map = agentParts.mapReviewOf(pullRequest.key)
-      const part = map?.parts.find(({ id }) => id === subject.partId)
-      if (!map || !part) throw new Error(`No part ${subject.partId} on ${pullRequest.key}`)
-      return { kind: 'part', reviewId: map.id, partId: part.id, title: part.title }
-    }
 
     const { path, start, end } = subject
     return {
@@ -1603,15 +1491,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       busy: actionRuns.busyCount.value > 0,
       unread: actionRuns.unread.value.folders.has('actions'),
     }),
-    actionsFolder: () => actionRuns.folderEntryList.value.map(entryKey),
-    async openFolderReview(reviewId) {
-      const listed = actionRuns.folderEntryList.value.find(
-        entry => entry.kind === 'review' && entry.review.id === reviewId,
-      )
-      if (listed?.kind !== 'review') throw new Error(`No review ${reviewId} is listed`)
-      agentReviews.openReview(listed.review.prKey, listed.review.id)
-      await settle()
-    },
     // Agents
     async defineAgents(agents, defaultAgentId) {
       await preferences.setAgents(agents)
@@ -1703,8 +1582,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     sessionActions: conversationId =>
       sessionActions.sessionItems(agentQuestions.terminalSession(conversationId)).map(item => item.label),
-    reviewSessionActions: reviewId =>
-      sessionActions.sessionItems(agentReviews.terminalSession(reviewId)).map(item => item.label),
     runSessionAction,
     questionOutput(conversationId, turnId) {
       const turn = agentQuestions.conversations.value
@@ -1713,15 +1590,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       if (!turn?.runId) throw new Error(`No run for message ${turnId} in ${conversationId}`)
       return agentRuns.runOutput(turn.runId)
     },
-    async defineReviewTypes(types) {
-      await preferences.setReviewTypes(types)
-      await settle()
-    },
-    async runReview(number, typeId) {
-      await untilStarted(agentReviews.runReview(snapshotOf(number).pr, typeId))
-    },
-    reviewBlocker: number => agentReviews.blocker(snapshotOf(number).pr),
-    reviews: number => agentReviews.reviews.value.filter(review => review.prKey === snapshotOf(number).pr.key),
     reports: number => reports.reportsOf(snapshotOf(number).pr.key),
     items: number => reports.itemsOf(snapshotOf(number).pr.key),
     async answerItem(number, key, kind, note) {
@@ -1755,101 +1623,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const action = sessionActions.reportSession(reportOf(number, key))
       if (!action) throw new Error(`Report ${key} has no session to go on with`)
       action.onSelect()
-      await settle()
-    },
-    findings: number => agentFindings.findingsOf(snapshotOf(number).pr.key),
-    async stopReview(number) {
-      await agentReviews.stopReview(snapshotOf(number).pr.key)
-      await settle()
-    },
-    async tryAgainReview(reviewId) {
-      await untilStarted(agentReviews.tryAgain(reviewId))
-    },
-    reviewing: number => agentReviews.reviewing(snapshotOf(number).pr.key),
-    async findingChange(number, key) {
-      // After boot, so it's the booted app's own module. The finding's pane watches it, so it needs a scope.
-      const { useFindingChange } = await import('~/composables/useFindingChange')
-      const scope = effectScope()
-      const { changed } = scope.run(() => useFindingChange(findingOf(number, key)))!
-      await settle()
-      const result = changed.value
-      scope.stop()
-      return result
-    },
-    async agreeFinding(number, key) {
-      await agentFindings.toggleAgree(findingOf(number, key))
-      await settle()
-    },
-    async commentOnFinding(number, key) {
-      await agentFindings.toggleComment(findingOf(number, key))
-      await settle()
-    },
-    async dismissFinding(number, key, reason, note) {
-      await agentFindings.toggleDismiss(findingOf(number, key))
-      await agentFindings.setReason(findingOf(number, key), reason, note)
-      await settle()
-    },
-    async undoFinding(number, key) {
-      await agentFindings.undo(findingOf(number, key))
-      await settle()
-    },
-    async continueFindingInTerminal(number, key) {
-      // Not awaited, as it can ask about the folder first.
-      void sessionActions.continueInTerminal(findingOf(number, key))
-      await settle()
-    },
-    async copyFindingForAgent(number, key) {
-      await agentFindings.copyForAgent(findingOf(number, key))
-      await settle()
-    },
-    async copyAgreedFindings(number) {
-      await agentFindings.copyAgreedForAgent(snapshotOf(number).pr.key)
-      await settle()
-    },
-    findingDrafted: (number, key) => agentFindings.hasDraft(findingOf(number, key)),
-    async toggleFindingSection(number, section) {
-      agentFindings.toggleSection(snapshotOf(number).pr.key, section)
-      await settle()
-    },
-    findingSectionFolded: (number, section) => agentFindings.isFolded(snapshotOf(number).pr.key, section),
-    latestVerdict: (number, threadKey) => agentReviews.verdictOn(snapshotOf(number).pr.key, threadKey),
-    async useVerdictInReply(number, threadKey) {
-      await agentReviews.useVerdictInReply(snapshotOf(number).pr.key, threadKey)
-      await settle()
-    },
-    async findingsShowNoReview() {
-      // From this boot's module graph, so it reads this boot's reviews.
-      const findingList = (await import('~/components/agent/FindingList.vue')) as {
-        default: typeof FindingListComponent
-      }
-      const noReview = (await import('~/components/agent/NoReview.vue')) as { default: typeof NoReviewComponent }
-      // Only which state it's in counts here. What it draws is the stories' job.
-      const list = mount(findingList.default, { shallow: true })
-      await settle()
-      const shown = list.findComponent(noReview.default).exists()
-      list.unmount()
-      return shown
-    },
-    shownParts(number) {
-      const prKey = snapshotOf(number).pr.key
-      const parts = agentParts.mapReviewOf(prKey)?.parts ?? []
-      return partOrder(parts, group => agentParts.isFolded(prKey, group)).map(part => part.id)
-    },
-    async togglePartGroup(number, group) {
-      agentParts.toggleGroup(snapshotOf(number).pr.key, group)
-      await settle()
-    },
-    partGroupFolded: (number, group) => agentParts.isFolded(snapshotOf(number).pr.key, group),
-    partFindings(number, partId) {
-      const map = agentParts.shownMap.value
-      if (map?.prKey !== snapshotOf(number).pr.key) throw new Error(`PR ${number}'s map isn't shown`)
-      const part = map.parts.find(candidate => candidate.id === partId)
-      if (!part) throw new Error(`No part ${partId} in the map shown`)
-      return agentParts.partFindings(part).map(finding => finding.key)
-    },
-    agentSegment: () => preferences.agentSegment.value,
-    async showAgentSegment(segment) {
-      await preferences.setAgentSegment(segment)
       await settle()
     },
     newComments: (number, path) =>

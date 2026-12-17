@@ -13,8 +13,8 @@ export type AgentEntry = ReportEntry | QuestionEntry
 /** What the pane beside the list shows. */
 export type ShownEntry = AgentEntry | { kind: 'item'; item: Item; report: Report }
 
-/** A finding's follow-up and an item's chat are shown with what they're about, not among the questions. */
-const isQuestion = ({ subject }: Conversation) => subject.kind !== 'finding' && subject.kind !== 'item'
+/** An item's chat is shown with its item, not among the questions. */
+const isQuestion = ({ subject }: Conversation) => subject.kind !== 'item'
 
 const timeOf = (entry: AgentEntry): string =>
   entry.kind === 'report' ? entry.report.at : lastActivity(entry.conversation)

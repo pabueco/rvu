@@ -111,6 +111,13 @@ export const MIGRATIONS: string[][] = [
     // The keys of deleted reports and items, which are never given out again.
     `CREATE TABLE agent_used_key (pr_key TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
   ],
+  [
+    // Reports and items took the place of reviews and their findings and parts.
+    `DROP TABLE agent_review`,
+    `DROP TABLE agent_finding`,
+    `DELETE FROM agent_conversation WHERE json_extract(data, '$.subject.kind') IN ('finding', 'part')`,
+    `DELETE FROM setting WHERE key IN ('reviewTypes', 'agentSegment')`,
+  ],
 ]
 
 export const CACHE_VERSION = 13
