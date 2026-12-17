@@ -8,6 +8,7 @@ import {
   agents,
   anna,
   approvingDraft,
+  botReviewThread,
   botThreadsSnapshot,
   codeChangedByAPush,
   codeChangedByAPushHistory,
@@ -24,6 +25,7 @@ import {
   questionsHistory,
   rabbitLimitThread,
   rabbitThread,
+  rateLimitWithBotReview,
   rateLimitWithCode,
   reviewInProgress,
   reworkedWithoutAnswer,
@@ -61,6 +63,11 @@ export const Conversation = meta.story({ decorators: [opened(prs.rateLimit.key, 
 /** A comment of the review in progress, which has no reply box. */
 export const PendingThread = meta.story({
   decorators: [withWorkspace({ snapshots: [reviewInProgress] }), opened(prs.rateLimit.key, pendingThread.key)],
+})
+
+/** A bot's review, which the main conversation folds, is open on its own. */
+export const BotReview = meta.story({
+  decorators: [withWorkspace({ snapshots: [rateLimitWithBotReview] }), opened(prs.rateLimit.key, botReviewThread.key)],
 })
 
 export const CodeThread = meta.story({ decorators: [opened(prs.settingsLayout.key, threads.settingsCode.key)] })

@@ -130,7 +130,8 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
             class="mx-auto max-w-(--content-max-width)"
           />
 
-          <div v-if="timeline.length" class="thread-timeline">
+          <!-- One per thread, as a message can be in two, and folding it in one shouldn't fold it in the other. -->
+          <div v-if="timeline.length" :key="view.thread.key" class="thread-timeline">
             <template v-for="item in timeline" :key="item.key">
               <!-- Spaced as a marker is. -->
               <USeparator v-if="item.key === sinceLine?.before" :label="sinceLine.label" data-event />

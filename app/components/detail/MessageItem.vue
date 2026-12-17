@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { previewOf, shortAgo } from '@core/domain/preview'
-import { inlineCommentsLabel } from '@core/domain/threadTimeline'
+import { inlineCommentsLabel, startsFolded } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent } from '@core/domain/types'
 import { editKey, editTargetOf } from '@core/drafts/drafts'
@@ -27,11 +27,10 @@ const { drafts } = useDrafts()
 /** The group of PR links this comment feeds, such as "Storybook". */
 const linkGroup = computed(() => currentLinkComments.value.get(props.event.id))
 
-// Any message folds to one line. Tool and bot output starts folded, because it isn't part
-// of the conversation. A pending reply doesn't count yet either, but it's the viewer's own words.
-const startsFolded = computed(() => !props.counted && !props.event.pending)
-const open = ref(!startsFolded.value)
-watch(startsFolded, folded => {
+// Any message folds to one line.
+const foldedAtFirst = computed(() => startsFolded(props, props.view.thread.kind))
+const open = ref(!foldedAtFirst.value)
+watch(foldedAtFirst, folded => {
   open.value = !folded
 })
 // Unless it's what was asked for, such as the comment behind a PR link.

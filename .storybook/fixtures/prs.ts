@@ -482,3 +482,19 @@ export const reviewInProgress: PullSnapshot = {
   events: [...snapshotOf.rateLimit.events, pendingComment],
   pendingReview: { id: 'R112p' },
 }
+
+/** coderabbit's approval of the rate-limit PR, which says enough to be a thread of its own. */
+export const botReviewThread: ThreadRecord = { ...rateMain, key: `${rateLimit.key}:r:R112`, kind: 'review_summary' }
+
+/** The rate-limit PR with that approval. */
+export const rateLimitWithBotReview: PullSnapshot = {
+  ...snapshotOf.rateLimit,
+  threads: [...snapshotOf.rateLimit.threads, botReviewThread],
+  events: [
+    ...snapshotOf.rateLimit.events,
+    {
+      ...review(rateLimit, coderabbit, hoursAgo(2), 'APPROVED', 'Only nits. The limiter’s doc comment is out of date.'),
+      threadKey: botReviewThread.key,
+    },
+  ],
+}

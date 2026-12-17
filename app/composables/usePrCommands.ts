@@ -333,6 +333,7 @@ export function usePrCommands() {
     copyLocalCheckout: () => copy(localCheckout.value, 'local checkout command'),
     copyPrLink: () => copy(prUrl.value, 'link to PR'),
     copyGitHubLink: () => copy(currentPr.value?.url, 'link to GitHub'),
+    copyPrId: () => copy(currentPr.value?.number.toString(), 'PR ID'),
     copyTitle: () => copy(currentPr.value?.title, 'title'),
     copyForAgent,
   }
