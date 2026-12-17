@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest, PullSnapshot, Viewer } from '../domain/types'
-import { commandBarPrs, githubFallback, parsePrReference, searchCommandBar, type CommandBarPr } from './commandBar'
+import { commandBarPrs, githubFallback, searchCommandBar, type CommandBarPr } from './commandBar'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 
@@ -148,22 +148,6 @@ describe('searchCommandBar', () => {
     it("doesn't look for people in a search of several words", () => {
       expect(search([snap(1, 'anna popover')], 'anna popover').people).toEqual([])
     })
-  })
-})
-
-describe('parsePrReference', () => {
-  it.each([
-    ['https://github.com/o/r.js/pull/12', 'GitHub link'],
-    ['https://github.com/o/r.js/pull/12/files#diff-1', 'GitHub link to a tab'],
-    ['https://app.graphite.com/github/pr/o/r.js/12/Some-title', 'Graphite link'],
-    ['https://app.graphite.dev/github/pr/o/r.js/12', 'older Graphite link'],
-    ['  o/r.js#12 ', 'owner/name#number'],
-  ])('reads %s (%s)', text => {
-    expect(parsePrReference(text)).toEqual({ repo: 'o/r.js', number: 12 })
-  })
-
-  it.each(['12', '#12', 'popover', 'https://github.com/o/r/issues/12'])('leaves %s alone', text => {
-    expect(parsePrReference(text)).toBeNull()
   })
 })
 

@@ -1,3 +1,4 @@
+import { parsePrReference } from '../domain/linkTargets'
 import { deriveRole, ROLE_ORDER, type PrRole } from '../domain/roles'
 import { makePrKey, type PullRequest, type PullSnapshot, type Viewer } from '../domain/types'
 
@@ -22,27 +23,6 @@ export interface CommandBarResults {
   involved: CommandBarPr[]
   other: CommandBarPr[]
   closed: CommandBarPr[]
-}
-
-export interface PrReference {
-  repo: string
-  number: number
-}
-
-const PR_REFERENCES = [
-  /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/,
-  /^https?:\/\/app\.graphite\.(?:com|dev)\/github\/pr\/([\w.-]+\/[\w.-]+)\/(\d+)/,
-  /^([\w.-]+\/[\w.-]+)#(\d+)$/,
-]
-
-/** A GitHub or Graphite link to a PR, or "owner/name#123". */
-export function parsePrReference(text: string): PrReference | null {
-  const trimmed = text.trim()
-  for (const pattern of PR_REFERENCES) {
-    const match = trimmed.match(pattern)
-    if (match) return { repo: match[1]!, number: Number(match[2]) }
-  }
-  return null
 }
 
 /** Everything that can be searched: open PRs first, then by role, newest first within those. */
