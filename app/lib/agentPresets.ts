@@ -22,6 +22,10 @@ function claudeCode(name: string, model: string, effort: string, description: st
       name,
       startCommand,
       continueCommand: startCommand.replace('--session-id', '--resume'),
+      forkCommand: startCommand.replace(
+        '--session-id',
+        '--resume "$RVU_FORKED_SESSION_ID" --fork-session --session-id',
+      ),
       terminalStartCommand: `env -u ANTHROPIC_API_KEY claude --model ${model} --effort ${effort} --session-id "$RVU_SESSION_ID" ${CLAUDE_TERMINAL_TOOLS} -- "$RVU_PROMPT"`,
       terminalContinueCommand: `env -u ANTHROPIC_API_KEY claude --resume "$RVU_SESSION_ID" ${CLAUDE_TERMINAL_TOOLS}`,
     },
@@ -45,6 +49,7 @@ export const AGENT_PRESETS: readonly AgentPreset[] = [
       name: 'Codex',
       startCommand: `env -u OPENAI_API_KEY codex exec ${CODEX_OPTIONS}`,
       continueCommand: `env -u OPENAI_API_KEY codex exec resume ${CODEX_OPTIONS} "$RVU_SESSION_ID" -`,
+      forkCommand: `env -u OPENAI_API_KEY codex exec fork ${CODEX_OPTIONS} "$RVU_FORKED_SESSION_ID" -`,
       terminalStartCommand: `env -u OPENAI_API_KEY codex ${CODEX_TERMINAL_MCP} -- "$RVU_PROMPT"`,
       terminalContinueCommand: `env -u OPENAI_API_KEY codex resume ${CODEX_TERMINAL_MCP} "$RVU_SESSION_ID"`,
     },

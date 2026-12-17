@@ -8,6 +8,7 @@ const agent = {
   name: 'A',
   startCommand: 'x',
   continueCommand: null,
+  forkCommand: null,
   terminalStartCommand: null,
   terminalContinueCommand: null,
 }

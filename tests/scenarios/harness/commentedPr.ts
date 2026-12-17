@@ -26,6 +26,7 @@ export const claude: Agent = {
   name: 'Claude Code',
   startCommand: 'claude -p',
   continueCommand: null,
+  forkCommand: null,
   terminalStartCommand: 'claude --session-id "$RVU_SESSION_ID" -- "$RVU_PROMPT"',
   terminalContinueCommand: null,
 }

@@ -21,6 +21,7 @@ const claude: Agent = {
   name: 'Claude Code',
   startCommand: 'claude -p',
   continueCommand: null,
+  forkCommand: null,
   terminalStartCommand: 'claude "$RVU_PROMPT"',
   terminalContinueCommand: null,
 }

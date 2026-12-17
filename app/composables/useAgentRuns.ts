@@ -50,6 +50,8 @@ export interface AgentLaunch {
   prompt: (runDir: string) => string
   /** Added to `diff.txt` in the run folder. */
   files: Record<string, string>
+  /** Variables of its own, over what every run gets. */
+  env: Record<string, string>
   tools: McpTool[]
   /**
    * Just before the process starts, with nothing awaited between: false when the run is no longer
@@ -63,6 +65,8 @@ export interface AgentLaunch {
 /** A run this page started that hasn't ended. */
 interface LiveRun {
   prKey: string
+  /** It reserved the PR's worktree, which is let go when it ends. */
+  holdsWorktree: boolean
   onEnd: AgentLaunch['onEnd']
   /** Asked to stop, so its end isn't the agent's own doing. */
   stopping: boolean
@@ -112,24 +116,38 @@ async function hasSessionInCopy(prKey: string): Promise<boolean> {
 
 export const needsCheckout = (repo: string) => `Needs a local checkout of ${repo}`
 
+type Build = (setup: RunSetup) => AgentLaunch | Promise<AgentLaunch>
+
 /**
  * Prepares the PR's worktree, has `build` say what to run there, and starts it. Throws an Error whose
  * message is for the user, e.g. "Needs a local checkout of o/r".
+ *
+ * With a `folder`, where a session worked before, it runs there, or where it would without one if the folder can't
+ * be read any more.
  */
-async function startRun(
-  pr: PullRequest,
-  build: (setup: RunSetup) => AgentLaunch | Promise<AgentLaunch>,
-): Promise<void> {
+async function startRun(pr: PullRequest, build: Build, folder: string | null = null): Promise<void> {
+  const inCopy = useWorktrees().isOwnCopy(folder)
+  const prepared = folder && !inCopy ? await viewersFolder(pr, folder) : null
+  if (prepared) {
+    // Nothing of rvu's worktree is used, so it isn't held.
+    await launchIn(await setupIn(pr, prepared), build, false)
+    return
+  }
+
   // Decided now, not once its worktree call's turn comes: later asks may have reserved by then.
   // A run that's going works where the worktree is, so only a run that finds none moves it to the PR's head.
   const moveToHead = reserve(pr.key)
   let started = false
   try {
-    const setup = { ...(await prepareRun(pr, moveToHead)), runId: crypto.randomUUID() }
-    started = await launchRun(setup, await build(setup))
+    started = await launchIn(await prepareRun(pr, moveToHead, inCopy), build, true)
   } finally {
     if (!started) release(pr.key)
   }
+}
+
+async function launchIn(folderSetup: FolderSetup, build: Build, holdsWorktree: boolean): Promise<boolean> {
+  const setup = { ...folderSetup, runId: crypto.randomUUID() }
+  return launchRun(setup, await build(setup), holdsWorktree)
 }
 
 /** Prepares the folder agents read the PR in, and holds it there until `use` is done. For a run that's stored by then. */
@@ -142,11 +160,14 @@ async function withSetup<T>(pr: PullRequest, use: (setup: FolderSetup) => Promis
   }
 }
 
-async function prepareRun(pr: PullRequest, moveToHead: boolean): Promise<FolderSetup> {
+async function prepareRun(pr: PullRequest, moveToHead: boolean, inCopy = false): Promise<FolderSetup> {
   const checkout = checkouts.value[pr.repo]
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
-  const { folder, own, code } = await onWorktree(pr.key, () => prepareFolder(pr, checkout, moveToHead))
+  return setupIn(pr, await onWorktree(pr.key, () => prepareFolder(pr, checkout, moveToHead, inCopy)))
+}
+
+async function setupIn(pr: PullRequest, { folder, own, code }: PreparedFolder): Promise<FolderSetup> {
   const { base, head } = code
   const files = await historyOf(pr.repo).diff(base, head)
 
@@ -188,16 +209,30 @@ async function codeIn(pr: PullRequest, folder: string): Promise<CodeVersion> {
   return { base: await mergeBaseOf(pr, head), head, snapshot: true }
 }
 
+interface PreparedFolder {
+  folder: string
+  own: boolean
+  code: CodeVersion
+}
+
+/** A folder of the viewer's, at a snapshot. Null when there's none to take, as when it's gone. */
+async function viewersFolder(pr: PullRequest, folder: string): Promise<PreparedFolder | null> {
+  const code = await codeIn(pr, folder).catch(() => null)
+  return code && { folder, own: true, code }
+}
+
 /**
- * The viewer's own folder, or else rvu's worktree of the PR, at its head unless another run or a session holds it. All of
- * it in the run's turn: a later run that's ready sooner would overtake it, and have the worktree moved under it.
+ * The viewer's own folder unless it's to be rvu's copy, or else rvu's worktree of the PR, at its head unless another run
+ * or a session holds it. All of it in the run's turn: a later run that's ready sooner would overtake it, and have the
+ * worktree moved under it.
  */
 async function prepareFolder(
   pr: PullRequest,
   checkout: string,
   moveToHead: boolean,
-): Promise<{ folder: string; own: boolean; code: CodeVersion }> {
-  const ownFolder = await ownFolderOf(pr)
+  inCopy: boolean,
+): Promise<PreparedFolder> {
+  const ownFolder = inCopy ? null : await ownFolderOf(pr)
   if (ownFolder) return { folder: ownFolder, own: true, code: await codeIn(pr, ownFolder) }
 
   await ensureCommits(pr, [pr.headOid, pr.baseOid])
@@ -208,14 +243,14 @@ async function prepareFolder(
 }
 
 /** True once the process started; false when the run was no longer wanted. */
-async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean> {
+async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: boolean): Promise<boolean> {
   const { runId, pr } = setup
 
   function onStart(): boolean {
     if (!launch.onStart()) return false
 
     // Before it starts, so a quick end can't come too early.
-    live.set(runId, { prKey: pr.key, onEnd: launch.onEnd, stopping: false })
+    live.set(runId, { prKey: pr.key, holdsWorktree, onEnd: launch.onEnd, stopping: false })
     return true
   }
 
@@ -230,7 +265,7 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch): Promise<boolean>
       tools: launch.tools,
       answers: launch.answers,
       files: { 'diff.txt': numberedDiff(setup.files), ...launch.files },
-      env: BACKGROUND_ENV,
+      env: { ...BACKGROUND_ENV, ...launch.env },
       input: { kind: 'stdin', text: launch.prompt, inPanel: false },
       onStart,
     })
@@ -276,7 +311,7 @@ async function onEnded({ runId, exitCode }: RunEnded) {
   if (!run) return
 
   live.delete(runId)
-  release(run.prKey)
+  if (run.holdsWorktree) release(run.prKey)
   await processEnded(runId)
   run.onEnd({ exitCode, stopped: run.stopping })
   cleanUpWorktrees()

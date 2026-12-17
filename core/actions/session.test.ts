@@ -8,6 +8,7 @@ const agent: Agent = {
   name: 'Agent',
   startCommand: 'a run',
   continueCommand: null,
+  forkCommand: null,
   terminalStartCommand: 'a start "$RVU_PROMPT"',
   terminalContinueCommand: 'a resume "$RVU_SESSION_ID"',
 }

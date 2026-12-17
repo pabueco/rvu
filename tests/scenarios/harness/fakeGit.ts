@@ -87,8 +87,8 @@ interface CheckoutHistory {
 export class FakeGit {
   private readonly branches = new Map<string, LocalBranch>()
   private readonly worktreeLists = new Map<string, string>()
-  /** Each listed worktree's HEAD, by its path. */
-  private readonly worktreeHeads = new Map<string, string>()
+  /** The same worktrees, for their HEADs. */
+  private readonly listings = new Map<string, WorktreeListing[]>()
   private readonly worktreeStates = new Map<string, RawWorktreeStatus>()
   private readonly callCounts = new Map<string, number>()
   private readonly histories = new Map<string, CheckoutHistory>()
@@ -158,13 +158,14 @@ export class FakeGit {
   /** The worktrees of the repo cloned at `checkout`. Without any scripted, `git` can't say. */
   setWorktrees(checkout: string, worktrees: WorktreeListing[]) {
     this.worktreeLists.set(checkout, worktreeListOutput(worktrees))
-    for (const { path, head } of worktrees) this.worktreeHeads.set(path, head)
+    this.listings.set(checkout, worktrees)
   }
 
   /** The HEAD of a folder some checkout's worktrees list, or null when none does. */
   // fallow-ignore-next-line unused-class-member
   headIn(folder: string): string | null {
-    return this.worktreeHeads.get(folder) ?? null
+    const listed = [...this.listings.values()].flat()
+    return listed.find(({ path }) => path === folder)?.head ?? null
   }
 
   setWorktreeState(folder: string, state: WorktreeState) {

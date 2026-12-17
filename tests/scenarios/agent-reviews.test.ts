@@ -19,6 +19,7 @@ const agent: Agent = {
   name: 'Agent A',
   startCommand: 'a start --session "$RVU_SESSION_ID"',
   continueCommand: 'a continue --session "$RVU_SESSION_ID"',
+  forkCommand: null,
   terminalStartCommand: null,
   terminalContinueCommand: 'a resume "$RVU_SESSION_ID"',
 }

@@ -49,6 +49,13 @@ describe('subject', () => {
     expect(subjectLabel(subject, null)).toBe('a finding')
   })
 
+  it('has no place for an item, and names it by its key', () => {
+    const subject = { kind: 'item', itemKey: 'i1' } as const
+
+    expect(subjectPlace(subject, null)).toBeNull()
+    expect(subjectLabel(subject, null)).toBe('item i1')
+  })
+
   it('names a part by its title, with no place', () => {
     const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
 

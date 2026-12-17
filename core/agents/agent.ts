@@ -6,6 +6,8 @@ export interface Agent {
   startCommand: string
   /** Background: sends the next message. Without it, each message starts a new session. */
   continueCommand: string | null
+  /** Background: asks in a copy of a session, which itself goes on untouched. Without it, rvu starts a new session. */
+  forkCommand: string | null
   /** Terminal: the prompt comes as $RVU_PROMPT. */
   terminalStartCommand: string | null
   /** Terminal: continues the conversation. */
@@ -20,17 +22,19 @@ export interface RunAgent {
   sessionId: string | null
 }
 
-/** An agent saved before it could start in a terminal had one command, which only continued. */
-type StoredAgent = Omit<Agent, 'terminalStartCommand' | 'terminalContinueCommand'> &
-  Partial<Pick<Agent, 'terminalStartCommand' | 'terminalContinueCommand'>> & { terminalCommand?: string | null }
+type LaterCommand = 'forkCommand' | 'terminalStartCommand' | 'terminalContinueCommand'
 
-/** Agents as saved by any version. One from before it could start in a terminal can't. */
+/** An agent saved before it could start in a terminal had one command, which only continued. */
+type StoredAgent = Omit<Agent, LaterCommand> & Partial<Pick<Agent, LaterCommand>> & { terminalCommand?: string | null }
+
+/** Agents as saved by any version. One from before it could fork a session or start in a terminal can't. */
 export function storedAgents(stored: unknown): Agent[] {
   if (!Array.isArray(stored)) return []
 
   return (stored as StoredAgent[]).map(
-    ({ terminalCommand, terminalStartCommand, terminalContinueCommand, ...agent }) => ({
+    ({ terminalCommand, forkCommand, terminalStartCommand, terminalContinueCommand, ...agent }) => ({
       ...agent,
+      forkCommand: forkCommand ?? null,
       terminalStartCommand: terminalStartCommand ?? null,
       terminalContinueCommand: terminalContinueCommand ?? terminalCommand ?? null,
     }),

@@ -368,14 +368,15 @@ export interface App {
   /** The person's agents, as Settings defines them, and the one questions use. */
   defineAgents(agents: Agent[], defaultAgentId?: string): Promise<void>
   /**
-   * Ask agent on a thread, a finding, a part of the map Breakdown shows, or lines of the new side, of PR
-   * `o/r#<number>`. Gives the conversation's id.
+   * Ask agent on a thread, a finding, an item of a report, a part of the map Breakdown shows, or lines of the new
+   * side, of PR `o/r#<number>`. Gives the conversation's id.
    */
   askAgent(
     number: number,
     subject:
       | { threadKey: string }
       | { findingKey: string }
+      | { itemKey: string }
       | { partId: string }
       | { path: string; start: number; end: number },
     question: string,
@@ -1079,6 +1080,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   const askedSubject = (pullRequest: PullRequest, subject: Parameters<App['askAgent']>[1]): QuestionSubject => {
     if ('threadKey' in subject) return { kind: 'thread', threadKey: subject.threadKey }
     if ('findingKey' in subject) return { kind: 'finding', findingKey: subject.findingKey }
+    if ('itemKey' in subject) return { kind: 'item', itemKey: subject.itemKey }
     if ('partId' in subject) {
       const map = agentParts.mapReviewOf(pullRequest.key)
       const part = map?.parts.find(({ id }) => id === subject.partId)

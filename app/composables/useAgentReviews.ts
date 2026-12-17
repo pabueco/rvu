@@ -169,6 +169,7 @@ function launchOf(reviewId: string, type: ReviewType, agent: Agent, setup: RunSe
         description: setup.description,
       }),
     files,
+    env: {},
     tools,
     onStart: () => {
       recordStart(run, agent, sessionId)

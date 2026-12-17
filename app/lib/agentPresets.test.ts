@@ -33,6 +33,21 @@ describe('AGENT_PRESETS', () => {
     expect(codex!.agent.terminalContinueCommand).toContain('codex resume')
   })
 
+  it('every preset forks a session into one of its own, with everything a start gets', () => {
+    const [reviews, questions, codex] = AGENT_PRESETS
+    for (const { agent } of [reviews!, questions!]) {
+      expect(agent.forkCommand).toBe(
+        agent.startCommand.replace(
+          ' --session-id ',
+          () => ' --resume "$RVU_FORKED_SESSION_ID" --fork-session --session-id ',
+        ),
+      )
+    }
+    expect(codex!.agent.forkCommand).toBe(
+      'env -u OPENAI_API_KEY codex exec fork -c mcp_servers.rvu.url="$RVU_MCP_URL" --dangerously-bypass-approvals-and-sandbox "$RVU_FORKED_SESSION_ID" -',
+    )
+  })
+
   it('passes the prompt last, so one that starts with a dash stays text', () => {
     for (const { agent } of AGENT_PRESETS) expect(agent.terminalStartCommand).toMatch(/ -- "\$RVU_PROMPT"$/)
   })

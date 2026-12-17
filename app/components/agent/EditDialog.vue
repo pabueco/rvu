@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PR_VARIABLES } from '@core/actions/env'
 import { validateAgent, type Agent } from '@core/agents/agent'
-import { AGENT_VARIABLES, TERMINAL_START_VARIABLES } from '@core/agents/variables'
+import { AGENT_VARIABLES, FORK_VARIABLES, TERMINAL_START_VARIABLES } from '@core/agents/variables'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
 import { insertAtCursor } from '~/lib/insertAtCursor'
 
@@ -10,13 +10,14 @@ const { agentEdit } = useAppDialogs()
 const { agents, setAgents } = usePreferences()
 const attempt = useAttempt()
 
-type CommandField = 'start' | 'continue' | 'terminalStart' | 'terminalContinue'
+type CommandField = 'start' | 'continue' | 'fork' | 'terminalStart' | 'terminalContinue'
 type Textarea = { textareaRef: HTMLTextAreaElement | null }
 
 const name = ref('')
 const commands = reactive<Record<CommandField, string>>({
   start: '',
   continue: '',
+  fork: '',
   terminalStart: '',
   terminalContinue: '',
 })
@@ -30,6 +31,7 @@ const keepInput = (field: CommandField) => (input: unknown) => {
 }
 
 const runVariables = [...AGENT_VARIABLES, ...PR_VARIABLES]
+const forkVariables = [...FORK_VARIABLES, ...PR_VARIABLES]
 const terminalStartVariables = [...TERMINAL_START_VARIABLES, ...PR_VARIABLES]
 
 interface Field {
@@ -67,6 +69,15 @@ const groups: FieldGroup[] = [
         label: 'Follow up · optional',
         help: 'Sends the next message. Without it, each message starts a new session with the conversation so far in its prompt.',
         variables: runVariables,
+        filledIn: undefined,
+        rows: 3,
+        maxrows: 10,
+      },
+      {
+        key: 'fork',
+        label: 'Fork · optional',
+        help: 'Asks about an item of a report, in a copy of the session that reported it. Without it, a new session starts with the item’s text.',
+        variables: forkVariables,
         filledIn: undefined,
         rows: 3,
         maxrows: 10,
@@ -114,6 +125,7 @@ watch(
     name.value = edit.agent?.name ?? ''
     commands.start = edit.agent?.startCommand ?? ''
     commands.continue = edit.agent?.continueCommand ?? ''
+    commands.fork = edit.agent?.forkCommand ?? ''
     commands.terminalStart = edit.agent?.terminalStartCommand ?? ''
     commands.terminalContinue = edit.agent?.terminalContinueCommand ?? ''
     presetName.value = undefined
@@ -136,6 +148,7 @@ function applyPreset(picked: string) {
   const example: Record<CommandField, string> = {
     start: preset.agent.startCommand,
     continue: preset.agent.continueCommand ?? '',
+    fork: preset.agent.forkCommand ?? '',
     terminalStart: preset.agent.terminalStartCommand ?? '',
     terminalContinue: preset.agent.terminalContinueCommand ?? '',
   }
@@ -163,6 +176,7 @@ const draft = computed<Agent>(() => ({
   name: name.value.trim(),
   startCommand: commands.start,
   continueCommand: optional(commands.continue),
+  forkCommand: optional(commands.fork),
   terminalStartCommand: optional(commands.terminalStart),
   terminalContinueCommand: optional(commands.terminalContinue),
 }))

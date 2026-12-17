@@ -33,6 +33,12 @@ describe('questionRows', () => {
     ])
   })
 
+  it('leaves out a chat about an item', () => {
+    const chat = newConversation('i', 'o/r#1', { kind: 'item', itemKey: 'i1' }, newTurn('i-t', 'real?', 't'))
+
+    expect(questionRows([chat, conversation('c', 'why?', 't')], () => null).map(row => row.id)).toEqual(['c'])
+  })
+
   it("leaves out a finding's follow-up", () => {
     const followUp = newConversation('f', 'o/r#1', { kind: 'finding', findingKey: 'f1' }, newTurn('f-t', 'real?', 't'))
 

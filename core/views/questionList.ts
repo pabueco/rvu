@@ -10,8 +10,8 @@ export interface QuestionRow {
   at: string
 }
 
-/** A finding's follow-up is shown beside the finding, not among the questions. */
-export const isQuestion = ({ subject }: Conversation) => subject.kind !== 'finding'
+/** A finding's follow-up and an item's chat are shown with what they're about, not among the questions. */
+export const isQuestion = ({ subject }: Conversation) => subject.kind !== 'finding' && subject.kind !== 'item'
 
 /** The conversations as rows, in the order given: `newestFirst`, which stepping follows too. */
 export function questionRows(

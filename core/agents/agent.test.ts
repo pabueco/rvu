@@ -6,6 +6,7 @@ const agent = (overrides: Partial<Agent> = {}): Agent => ({
   name: 'Claude',
   startCommand: 'claude -p',
   continueCommand: null,
+  forkCommand: null,
   terminalStartCommand: null,
   terminalContinueCommand: null,
   ...overrides,
@@ -31,6 +32,12 @@ describe('defaultAgent', () => {
 })
 
 describe('storedAgents', () => {
+  it('reads an agent saved before it could fork a session', () => {
+    const { forkCommand: _, ...saved } = agent({ continueCommand: 'c' })
+
+    expect(storedAgents([saved])).toEqual([{ ...saved, forkCommand: null }])
+  })
+
   it('reads an agent saved before it had terminal commands', () => {
     const saved = { id: 'a', name: 'A', startCommand: 's', continueCommand: 'c', terminalCommand: 't' }
 
@@ -40,6 +47,7 @@ describe('storedAgents', () => {
         name: 'A',
         startCommand: 's',
         continueCommand: 'c',
+        forkCommand: null,
         terminalStartCommand: null,
         terminalContinueCommand: 't',
       },
@@ -48,7 +56,12 @@ describe('storedAgents', () => {
   })
 
   it('returns an agent in today’s shape unchanged', () => {
-    const current = agent({ terminalStartCommand: 'ts', terminalContinueCommand: 'tc', continueCommand: 'c' })
+    const current = agent({
+      terminalStartCommand: 'ts',
+      terminalContinueCommand: 'tc',
+      continueCommand: 'c',
+      forkCommand: 'f',
+    })
 
     expect(storedAgents([current])).toEqual([current])
   })

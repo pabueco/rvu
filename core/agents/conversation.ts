@@ -8,6 +8,8 @@ export type QuestionSubject =
   | { kind: 'thread'; threadKey: string }
   | { kind: 'lines'; anchor: NewCommentAnchor }
   | { kind: 'finding'; findingKey: string }
+  /** An item of a report. */
+  | { kind: 'item'; itemKey: string }
   /** Part ids repeat across maps, so the review names the map. The title lets it read without the review. */
   | { kind: 'part'; reviewId: string; partId: string; title: string }
 
@@ -31,7 +33,7 @@ export function askedCode(
 
 /**
  * Where an answer can go on GitHub: a thread's into its reply, an answer about lines into a comment on them.
- * A finding or a part has its own way to comment, so their follow-ups offer none.
+ * A finding, a part and an item have their own ways to comment, so answers about them offer none.
  */
 export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null {
   switch (subject.kind) {
@@ -41,6 +43,7 @@ export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null 
       return 'comment'
     case 'finding':
     case 'part':
+    case 'item':
       return null
   }
 }
@@ -148,21 +151,34 @@ export function nextToRun(conversation: Conversation): Turn | null {
   return conversation.turns.find(turn => turn.status === 'queued') ?? null
 }
 
+type EarlierMessages = { question: string; answer: string }[]
+
 export type RunPlan =
   | { kind: 'continue'; command: string; sessionId: string }
-  | { kind: 'start'; command: string; sessionId: string; earlier: { question: string; answer: string }[] }
+  | { kind: 'start'; command: string; sessionId: string; earlier: EarlierMessages }
+  | { kind: 'fork'; command: string; sessionId: string; forkedFrom: string; earlier: EarlierMessages }
+
+/** The session that reported an item, which a chat about it forks. */
+export interface SessionOrigin {
+  agentId: string
+  sessionId: string
+  folder: string
+}
 
 /**
  * Continues the previous message's session when the same agent answered it, in the folder this run works in,
- * and can continue. Messages that never ran don't count, as no session knows of them. Otherwise starts a new
- * session, which is told the conversation so far. A session from another folder would keep that folder's rules:
- * rvu's worktree allows what the developer's own folder doesn't.
+ * and can continue. Messages that never ran don't count, as no session knows of them. Otherwise forks the session
+ * the conversation comes from, under the same conditions, or starts a new one. Both are told the conversation so far.
+ * A session from another folder would keep that folder's rules: rvu's worktree allows what the developer's own folder
+ * doesn't.
  */
 export function planRun(
   conversation: Conversation,
   turnId: string,
   agent: Agent,
   run: { folder: string; newSessionId: string },
+  /** The session that reported the item, for a chat about one. */
+  origin: SessionOrigin | null,
 ): RunPlan {
   const index = conversation.turns.findIndex(turn => turn.id === turnId)
   const before = conversation.turns.slice(0, index)
@@ -176,7 +192,13 @@ export function planRun(
 
   const earlier = before.flatMap(turn => (turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : []))
 
-  return { kind: 'start', command: agent.startCommand, sessionId: run.newSessionId, earlier }
+  const sessionId = run.newSessionId
+
+  if (agent.forkCommand && origin?.agentId === agent.id && origin.folder === run.folder) {
+    return { kind: 'fork', command: agent.forkCommand, sessionId, forkedFrom: origin.sessionId, earlier }
+  }
+
+  return { kind: 'start', command: agent.startCommand, sessionId, earlier }
 }
 
 export interface TurnRun {

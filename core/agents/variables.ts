@@ -11,6 +11,12 @@ export const AGENT_VARIABLES: readonly CommandVariable[] = [
   { name: 'RVU_RUN_DIR', description: 'The run’s folder, with the PR’s data when in the background' },
 ]
 
+/** What an agent's fork command gets: the same for its new session, and the one it comes from. */
+export const FORK_VARIABLES: readonly CommandVariable[] = [
+  ...AGENT_VARIABLES,
+  { name: 'RVU_FORKED_SESSION_ID', description: 'The session to fork' },
+]
+
 /** What an agent's terminal start command gets: the same, and the prompt to start with. */
 export const TERMINAL_START_VARIABLES: readonly CommandVariable[] = [
   ...AGENT_VARIABLES,
@@ -23,6 +29,8 @@ export interface AgentRunValues {
   mcpConfig: string
   runDir: string
 }
+
+export const forkEnv = (forkedFrom: string): Record<string, string> => ({ RVU_FORKED_SESSION_ID: forkedFrom })
 
 export function agentEnv(values: AgentRunValues): Record<string, string> {
   return {

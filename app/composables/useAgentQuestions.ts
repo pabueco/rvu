@@ -1,6 +1,6 @@
 import { isRunning } from '@core/actions/run'
 import { continuedBy, type TerminalSession } from '@core/actions/session'
-import { defaultAgent } from '@core/agents/agent'
+import { defaultAgent, type Agent } from '@core/agents/agent'
 import { ANSWER_TOOL, answerForGitHub, parseAnswer } from '@core/agents/answer'
 import {
   answerTurn,
@@ -23,15 +23,18 @@ import {
   type Conversation,
   type QuestionSubject,
   type RunPlan,
+  type SessionOrigin,
   type Turn,
   type TurnRun,
 } from '@core/agents/conversation'
 import { findingForAgent, findingPlace } from '@core/agents/findingText'
 import { partForAgent } from '@core/agents/partText'
 import { refused, unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
-import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
+import { followUpPrompt, questionPrompt, subjectText, type SubjectContext } from '@core/agents/prompt'
+import type { Report } from '@core/agents/reports'
 import { READING_TOOLS } from '@core/agents/reportTools'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
+import { forkEnv } from '@core/agents/variables'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
 import { isQuestion } from '@core/views/questionList'
@@ -40,10 +43,11 @@ import { nowIso } from '~/lib/time'
 import { answerReading } from './reportCalls'
 import { openFinding, useAgentFindings } from './useAgentFindings'
 import { allReviews, useAgentReviews } from './useAgentReviews'
-import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
+import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
+import { useReports } from './useReports'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { services, whenReady } from './workspace/services'
@@ -92,10 +96,17 @@ const conversationOfPart = (reviewId: string, partId: string) =>
     ({ subject }) => subject.kind === 'part' && subject.reviewId === reviewId && subject.partId === partId,
   ) ?? null
 
+/** An item's one chat. */
+const chatOf = (prKey: string, itemKey: string) =>
+  conversations.value.find(
+    ({ prKey: key, subject }) => key === prKey && subject.kind === 'item' && subject.itemKey === itemKey,
+  ) ?? null
+
 /** The conversation a new message on this subject goes to, or null when it starts one. */
 function existingOf(prKey: string, subject: QuestionSubject): Conversation | null {
   if (subject.kind === 'thread') return conversationOfThread(subject.threadKey)
   if (subject.kind === 'finding') return followUpOf(prKey, subject.findingKey)
+  if (subject.kind === 'item') return chatOf(prKey, subject.itemKey)
   if (subject.kind === 'part') return conversationOfPart(subject.reviewId, subject.partId)
   return null
 }
@@ -152,7 +163,7 @@ function blocker(pr: PullRequest): AskBlocker | null {
   return null
 }
 
-/** A thread's or finding's question gets the message as its next turn; lines start a new one. Returns the conversation's id. */
+/** The subject's conversation gets the message as its next turn; lines always start a new one. Returns its id. */
 async function ask(pr: PullRequest, subject: QuestionSubject, question: string): Promise<string> {
   const turn = newTurn(crypto.randomUUID(), question, nowIso())
   const existing = existingOf(pr.key, subject)
@@ -202,15 +213,36 @@ async function isOpenInTerminal(sessionId: string): Promise<boolean> {
   return actionRuns.some(run => isRunning(run) && run.agent?.sessionId === sessionId)
 }
 
+/** The report whose item the conversation is about. Null for any other, and once it's deleted. */
+function reportAskedAbout({ prKey, subject }: Conversation): Report | null {
+  if (subject.kind !== 'item') return null
+
+  const { itemOf, reportOf } = useReports()
+  const item = itemOf(prKey, subject.itemKey)
+  return item && reportOf(prKey, item.reportKey)
+}
+
+/** The report's session, if the agent that answers made it and can fork it. */
+function forkableSession({ agent: reporter, folder }: Report, agent: Agent): SessionOrigin | null {
+  if (!agent.forkCommand || reporter?.id !== agent.id || !reporter.sessionId || !folder) return null
+
+  return { agentId: reporter.id, sessionId: reporter.sessionId, folder }
+}
+
 async function startRun(conversation: Conversation, turn: Turn) {
-  const agent = defaultAgent(agents.value, defaultAgentId.value)
+  // Known before anything is awaited, as the report can be deleted meanwhile.
+  const report = reportAskedAbout(conversation)
+  const reporter = agents.value.find(({ id }) => id === report?.agent?.id)
+  const agent = reporter ?? defaultAgent(agents.value, defaultAgentId.value)
   if (!agent) throw new Error(NO_AGENT)
   const pr = useWorkspace().snapshots.value.get(conversation.prKey)?.pr
   if (!pr) throw new Error('That PR isn’t stored any more.')
 
-  await runs.startRun(pr, async setup => {
-    const plan = planRun(conversation, turn.id, agent, { folder: setup.worktree, newSessionId: crypto.randomUUID() })
-    // Run twice at once, a session fails or splits in two, depending on the agent.
+  const origin = report && forkableSession(report, agent)
+  const launchOf = async (setup: RunSetup): Promise<AgentLaunch> => {
+    const here = { folder: setup.worktree, newSessionId: crypto.randomUUID() }
+    const plan = planRun(conversation, turn.id, agent, here, origin)
+    // Run twice at once, a session fails or splits in two, depending on the agent. Forking one that's open is fine.
     if (plan.kind === 'continue' && (await isOpenInTerminal(plan.sessionId))) throw new Error(SESSION_OPEN)
 
     const run = {
@@ -227,6 +259,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
       sessionId: plan.sessionId,
       prompt: await promptFor(conversation, turn.question, plan, setup),
       files: {},
+      env: plan.kind === 'fork' ? forkEnv(plan.forkedFrom) : {},
       tools: [ANSWER_TOOL, ...READING_TOOLS],
       answers: {
         onCall: async call => answerReading(pr.key, call) ?? (await answerCall(conversation.id, turn.id, call)),
@@ -240,7 +273,9 @@ async function startRun(conversation: Conversation, turn: Turn) {
           console.error('Couldn’t save how an answer ended', e),
         ),
     }
-  })
+  }
+
+  await runs.startRun(pr, launchOf, origin?.folder)
 }
 
 /** Starts the turn unless it was stopped or deleted while its run was being prepared. */
@@ -276,22 +311,33 @@ async function promptFor(
       subject: about,
       question,
       earlier: plan.earlier,
+      forked: plan.kind === 'fork',
       review: useAgentReviews().reviewContextOf(prKey),
     })
 }
 
-async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup) {
-  if (subject.kind === 'thread') {
-    return { thread: useWorkspace().findThread(subject.threadKey), lines: null, finding: null, part: null }
-  }
-  if (subject.kind === 'finding') {
-    return { thread: null, lines: null, finding: findingTextOf(prKey, subject.findingKey, setup), part: null }
-  }
-  if (subject.kind === 'part') {
-    return { thread: null, lines: null, finding: null, part: partTextOf(subject, setup) }
-  }
+async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup): Promise<SubjectContext> {
+  const nothing: SubjectContext = { thread: null, lines: null, finding: null, part: null, item: null }
 
-  return { thread: null, lines: await linesOf(subject.anchor, setup), finding: null, part: null }
+  switch (subject.kind) {
+    case 'thread':
+      return { ...nothing, thread: useWorkspace().findThread(subject.threadKey) }
+    case 'lines':
+      return { ...nothing, lines: await linesOf(subject.anchor, setup) }
+    case 'finding':
+      return { ...nothing, finding: findingTextOf(prKey, subject.findingKey, setup) }
+    case 'part':
+      return { ...nothing, part: partTextOf(subject, setup) }
+    case 'item':
+      return { ...nothing, item: await itemTextOf(prKey, subject.itemKey, setup) }
+  }
+}
+
+/** The item as the prompt gives it, with its code as its agent read it, which the folder may not hold any more. */
+async function itemTextOf(prKey: string, itemKey: string, { pr }: RunSetup): Promise<string | null> {
+  const { itemOf, textForAgent } = useReports()
+  const item = itemOf(prKey, itemKey)
+  return item && textForAgent(item, pr)
 }
 
 /** The finding as the prompt gives it, with no code: the agent has the checkout to read. Null once it's gone. */
@@ -346,13 +392,17 @@ function notifyEnd(conversation: Conversation, turnId: string) {
   if (notification) notify(notification)
 }
 
-/** "a.ts:3", a part's title, or the PR's title for a thread not on code. */
+/** "a.ts:3", a part's or an item's title, or the PR's title for a thread not on code. */
 function placeOf({ subject, prKey }: Conversation): string {
   const { findThread, snapshots } = useWorkspace()
   if (subject.kind === 'part') return subject.title
   if (subject.kind === 'finding') {
     const finding = useAgentFindings().findingOf(prKey, subject.findingKey)
     if (finding) return findingPlace(finding)
+  }
+  if (subject.kind === 'item') {
+    const item = useReports().itemOf(prKey, subject.itemKey)
+    if (item) return item.title
   }
   const thread = subject.kind === 'thread' ? (findThread(subject.threadKey)?.thread ?? null) : null
   return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
@@ -557,6 +607,7 @@ export function useAgentQuestions() {
     panelConversation,
     conversationOfThread,
     followUpOf,
+    chatOf,
     conversationOfPart,
     blocker,
     ask,

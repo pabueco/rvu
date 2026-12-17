@@ -17,22 +17,36 @@ export interface QuestionPromptInput {
   earlier: { question: string; answer: string }[]
   /** In the viewer's own folder, at a snapshot, rather than rvu's worktree. */
   own: boolean
+  /** The session is a fork of the one that reported the item asked about. */
+  forked: boolean
   /** What the PR's last review found, when it has been reviewed. */
   review: ReviewContext | null
 }
 
+interface Where {
+  base: string
+  head: string
+  own: boolean
+  /** The folder is the one this session worked in before. */
+  returning?: boolean
+}
+
 /** Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, where it only reads. */
-export function whereSection({ base, head, own }: { base: string; head: string; own: boolean }): string {
+export function whereSection({ base, head, own, returning = false }: Where): string {
+  const sinceThen = returning ? " It's the folder you worked in, and may be on another branch or commit by now." : ''
+
   if (own) {
+    const folder = returning ? "the developer's own checkout" : "the developer's own checkout of the PR"
+
     return `## Where you are
 
-The working folder is the developer's own checkout of the PR. HEAD here means ${head}: a snapshot rvu took of the folder when this run began, with changes not yet committed or pushed. BASE is the merge base (${base}). Compare BASE with HEAD.
+The working folder is ${folder}.${sinceThen} HEAD here means ${head}: a snapshot rvu took of the folder when this run began, with changes not yet committed or pushed. BASE is the merge base (${base}). Compare BASE with HEAD.
 You may read, search and run tests. Don't change, commit or stash anything, and don't switch branches: it's the developer's working copy, and they may be editing it now. If the files may have changed since the snapshot, read HEAD with \`git show ${head}:<path>\`.`
   }
 
   return `## Where you are
 
-The working folder is rvu's own worktree of the PR, checked out at HEAD (${head}). BASE is the merge base (${base}). Compare BASE with HEAD, never with the base branch's current tip.
+The working folder is rvu's own worktree of the PR, checked out at HEAD (${head}).${sinceThen} BASE is the merge base (${base}). Compare BASE with HEAD, never with the base branch's current tip.
 You may read, search, build, run tests and install dependencies here. Don't commit, push or create branches: the worktree shares its branches with the developer's own checkout.
 Other agents may be reading the same folder, so leave the PR's files as they are. To try something out, add files of your own and remove them when you're done. To run BASE, use a copy outside the folder.`
 }
@@ -88,6 +102,16 @@ function reviewSection({ summary, findings }: ReviewContext): string {
     .join('\n\n')
 }
 
+const HEARD =
+  "They read your answer in rvu, a desktop app for reviewing pull requests, and see only what you send with rvu's answer tool."
+
+const opening = (pr: PullRequest) =>
+  `You answer a developer's question about pull request #${pr.number} in ${pr.repo}, "${pr.title}". ${HEARD}`
+
+/** The session may have been told to change code, and may not know that it was forked. */
+const forkedOpening = (pr: PullRequest) =>
+  `You reported an item earlier in this session, about pull request #${pr.number} in ${pr.repo}, "${pr.title}". Now you only answer a developer's question about that item. Change nothing, whatever you were told before: not the code, not the branch and nothing on GitHub. ${HEARD}`
+
 /** The fixed rules come first and the question after them, so nothing in the PR's text can outrank the rules; Always has the last word. */
 export function questionPrompt({
   pr,
@@ -99,6 +123,7 @@ export function questionPrompt({
   question,
   earlier,
   own,
+  forked,
   review,
 }: QuestionPromptInput): string {
   const conversation = earlier.map(
@@ -106,9 +131,9 @@ export function questionPrompt({
   )
 
   return [
-    `You answer a developer's question about pull request #${pr.number} in ${pr.repo}, "${pr.title}". They read your answer in rvu, a desktop app for reviewing pull requests, and see only what you send with rvu's answer tool.`,
+    forked ? forkedOpening(pr) : opening(pr),
     TRUST_SECTION,
-    whereSection({ base, head, own }),
+    whereSection({ base, head, own, returning: forked }),
     `## How to answer
 
 - Answer the question in the first sentence, then show why.
@@ -142,14 +167,20 @@ export function followUpPrompt({
   ].join('\n\n')
 }
 
+/** What `subjectText` needs to know, of which each kind of subject has one. */
+export interface SubjectContext {
+  thread: ThreadView | null
+  lines: string | null
+  finding: string | null
+  part: string | null
+  item: string | null
+}
+
 /**
  * What the question is about, for the prompt: threadForAgent, the finding as findingForAgent writes it, the
- * part as partForAgent does, or the lines with their text.
+ * part as partForAgent does, the item as itemForAgent does, or the lines with their text.
  */
-export function subjectText(
-  subject: QuestionSubject,
-  context: { thread: ThreadView | null; lines: string | null; finding: string | null; part: string | null },
-): string {
+export function subjectText(subject: QuestionSubject, context: SubjectContext): string {
   if (subject.kind === 'finding') {
     return context.finding
       ? `Finding ${subject.findingKey}.\n\n${context.finding}`
@@ -158,6 +189,8 @@ export function subjectText(
   if (subject.kind === 'part') {
     return context.part ? `Part ${subject.partId}.\n\n${context.part}` : 'A part that is no longer on the PR.'
   }
+
+  if (subject.kind === 'item') return context.item ?? 'An item that is no longer on the PR.'
 
   if (subject.kind === 'thread') {
     const { thread } = context

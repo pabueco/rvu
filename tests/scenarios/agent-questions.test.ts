@@ -4,7 +4,7 @@ import type { Turn } from '@core/agents/conversation'
 import type { CodeLines, Reference } from '@core/agents/references'
 import type { PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
+import { anna, codeThread, comment, fileChange, me, pr, promptAction, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
@@ -27,6 +27,7 @@ const claude: Agent = {
   name: 'Claude Code',
   startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
   continueCommand: 'claude -p --resume "$RVU_SESSION_ID"',
+  forkCommand: null,
   terminalStartCommand: null,
   terminalContinueCommand: null,
 }
@@ -35,6 +36,7 @@ const oneShot: Agent = {
   name: 'One shot',
   startCommand: 'agent run',
   continueCommand: null,
+  forkCommand: null,
   terminalStartCommand: null,
   terminalContinueCommand: null,
 }
@@ -388,6 +390,207 @@ describe('more messages', () => {
     const soFar = secondRun!.stdin.slice(secondRun!.stdin.indexOf('## The conversation so far'))
     expect(soFar).toContain('Why 42?')
     expect(soFar).toContain('It is fine [1].')
+  })
+})
+
+describe('asking about an item', () => {
+  /** The report's agent. `claude` is the default one. */
+  const reporter: Agent = {
+    id: 'reporter',
+    name: 'Reporter',
+    startCommand: 'reporter --session "$RVU_SESSION_ID"',
+    continueCommand: 'reporter --continue "$RVU_SESSION_ID"',
+    forkCommand: 'reporter --fork "$RVU_FORKED_SESSION_ID" --session "$RVU_SESSION_ID"',
+    terminalStartCommand: 'reporter --session "$RVU_SESSION_ID" -- "$RVU_PROMPT"',
+    terminalContinueCommand: null,
+  }
+  const ANNAS_COPY = '/data/worktrees/o/r/2'
+  const annas = pr(2)
+  const about = { itemKey: 'i1' }
+
+  /** An action's session reports item i1 on the PR, and is still working. Gives its run and the report. */
+  async function reportItem(app: App, number: number, mode: 'terminal' | 'background') {
+    await app.defineActions([promptAction({ agentId: reporter.id, mode })])
+    await app.runAction('address', number, { fresh: true })
+    const runId = app.runs()[0]!.id
+
+    const report = { title: 'Review', introduction: 'One thing.' }
+    const references = [{ path: 'a.ts', start: 3 }]
+    const item = { report: 'r1', title: 'The answer is wrong', text: 'It should be 41 [1].', references }
+    const replies = [app.world.agents.call(runId, 'report', report), app.world.agents.call(runId, 'report_item', item)]
+    await app.settle()
+    expect(await Promise.all(replies)).toMatchObject([{ isError: false }, { isError: false }])
+
+    const { agent, folder } = app.reports(number)[0]!
+    return { runId, sessionId: agent!.sessionId!, folder }
+  }
+
+  /**
+   * Anna's PR 2, checked out in the viewer's own folder, with item i1. Its session works in that folder for a prompt in
+   * a terminal, or in rvu's copy for one in the background.
+   */
+  async function openReported(mode: 'terminal' | 'background' = 'terminal') {
+    const opened = await openApp({ annasPr: true, agents: [claude, reporter] })
+    checkOutInOwnFolder(opened.app, annas)
+    return { ...opened, ...(await reportItem(opened.app, 2, mode)) }
+  }
+
+  const turns = (app: App, conversationId: string) => app.questions(2).find(({ id }) => id === conversationId)!.turns
+
+  async function push(app: App, head: string) {
+    app.world.github.push(annas.key, head)
+    await app.passTime(FOCUSED_INTERVAL_MS)
+  }
+
+  it("forks the session that reported it, in its folder, with the report's agent", async () => {
+    const { app, world, runId, sessionId, folder } = await openReported()
+    world.runs.end(runId, 0)
+    await app.settle()
+    world.agents.nextSnapshot = 'snap'
+    expect(folder).toBe(OWN_FOLDER)
+
+    const id = await app.askAgent(2, about, 'Are you sure?')
+
+    const fork = world.agents.started[0]!
+    expect(fork).toMatchObject({ command: reporter.forkCommand, cwd: OWN_FOLDER })
+    expect(fork.env).toMatchObject({ RVU_FORKED_SESSION_ID: sessionId, RVU_HEAD_SHA: 'snap' })
+    expect(fork.env.RVU_SESSION_ID).toMatch(UUID)
+    expect(fork.env.RVU_SESSION_ID).not.toBe(sessionId)
+    expect(fork.stdin).toContain('i1: The answer is wrong')
+    expect(fork.stdin).toContain('const answer = 42')
+    expect(fork.stdin).toContain('Change nothing')
+    expect(fork.stdin).toContain("Don't change, commit or stash anything")
+    expect(fork.stdin).toContain('Are you sure?')
+    expect(world.agents.prepared).toEqual([])
+
+    await callAnswer(app, fork.runId, goodAnswer)
+    await end(app, fork.runId, 0)
+    expect(await app.askAgent(2, about, 'And 43?')).toBe(id)
+
+    expect(world.agents.started[1]).toMatchObject({
+      command: reporter.continueCommand,
+      cwd: OWN_FOLDER,
+      env: { RVU_SESSION_ID: fork.env.RVU_SESSION_ID },
+    })
+    expect(world.agents.started[1]!.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
+  })
+
+  it('works while its session is still working', async () => {
+    const { app, world, runId, sessionId, folder } = await openReported('background')
+    expect(folder).toBe(ANNAS_COPY)
+    await push(app, 'h1')
+
+    const id = await app.askAgent(2, about, 'Are you sure?')
+
+    expect(app.runs().find(run => run.id === runId)!.status).toBe('running')
+    expect(turns(app, id)[0]!.status).toBe('running')
+    expect(world.agents.started[0]).toMatchObject({
+      command: reporter.forkCommand,
+      cwd: ANNAS_COPY,
+      env: { RVU_FORKED_SESSION_ID: sessionId, RVU_HEAD_SHA: 'h2' },
+    })
+    // The copy stays where the session reads it.
+    expect(world.agents.prepared.map(({ moveToHead }) => moveToHead)).toEqual([true, false])
+  })
+
+  it("leaves rvu's copy to others while it reads the viewer's folder", async () => {
+    const { app, world } = await openReported()
+    await app.askAgent(2, about, 'Are you sure?')
+
+    await app.askAgent(2, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
+    await end(app, runIdOf(app, 0), 0)
+    await app.askAgent(2, { path: 'a.ts', start: 1, end: 1 }, 'Why this import?')
+
+    // The first question holds the copy, also once the chat about the item is over.
+    expect(world.agents.prepared.map(({ moveToHead }) => moveToHead)).toEqual([true, false])
+  })
+
+  it("goes on in rvu's copy on the viewer's own PR too, after it was cleaned up", async () => {
+    const { app, world, pullRequest } = await openApp({ agents: [claude, reporter] })
+    const { runId, folder } = await reportItem(app, 1, 'background')
+    expect(folder).toBe(WORKTREE)
+    world.runs.end(runId, 0)
+    await app.settle()
+    world.agents.worktrees.clear()
+    checkOutInOwnFolder(app, pullRequest)
+
+    await app.askAgent(1, about, 'Are you sure?')
+
+    expect(world.agents.started[0]).toMatchObject({ command: reporter.forkCommand, cwd: WORKTREE })
+  })
+
+  const onlyMain = [{ path: CHECKOUT, head: 'base', branch: 'main' }]
+
+  it.each<{ without: string; lose: (app: App) => void | Promise<void>; startedWith: Agent }>([
+    {
+      without: 'a fork command',
+      lose: app => app.defineAgents([claude, { ...reporter, forkCommand: null }]),
+      startedWith: reporter,
+    },
+    { without: 'the agent', lose: app => app.defineAgents([claude]), startedWith: claude },
+    { without: 'the folder', lose: app => app.world.git.setWorktrees(CHECKOUT, onlyMain), startedWith: reporter },
+  ])("without $without, it starts anew with the item's text", async ({ lose, startedWith }) => {
+    const { app, world } = await openReported()
+    await lose(app)
+
+    const id = await app.askAgent(2, about, 'Are you sure?')
+
+    const started = world.agents.started[0]!
+    expect(started).toMatchObject({ command: startedWith.startCommand, cwd: ANNAS_COPY })
+    expect(started.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
+    expect(started.stdin).toContain('i1: The answer is wrong')
+    expect(started.stdin).toContain('It should be 41 [1].')
+    expect(started.stdin).not.toContain('earlier in this session')
+
+    await callAnswer(app, started.runId, goodAnswer)
+    await end(app, started.runId, 0)
+    await app.askAgain(id, 'And 43?')
+    expect(world.agents.started[1]).toMatchObject({
+      command: startedWith.continueCommand,
+      cwd: ANNAS_COPY,
+      env: { RVU_SESSION_ID: started.env.RVU_SESSION_ID },
+    })
+  })
+
+  it('an agent that names its own fork is continued in that one', async () => {
+    const { app, world } = await openReported()
+    const id = await app.askAgent(2, about, 'Are you sure?')
+    await callAnswer(app, runIdOf(app, 0), goodAnswer, { 'x-codex-turn-metadata': { thread_id: 'codex-fork-1' } })
+    await end(app, runIdOf(app, 0), 0)
+
+    await app.askAgain(id, 'And 43?')
+
+    expect(world.agents.started[1]).toMatchObject({
+      command: reporter.continueCommand,
+      env: { RVU_SESSION_ID: 'codex-fork-1' },
+    })
+  })
+
+  it('a report deleted while the chat about it gets ready stays deleted', async () => {
+    const { app, world } = await openReported()
+    const release = world.agents.holdSnapshot()
+    const id = await app.askAgent(2, about, 'Are you sure?')
+
+    await app.deleteReport(2, 'r1')
+    release()
+    await app.settle()
+    await callAnswer(app, runIdOf(app, 0), goodAnswer)
+    await end(app, runIdOf(app, 0), 0)
+
+    expect(world.agents.started[0]!.stdin).toContain('An item that is no longer on the PR.')
+    expect(turns(app, id)[0]!.status).toBe('answered')
+    expect(app.reports(2)).toEqual([])
+    expect(app.items(2)).toEqual([])
+  })
+
+  it("isn't listed among the questions", async () => {
+    const { app } = await openReported()
+    await app.openPr(2)
+
+    await app.askAgent(2, about, 'Are you sure?')
+
+    expect(app.questions(2)).toHaveLength(1)
+    expect(app.questionList()).toEqual([])
   })
 })
 

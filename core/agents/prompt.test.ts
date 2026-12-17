@@ -13,6 +13,7 @@ const input: QuestionPromptInput = {
   question: 'why the lock?',
   earlier: [],
   own: false,
+  forked: false,
   review: null,
 }
 
@@ -69,6 +70,29 @@ describe('questionPrompt', () => {
     expect(prompt).toContain("Don't change, commit or stash anything")
     expect(prompt).not.toContain("rvu's own worktree")
     expect(prompt).not.toContain('worktree')
+  })
+
+  it('a fork is told it reported the item, only answers now, and changes nothing', () => {
+    const prompt = questionPrompt({ ...input, forked: true })
+    const [opening] = prompt.split('\n\n')
+
+    expect(opening).toContain('You reported an item earlier in this session')
+    expect(opening).toContain('Change nothing, whatever you were told before')
+    expect(opening).toContain('pull request #7 in o/r, "Add plans"')
+    expect(questionPrompt(input)).not.toContain('earlier in this session')
+  })
+
+  it('a fork is told its folder is the one it worked in, which may have changed since', () => {
+    const inCopy = questionPrompt({ ...input, forked: true })
+    const inOwn = questionPrompt({ ...input, forked: true, own: true })
+
+    expect(inCopy).toContain("rvu's own worktree of the PR, checked out at HEAD (hhhhhhh).")
+    expect(inOwn).toContain("the developer's own checkout.")
+    expect(inOwn).toContain("Don't change, commit or stash anything")
+    for (const prompt of [inCopy, inOwn]) {
+      expect(prompt).toContain("It's the folder you worked in, and may be on another branch or commit by now.")
+    }
+    expect(questionPrompt({ ...input, own: true })).not.toContain('the folder you worked in')
   })
 
   it('puts earlier messages before the question, in order, when starting again', () => {
@@ -141,6 +165,7 @@ describe('followUpPrompt', () => {
 })
 
 describe('subjectText', () => {
+  const nothing = { thread: null, lines: null, finding: null, part: null, item: null }
   const anchor = {
     path: 'a.ts',
     commit: 'h',
@@ -148,21 +173,28 @@ describe('subjectText', () => {
   } as const
 
   it('a lines question names its path and lines in the prompt', () => {
-    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny', finding: null, part: null })).toBe(
+    expect(subjectText({ kind: 'lines', anchor }, { ...nothing, lines: 'x\ny' })).toBe(
       'a.ts:2-3 at BASE\n\n```\nx\ny\n```',
     )
   })
 
   it('is the finding as text', () => {
-    expect(
-      subjectText({ kind: 'finding', findingKey: 'f1' }, { thread: null, lines: null, finding: 'TEXT', part: null }),
-    ).toBe('Finding f1.\n\nTEXT')
+    expect(subjectText({ kind: 'finding', findingKey: 'f1' }, { ...nothing, finding: 'TEXT' })).toBe(
+      'Finding f1.\n\nTEXT',
+    )
+  })
+
+  it('is the item as text, which names it', () => {
+    const subject = { kind: 'item', itemKey: 'i1' } as const
+
+    expect(subjectText(subject, { ...nothing, item: 'i1: Title' })).toBe('i1: Title')
+    expect(subjectText(subject, nothing)).toBe('An item that is no longer on the PR.')
   })
 
   it('is the part as text', () => {
     const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
 
-    expect(subjectText(subject, { thread: null, lines: null, finding: null, part: 'TEXT' })).toBe('Part p1.\n\nTEXT')
+    expect(subjectText(subject, { ...nothing, part: 'TEXT' })).toBe('Part p1.\n\nTEXT')
   })
 
   it("names a thread's id in list_comments", () => {
@@ -171,7 +203,7 @@ describe('subjectText', () => {
       pr: { number: 1, headOid: 'h1' },
       messages: [],
     } as unknown as ThreadView
-    const text = subjectText({ kind: 'thread', threadKey: 't1' }, { thread, lines: null, finding: null, part: null })
+    const text = subjectText({ kind: 'thread', threadKey: 't1' }, { ...nothing, thread })
 
     expect(text).toBe('Thread t1 in list_comments.\n\na.ts:3 (PR #1, head h1)')
   })

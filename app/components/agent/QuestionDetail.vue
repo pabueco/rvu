@@ -116,6 +116,7 @@ const about = computed((): About | null => {
     }
 
     case 'finding':
+    case 'item':
       return null
   }
 })

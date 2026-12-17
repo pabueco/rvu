@@ -7,6 +7,7 @@ const opus: Agent = {
   name: 'Claude Code · Opus',
   startCommand: 'claude -p',
   continueCommand: null,
+  forkCommand: null,
   terminalStartCommand: null,
   terminalContinueCommand: null,
 }
