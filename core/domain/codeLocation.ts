@@ -56,6 +56,18 @@ export function sideLines(place: CommentPlace | null): SideLines | null {
   return { side: place.side, start, end: place.end }
 }
 
+/**
+ * The lines a thread is about, as its hunk numbers them. The hunk stays as it was at the first
+ * comment, while the thread's own lines move with later commits.
+ */
+export function linesInHunk(thread: Pick<ThreadRecord, 'lineRange' | 'originalRange'>): SideLines | null {
+  if (thread.originalRange) return { side: 'new', ...thread.originalRange }
+
+  const span = lineSpan(thread.lineRange)
+  // Null says the lines aren't on the new side. Records stored before it was read lack it.
+  return span && { side: thread.originalRange === null ? 'old' : 'new', ...span }
+}
+
 /** `File`, `Line 165`, `Lines 64–65` or `Line 26 (old)`. */
 export function placeLabel(place: CommentPlace | null): string {
   if (!place) return 'Outdated'

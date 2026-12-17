@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RESTACK_REASON, restackOnly, stateReason } from '@core/domain/changeUnderThread'
+import { linesInHunk } from '@core/domain/codeLocation'
 import type { ThreadView } from '@core/domain/threadView'
 import { buildThreadTimeline } from '@core/domain/threadTimeline'
 import { sinceLineBefore } from '@core/views/conversationSince'
@@ -116,7 +117,7 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
             <CodeNote v-if="outdatedNote" icon="i-lucide-history" tone="warning">
               {{ outdatedNote }}
             </CodeNote>
-            <DetailDiffHunk :hunk="view.thread.diffHunk" :path="view.thread.path" :range="view.thread.lineRange" />
+            <DetailDiffHunk :hunk="view.thread.diffHunk" :path="view.thread.path" :range="linesInHunk(view.thread)" />
           </div>
 
           <!-- One per thread, so writing on one PR doesn't carry over to the next. -->

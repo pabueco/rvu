@@ -53,6 +53,24 @@ describe('parseDiffHunk', () => {
     expect(tailHunk('', 3)).toBe('')
   })
 
+  describe('tailHunk with the lines a thread is about', () => {
+    it('keeps them all when they are more than the count, with the removed ones between', () => {
+      expect(tailHunk(hunk, 1, { side: 'new', start: 20, end: 23 })).toBe('@@ -10,3 +20,4 @@\n a\n-b\n+c\n+d\n e')
+    })
+
+    it('still keeps the count when they are fewer', () => {
+      expect(tailHunk(hunk, 3, { side: 'new', start: 23, end: 23 })).toBe(tailHunk(hunk, 3))
+    })
+
+    it('finds them on the old side', () => {
+      expect(tailHunk(hunk, 1, { side: 'old', start: 11, end: 12 })).toBe('@@ -11,2 +21,3 @@\n-b\n+c\n+d\n e')
+    })
+
+    it('keeps the count when the hunk has none of them', () => {
+      expect(tailHunk(hunk, 2, { side: 'new', start: 90, end: 95 })).toBe(tailHunk(hunk, 2))
+    })
+  })
+
   it('headHunk keeps the first lines of a change', () => {
     const removed = ['-1', '-2', '-3', '-4', '-5']
     const added = ['+1', '+2', '+3', '+4', '+5']
