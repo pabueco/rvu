@@ -122,6 +122,8 @@ export const runs = {
   runResize: async () => {},
   runCancel: async runId => currentWorld().runs.cancel(runId),
   runsList: async () => structuredClone(currentWorld().runs.live),
+  runOutput: async runId => `The output of ${runId}`,
+  runDirWrite: async (runId, files) => currentWorld().runs.writeDir(runId, files),
   runsPrune: async keep => currentWorld().runs.prune(keep),
   onRunEnded: async handler => {
     currentWorld().runs.listen(handler)
@@ -140,15 +142,6 @@ export const agents = {
   agentWorktreesList: async () => currentWorld().agents.list(),
   agentWorktreesRoot: async () => currentWorld().agents.root,
   agentSnapshot: async folder => currentWorld().agents.snapshot(folder, currentWorld().git.headIn(folder)),
-  agentRunStart: async spec => currentWorld().agents.start(spec),
-  agentRunCancel: async runId => currentWorld().agents.cancel(runId),
-  agentRunOutput: async runId => `The output of ${runId}`,
-  agentRunsPrune: async keep => currentWorld().agents.prune(keep),
-  agentRunDirWrite: async (runId, files) => currentWorld().agents.writeRunDir(runId, files),
-  onAgentRunEnded: async handler => {
-    currentWorld().agents.listenForEnds(handler)
-    return () => {}
-  },
   mcpPort: async () => currentWorld().agents.port,
   mcpOpen: async (token, runId, tools) => currentWorld().agents.openToken(token, runId, tools),
   mcpClose: async runId => currentWorld().agents.close(runId),

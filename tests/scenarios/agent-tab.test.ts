@@ -38,10 +38,10 @@ async function openTab(...args: Parameters<typeof openReportedApp>) {
 
 /** The newest agent run calls `answer`, and ends. */
 async function answerChat(app: App) {
-  const { runId } = app.world.agents.started.at(-1)!
+  const { runId } = app.world.runs.startedPiped.at(-1)!
   const reply = app.world.agents.call(runId, 'answer', { text: 'Yes, I am.' })
   await app.settle()
-  app.world.agents.end(runId, 0)
+  app.world.runs.end(runId, 0)
   await app.settle()
   return reply
 }
@@ -679,11 +679,11 @@ describe('deleting a report', () => {
   it('stops a chat being answered, and nothing it does later brings it back', async () => {
     const { app, world } = await openTab(two)
     await app.askAgent(1, { itemKey: 'i1' }, 'Are you sure?')
-    const { runId } = world.agents.started[0]!
+    const { runId } = world.runs.startedPiped[0]!
 
     await app.deleteReport(1, 'r1')
-    expect(world.agents.cancelled).toEqual([runId])
-    world.agents.end(runId, 0)
+    expect(world.runs.cancelled).toEqual([runId])
+    world.runs.end(runId, 0)
     await app.settle()
 
     expect(app.questions(1)).toEqual([])
@@ -701,7 +701,7 @@ describe('deleting a report', () => {
     release()
     await app.settle()
 
-    expect(world.agents.started).toEqual([])
+    expect(world.runs.startedPiped).toEqual([])
     expect(world.agents.open.size).toBe(0)
     expect(app.questions(1)).toEqual([])
     expect((await app.restart()).questions(1)).toEqual([])

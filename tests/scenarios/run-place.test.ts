@@ -170,13 +170,13 @@ describe("rvu's copy while something still works there", () => {
 
 describe('where a question is answered', () => {
   const about = { path: 'a.ts', start: 3, end: 3 }
-  const folders = (world: World) => world.agents.started.map(({ cwd }) => cwd)
+  const folders = (world: World) => world.runs.startedPiped.map(({ cwd }) => cwd)
 
   async function answer(app: App, index: number) {
-    const { runId } = app.world.agents.started[index]!
+    const { runId } = app.world.runs.startedPiped[index]!
     void app.world.agents.call(runId, 'answer', { text: 'It is fine.' }, null)
     await app.settle()
-    app.world.agents.end(runId, 0)
+    app.world.runs.end(runId, 0)
     await app.settle()
   }
 

@@ -12,6 +12,8 @@ export class FakeRuns {
   startedPiped: PipedSpec[] = []
   /** What `runsList` returns. */
   live: LiveRun[] = []
+  /** What the app wrote into each run's folder, by run id. */
+  dirs = new Map<string, Record<string, string>>()
   /** The ids kept each time the app pruned. */
   pruned: string[][] = []
   cancelled: string[] = []
@@ -90,6 +92,13 @@ export class FakeRuns {
   cancel(runId: string) {
     this.cancelled.push(runId)
     this.end(runId, null, 'SIGTERM')
+  }
+
+  /** Gives the folder's path, as Rust does. */
+  // fallow-ignore-next-line unused-class-member
+  writeDir(runId: string, files: Record<string, string>): string {
+    this.dirs.set(runId, { ...files })
+    return `/data/agent-runs/${runId}`
   }
 
   // fallow-ignore-next-line unused-class-member

@@ -3,8 +3,8 @@ import { mcpConfig, refused, reportedSession, type McpTool, type ToolCall, type 
 import { agentEnv, type AgentRunValues } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
-import { agentRunDirWrite, agentRunStart, mcpClose, mcpOpen, mcpPort, mcpReply, onMcpCall } from '~/platform/agents'
-import { runStart, runStartPiped } from '~/platform/runs'
+import { mcpClose, mcpOpen, mcpPort, mcpReply, onMcpCall } from '~/platform/agents'
+import { runDirWrite, runStart, runStartPiped } from '~/platform/runs'
 
 /** What a run does with its agent's calls of rvu's tools. */
 export interface CallAnswers {
@@ -23,11 +23,8 @@ export interface ProcessStart {
   answers: CallAnswers
   /** Over the PR's and the run's own variables. */
   env: Record<string, string>
-  /**
-   * A terminal of this size, or a prompt on stdin. `inPanel` is an action's run, which the run panel lists and shows the
-   * output of, rather than a question's.
-   */
-  input: { kind: 'terminal'; cols: number; rows: number } | { kind: 'stdin'; text: string; inPanel: boolean }
+  /** A terminal of this size, or a prompt on stdin. */
+  input: { kind: 'terminal'; cols: number; rows: number } | { kind: 'stdin'; text: string }
   /** Just before it starts, with nothing awaited between. False when it's no longer wanted. */
   onStart?: () => boolean
 }
@@ -52,7 +49,7 @@ function newToken(): string {
 async function writeRunDir(runId: string, sessionId: string) {
   const token = newToken()
   const mcpUrl = `http://127.0.0.1:${await mcpPort()}/mcp/${token}`
-  const runDir = await agentRunDirWrite(runId, { 'mcp.json': mcpConfig(mcpUrl) })
+  const runDir = await runDirWrite(runId, { 'mcp.json': mcpConfig(mcpUrl) })
   const values: AgentRunValues = { sessionId, mcpUrl, mcpConfig: `${runDir}/mcp.json`, runDir }
 
   return { token, values }
@@ -103,9 +100,7 @@ function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
   }
 
   if (input.kind === 'terminal') return runStart({ ...spec, cols: input.cols, rows: input.rows })
-
-  const piped = { ...spec, stdin: input.text }
-  return input.inPanel ? runStartPiped(piped) : agentRunStart(piped)
+  return runStartPiped({ ...spec, stdin: input.text })
 }
 
 /** For a run that outlived the page that started it. */

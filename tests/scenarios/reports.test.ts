@@ -361,9 +361,9 @@ describe('the code a report is about', () => {
     })
     world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'base', branch: 'main' }])
     const question = await app.askAgent(1, { threadKey: answered.key }, 'Why 42?')
-    const asked = world.agents.started[0]!.runId
+    const asked = world.runs.startedPiped[0]!.runId
     await report(app, asked, 'answer', { text: 'It is the answer.' })
-    world.agents.end(asked, 0)
+    world.runs.end(asked, 0)
     await app.settle()
     await app.runSessionAction(question, 'Continue in terminal')
     world.git.setWorktrees(CHECKOUT, [{ path: PR_FOLDER, head: 'h1', branch: 'b1' }])
@@ -458,7 +458,7 @@ describe('what agents can read', () => {
   it("a question's agent can list, and not report", async () => {
     const { app, world, answered } = await openApp()
     await app.askAgent(1, { threadKey: answered.key }, 'Why 42?')
-    const { runId } = world.agents.started[0]!
+    const { runId } = world.runs.startedPiped[0]!
     expect([...world.agents.open.values()].map(({ tools }) => tools.map(({ name }) => name))).toEqual([
       ['answer', 'list_reports', 'list_comments'],
     ])
@@ -495,6 +495,7 @@ describe('a prompt in the background', () => {
   }
 
   const moves = (world: World) => world.agents.prepared.map(({ moveToHead }) => moveToHead)
+  const questionRun = (world: World) => world.runs.startedPiped.find(({ stdin }) => stdin.includes('Why 42?'))!
 
   it("on someone's PR reads rvu's copy, with the prompt on stdin, and is listed in the panel", async () => {
     const { app, world } = await openReview()
@@ -577,18 +578,18 @@ describe('a prompt in the background', () => {
 
     await app.askAgent(1, { threadKey: answered.key }, 'Why 42?')
     expect(moves(world)).toEqual([true, false])
-    expect(world.agents.started[0]!.env.RVU_HEAD_SHA).toBe('h1')
+    expect(questionRun(world).env.RVU_HEAD_SHA).toBe('h1')
 
     // What it reports is about the head it reads.
     await report(app, runId, 'report', aReport)
     expect(app.reports(1)[0]!.code).toEqual(atHead('h1'))
 
     // Once neither is going, the next one moves it.
-    world.agents.end(world.agents.started[0]!.runId, 0)
+    world.runs.end(questionRun(world).runId, 0)
     await end(app, runId)
     await start(app, 'review')
     expect(moves(world)).toEqual([true, false, true])
-    expect(world.runs.startedPiped[1]!.env.RVU_HEAD_SHA).toBe('h2')
+    expect(world.runs.startedPiped.at(-1)!.env.RVU_HEAD_SHA).toBe('h2')
   })
 
   it('says who pushed over the lines of an item that is reported after the push', async () => {
@@ -639,8 +640,8 @@ describe('a prompt in the background', () => {
     await app.settle()
 
     expect(moves(world)).toEqual([true, true, false, false])
-    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h2', 'h2'])
-    expect(world.agents.started[0]!.env.RVU_HEAD_SHA).toBe('h2')
+    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h2', 'h2', 'h2'])
+    expect(questionRun(world).env.RVU_HEAD_SHA).toBe('h2')
   })
 
   it("leaves rvu's copy to the first that finds no folder of the viewer's, however long another looks", async () => {

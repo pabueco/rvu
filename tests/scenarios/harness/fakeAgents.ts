@@ -1,11 +1,10 @@
 import type { McpTool, ToolCall, ToolReply } from '@core/agents/mcp'
 import type { AgentWorktree } from '~/platform/agents'
-import type { PipedSpec, RunEnded } from '~/platform/runs'
 
 /**
- * What Rust knows about agents: rvu's own worktrees, kept by `repo#number`, the runs, their
- * folders and MCP tokens, and what the app asked of them. It outlives the app's restarts, as the
- * host process does. The agents mock calls these through `currentWorld()`, which fallow doesn't follow.
+ * What Rust knows about agents: rvu's own worktrees, kept by `repo#number`, the MCP tokens, and what the app asked of
+ * them. It outlives the app's restarts, as the host process does. The agents mock calls these through `currentWorld()`,
+ * which fallow doesn't follow.
  */
 export class FakeAgents {
   root = '/data/worktrees'
@@ -18,15 +17,8 @@ export class FakeAgents {
   snapshots: string[] = []
   /** The commit the next snapshot makes, which the fake history should have. Without one, the folder's HEAD. */
   nextSnapshot: string | null = null
-  started: PipedSpec[] = []
-  /** What the app wrote into each run's folder, by run id. */
-  runDirs = new Map<string, Record<string, string>>()
   /** The MCP tokens that are open, and the run and tools each serves. */
   open = new Map<string, { runId: string; tools: McpTool[] }>()
-  cancelled: string[] = []
-  /** The run ids kept each time the app pruned the run folders. */
-  pruned: string[][] = []
-  private endListener: ((ended: RunEnded) => void) | null = null
   private callListener: ((call: ToolCall) => void) | null = null
   private readonly waitingCalls = new Map<string, (reply: ToolReply) => void>()
   private callCount = 0
@@ -94,23 +86,6 @@ export class FakeAgents {
   }
 
   // fallow-ignore-next-line unused-class-member
-  start(spec: PipedSpec) {
-    this.started.push(structuredClone(spec))
-  }
-
-  // fallow-ignore-next-line unused-class-member
-  prune(keep: string[]) {
-    this.pruned.push([...keep])
-  }
-
-  /** Gives the folder's path, as Rust does. */
-  // fallow-ignore-next-line unused-class-member
-  writeRunDir(runId: string, files: Record<string, string>): string {
-    this.runDirs.set(runId, { ...files })
-    return `/data/agent-runs/${runId}`
-  }
-
-  // fallow-ignore-next-line unused-class-member
   openToken(token: string, runId: string, tools: McpTool[]) {
     this.open.set(token, { runId, tools: structuredClone(tools) })
   }
@@ -143,24 +118,7 @@ export class FakeAgents {
     this.waitingCalls.delete(callId)
   }
 
-  /** The agent's process ends. The app hears of it if it's listening. */
-  end(runId: string, exitCode: number | null, signal: string | null = null) {
-    this.endListener?.({ runId, exitCode, signal })
-  }
-
-  /** Stopping a process is how it ends, by a signal and without an exit code. */
-  // fallow-ignore-next-line unused-class-member
-  cancel(runId: string) {
-    this.cancelled.push(runId)
-    this.end(runId, null, 'SIGTERM')
-  }
-
-  /** Only the newest registrations hear of anything: an earlier one belongs to an app that quit. */
-  // fallow-ignore-next-line unused-class-member
-  listenForEnds(handler: (ended: RunEnded) => void) {
-    this.endListener = handler
-  }
-
+  /** Only the newest registration hears of anything: an earlier one belongs to an app that quit. */
   // fallow-ignore-next-line unused-class-member
   listenForCalls(handler: (call: ToolCall) => void) {
     this.callListener = handler
@@ -169,7 +127,6 @@ export class FakeAgents {
   /** The app is gone, so nothing reaches it until the next one listens. */
   // fallow-ignore-next-line unused-class-member
   stopListening() {
-    this.endListener = null
     this.callListener = null
   }
 }

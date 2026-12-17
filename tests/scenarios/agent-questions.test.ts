@@ -106,7 +106,7 @@ async function callAnswer(app: App, runId: string, args: unknown, meta: unknown 
 
 /** The agent's process ends. */
 async function end(app: App, runId: string, exitCode: number) {
-  app.world.agents.end(runId, exitCode)
+  app.world.runs.end(runId, exitCode)
   await app.settle()
 }
 
@@ -116,7 +116,7 @@ function turnsOf(app: App, conversationId: string): Turn[] {
   return conversation.turns
 }
 
-const runIdOf = (app: App, index: number) => app.world.agents.started[index]!.runId
+const runIdOf = (app: App, index: number) => app.world.runs.startedPiped[index]!.runId
 
 describe('asking', () => {
   it("asking about a thread runs the question agent in rvu's worktree", async () => {
@@ -125,7 +125,7 @@ describe('asking', () => {
     await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
 
     expect(world.agents.prepared[0]).toEqual({ repo: 'o/r', number: 1, head: pullRequest.headOid, moveToHead: true })
-    const started = world.agents.started[0]!
+    const started = world.runs.startedPiped[0]!
     expect(started).toMatchObject({ command: claude.startCommand, cwd: WORKTREE })
     expect(started.stdin).toContain('Why 42?')
     expect(started.stdin).toContain('## Always')
@@ -135,7 +135,7 @@ describe('asking', () => {
     expect(env.RVU_SESSION_ID).toMatch(UUID)
     expect(env.RVU_MCP_CONFIG).toBe(`${env.RVU_RUN_DIR}/mcp.json`)
     expect(env.RVU_MCP_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{64}$/)
-    expect(Object.keys(world.agents.runDirs.get(started.runId)!).sort()).toEqual(['mcp.json'])
+    expect(Object.keys(world.runs.dirs.get(started.runId)!).sort()).toEqual(['mcp.json'])
   })
 
   it('asking about a merged PR gives the agent its threads too', async () => {
@@ -159,7 +159,7 @@ describe('asking', () => {
     const id = await app.askAgent(1, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
 
     expect(world.agents.prepared).toEqual([])
-    expect(world.agents.started).toEqual([])
+    expect(world.runs.startedPiped).toEqual([])
     expect(turnsOf(app, id)[0]).toMatchObject({ status: 'failed', error: 'Needs a local checkout of o/r' })
   })
 
@@ -207,7 +207,7 @@ describe('asking', () => {
 
     expect(world.agents.snapshots).toEqual([OWN_FOLDER])
     expect(world.agents.prepared).toEqual([])
-    const started = world.agents.started[0]!
+    const started = world.runs.startedPiped[0]!
     expect(started.cwd).toBe(OWN_FOLDER)
     expect(started.env.RVU_HEAD_SHA).toBe('snap')
     expect(started.stdin).toContain("Don't change, commit or stash anything")
@@ -220,7 +220,7 @@ describe('asking', () => {
 
     await app.askAgent(2, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
 
-    expect(world.agents.started[0]).toMatchObject({ cwd: OWN_FOLDER })
+    expect(world.runs.startedPiped[0]).toMatchObject({ cwd: OWN_FOLDER })
     expect(world.agents.prepared).toEqual([])
   })
 
@@ -301,7 +301,7 @@ describe('answers', () => {
 
     expect(world.agents.prepared[1]).toEqual({ repo: 'o/r', number: 1, head: 'h2', moveToHead: false })
     expect(turnsOf(app, id)[0]).toMatchObject({ status: 'running', head: 'h1' })
-    expect(world.agents.started[1]!.env.RVU_HEAD_SHA).toBe('h1')
+    expect(world.runs.startedPiped[1]!.env.RVU_HEAD_SHA).toBe('h1')
   })
 
   it('two questions asked at once on a PR take turns with its worktree, and only the first moves it', async () => {
@@ -321,7 +321,7 @@ describe('answers', () => {
     await app.settle()
 
     expect(world.agents.prepared.map(prepared => prepared.moveToHead)).toEqual([true, false])
-    expect(world.agents.started).toHaveLength(2)
+    expect(world.runs.startedPiped).toHaveLength(2)
   })
 })
 
@@ -333,12 +333,12 @@ describe('more messages', () => {
     await app.askAgain(id, 'And why not 43?')
 
     expect(turnsOf(app, id)[1]!.status).toBe('queued')
-    expect(world.agents.started).toHaveLength(1)
+    expect(world.runs.startedPiped).toHaveLength(1)
 
     await callAnswer(app, runIdOf(app, 0), goodAnswer)
     await end(app, runIdOf(app, 0), 0)
 
-    const [firstRun, secondRun] = world.agents.started
+    const [firstRun, secondRun] = world.runs.startedPiped
     expect(secondRun).toMatchObject({ command: claude.continueCommand })
     expect(secondRun!.env.RVU_SESSION_ID).toBe(firstRun!.env.RVU_SESSION_ID)
     expect(secondRun!.stdin.startsWith('The developer asks:')).toBe(true)
@@ -354,7 +354,7 @@ describe('more messages', () => {
 
     await app.askAgain(id, 'And why not 43?')
 
-    const [firstRun, secondRun] = world.agents.started
+    const [firstRun, secondRun] = world.runs.startedPiped
     expect(firstRun!.cwd).toBe(WORKTREE)
     expect(secondRun).toMatchObject({ command: claude.continueCommand, cwd: WORKTREE })
     expect(secondRun!.env.RVU_SESSION_ID).toBe(firstRun!.env.RVU_SESSION_ID)
@@ -368,8 +368,8 @@ describe('more messages', () => {
 
     await app.askAgain(id, 'And why not 43?')
 
-    expect(world.agents.started[1]).toMatchObject({ command: claude.continueCommand })
-    expect(world.agents.started[1]!.env.RVU_SESSION_ID).toBe('codex-thread-1')
+    expect(world.runs.startedPiped[1]).toMatchObject({ command: claude.continueCommand })
+    expect(world.runs.startedPiped[1]!.env.RVU_SESSION_ID).toBe('codex-thread-1')
   })
 
   it('without a continue command, the next message starts again with the conversation so far', async () => {
@@ -380,7 +380,7 @@ describe('more messages', () => {
 
     await app.askAgain(id, 'And why not 43?')
 
-    const [firstRun, secondRun] = world.agents.started
+    const [firstRun, secondRun] = world.runs.startedPiped
     expect(secondRun!.command).toBe(oneShot.startCommand)
     expect(secondRun!.env.RVU_SESSION_ID).not.toBe(firstRun!.env.RVU_SESSION_ID)
     const soFar = secondRun!.stdin.slice(secondRun!.stdin.indexOf('## The conversation so far'))
@@ -449,7 +449,7 @@ describe('asking about an item', () => {
     const id = await app.askAgent(2, about, 'Is that so?')
 
     expect(chat.props('conversation')).toMatchObject({ id, turns: [{ question: 'Is that so?' }] })
-    expect(world.agents.started[0]!.command).toBe(reporter.forkCommand)
+    expect(world.runs.startedPiped[0]!.command).toBe(reporter.forkCommand)
     panel.unmount()
   })
 
@@ -475,7 +475,7 @@ describe('asking about an item', () => {
 
     const id = await app.askAgent(2, about, 'Are you sure?')
 
-    const fork = world.agents.started[0]!
+    const fork = world.runs.startedPiped[0]!
     expect(fork).toMatchObject({ command: reporter.forkCommand, cwd: OWN_FOLDER })
     expect(fork.env).toMatchObject({ RVU_FORKED_SESSION_ID: sessionId, RVU_HEAD_SHA: 'snap' })
     expect(fork.env.RVU_SESSION_ID).toMatch(UUID)
@@ -491,12 +491,12 @@ describe('asking about an item', () => {
     await end(app, fork.runId, 0)
     expect(await app.askAgent(2, about, 'And 43?')).toBe(id)
 
-    expect(world.agents.started[1]).toMatchObject({
+    expect(world.runs.startedPiped[1]).toMatchObject({
       command: reporter.continueCommand,
       cwd: OWN_FOLDER,
       env: { RVU_SESSION_ID: fork.env.RVU_SESSION_ID },
     })
-    expect(world.agents.started[1]!.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
+    expect(world.runs.startedPiped[1]!.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
   })
 
   it('works while its session is still working', async () => {
@@ -508,7 +508,7 @@ describe('asking about an item', () => {
 
     expect(app.runs().find(run => run.id === runId)!.status).toBe('running')
     expect(turns(app, id)[0]!.status).toBe('running')
-    expect(world.agents.started[0]).toMatchObject({
+    expect(world.runs.startedPiped[1]).toMatchObject({
       command: reporter.forkCommand,
       cwd: ANNAS_COPY,
       env: { RVU_FORKED_SESSION_ID: sessionId, RVU_HEAD_SHA: 'h2' },
@@ -541,7 +541,7 @@ describe('asking about an item', () => {
 
     await app.askAgent(1, about, 'Are you sure?')
 
-    expect(world.agents.started[0]).toMatchObject({ command: reporter.forkCommand, cwd: WORKTREE })
+    expect(world.runs.startedPiped[1]).toMatchObject({ command: reporter.forkCommand, cwd: WORKTREE })
   })
 
   it.each<{ without: string; lose: (app: App) => void | Promise<void>; startedWith: Agent; cwd: string }>([
@@ -564,7 +564,7 @@ describe('asking about an item', () => {
 
     const id = await app.askAgent(2, about, 'Are you sure?')
 
-    const started = world.agents.started[0]!
+    const started = world.runs.startedPiped[0]!
     expect(started).toMatchObject({ command: startedWith.startCommand, cwd })
     expect(started.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
     expect(started.stdin).toContain('i1: The answer is wrong')
@@ -574,7 +574,7 @@ describe('asking about an item', () => {
     await callAnswer(app, started.runId, goodAnswer)
     await end(app, started.runId, 0)
     await app.askAgain(id, 'And 43?')
-    expect(world.agents.started[1]).toMatchObject({
+    expect(world.runs.startedPiped[1]).toMatchObject({
       command: startedWith.continueCommand,
       cwd,
       env: { RVU_SESSION_ID: started.env.RVU_SESSION_ID },
@@ -587,11 +587,11 @@ describe('asking about an item', () => {
     await end(app, runIdOf(app, 0), 1)
 
     await app.tryAgainQuestion(id, turns(app, id)[0]!.id)
-    expect(world.agents.started[1]).toMatchObject({ command: reporter.forkCommand, cwd: OWN_FOLDER })
+    expect(world.runs.startedPiped[1]).toMatchObject({ command: reporter.forkCommand, cwd: OWN_FOLDER })
     await end(app, runIdOf(app, 1), 1)
 
     await app.askAgain(id, 'Is it 41?')
-    const anew = world.agents.started[2]!
+    const anew = world.runs.startedPiped[2]!
     expect(anew).toMatchObject({ command: reporter.startCommand, cwd: OWN_FOLDER })
     expect(anew.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
     expect(anew.stdin).toContain('i1: The answer is wrong')
@@ -600,7 +600,7 @@ describe('asking about an item', () => {
     expect(turns(app, id)[1]!.status).toBe('answered')
 
     await app.askAgain(id, 'And 43?')
-    expect(world.agents.started[3]).toMatchObject({
+    expect(world.runs.startedPiped[3]).toMatchObject({
       command: reporter.continueCommand,
       cwd: OWN_FOLDER,
       env: { RVU_SESSION_ID: anew.env.RVU_SESSION_ID },
@@ -615,7 +615,7 @@ describe('asking about an item', () => {
 
     await app.askAgain(id, 'And 43?')
 
-    expect(world.agents.started[1]).toMatchObject({
+    expect(world.runs.startedPiped[1]).toMatchObject({
       command: reporter.continueCommand,
       env: { RVU_SESSION_ID: 'codex-fork-1' },
     })
@@ -687,8 +687,8 @@ describe('runs that end without an answer', () => {
 
     await app.tryAgainQuestion(id, turn.id)
 
-    expect(world.agents.started).toHaveLength(2)
-    expect(world.agents.started[1]!.env.RVU_SESSION_ID).not.toBe(world.agents.started[0]!.env.RVU_SESSION_ID)
+    expect(world.runs.startedPiped).toHaveLength(2)
+    expect(world.runs.startedPiped[1]!.env.RVU_SESSION_ID).not.toBe(world.runs.startedPiped[0]!.env.RVU_SESSION_ID)
     expect(turnsOf(app, id)[0]!.status).toBe('running')
   })
 
@@ -698,7 +698,7 @@ describe('runs that end without an answer', () => {
 
     await app.stopQuestion(id, turnsOf(app, id)[0]!.id)
 
-    expect(world.agents.cancelled).toEqual([runIdOf(app, 0)])
+    expect(world.runs.cancelled).toEqual([runIdOf(app, 0)])
     expect(turnsOf(app, id)[0]!.status).toBe('stopped')
   })
 
@@ -709,7 +709,7 @@ describe('runs that end without an answer', () => {
     const again = await app.restart()
 
     expect(turnsOf(again, id)[0]!.status).toBe('interrupted')
-    expect(world.agents.cancelled).toEqual([runIdOf(again, 0)])
+    expect(world.runs.cancelled).toEqual([runIdOf(again, 0)])
   })
 })
 
@@ -888,7 +888,7 @@ describe('continuing a session in a terminal', () => {
     const opened = await openApp({ agents: [withTerminal] })
     await opened.app.openPr(1)
     const { id } = await answered(opened.app, { threadKey: opened.first.key })
-    return { ...opened, id, sessionId: opened.world.agents.started[0]!.env.RVU_SESSION_ID! }
+    return { ...opened, id, sessionId: opened.world.runs.startedPiped[0]!.env.RVU_SESSION_ID! }
   }
 
   it("copy session command fills in the session in rvu's worktree", async () => {
@@ -935,7 +935,7 @@ describe('continuing a session in a terminal', () => {
     }
 
     await app.restart()
-    expect(world.agents.pruned.at(-1)!.sort()).toEqual([runIdOf(app, 0), 'outside'].sort())
+    expect(world.runs.pruned.at(-1)!.sort()).toEqual([runIdOf(app, 0), 'outside'].sort())
   })
 
   it("continue in terminal goes on with the question's session, in its folder, in the run panel", async () => {
@@ -989,19 +989,19 @@ describe('continuing a session in a terminal', () => {
       { status: 'failed', error },
       { status: 'failed', error },
     ])
-    expect(world.agents.started).toHaveLength(1)
+    expect(world.runs.startedPiped).toHaveLength(1)
     expect(app.sessionActions(id)).toEqual(['Copy session command', 'Continue in terminal'])
 
     world.runs.end(app.runs()[0]!.id, 0)
     await app.settle()
     const goesOn = { command: withTerminal.continueCommand, env: { RVU_SESSION_ID: sessionId } }
     await app.askAgain(id, 'Or 45?')
-    expect(world.agents.started[1]).toMatchObject(goesOn)
+    expect(world.runs.startedPiped[1]).toMatchObject(goesOn)
     await callAnswer(app, runIdOf(app, 1), goodAnswer)
     await end(app, runIdOf(app, 1), 0)
 
     await app.tryAgainQuestion(id, refused[0]!.id)
-    expect(world.agents.started[2]).toMatchObject(goesOn)
+    expect(world.runs.startedPiped[2]).toMatchObject(goesOn)
     expect(turnsOf(app, id)[1]!.status).toBe('running')
   })
 
@@ -1166,7 +1166,7 @@ describe('the agent tab', () => {
 
     await app.deleteQuestion(id)
 
-    expect(world.agents.cancelled).toEqual([runIdOf(app, 0)])
+    expect(world.runs.cancelled).toEqual([runIdOf(app, 0)])
     expect(app.questions(1)).toEqual([])
   })
 
@@ -1179,17 +1179,9 @@ describe('the agent tab', () => {
     release()
     await app.settle()
 
-    expect(world.agents.runDirs.size).toBe(1)
-    expect(world.agents.started).toEqual([])
+    expect(world.runs.dirs.size).toBe(1)
+    expect(world.runs.startedPiped).toEqual([])
     expect(world.agents.open.size).toBe(0)
-  })
-
-  it("show output reads the run's output", async () => {
-    const { app, first } = await openApp()
-    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
-    await end(app, runIdOf(app, 0), 1)
-
-    expect(await app.questionOutput(id, turnsOf(app, id)[0]!.id)).toBe(`The output of ${runIdOf(app, 0)}`)
   })
 })
 

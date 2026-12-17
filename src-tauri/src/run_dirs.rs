@@ -1,16 +1,10 @@
-//! Agents' runs, kept apart from action runs: the webview prunes action logs by its
-//! own list, which would otherwise take agents' output with it. Each run has a folder
-//! next to its log, `<root>/<run id>/`, with what rvu tells the agent about the PR.
+//! Each run's folder, `<root>/<run id>/`, with what its agent needs to reach rvu. Logs are
+//! elsewhere, in `runs.rs`. The root's name stays, as session commands the user copied name a
+//! file in it.
 
-use crate::runs::{is_run_id, Runs};
+use crate::runs::is_run_id;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-
-/// The agents' own registry, logging to `<app data>/agent-runs`.
-pub struct AgentRuns(pub Runs);
-
-/// How much of a run's output Show output gets: its end, where an error would be.
-pub const OUTPUT_TAIL: usize = 16 * 1024;
 
 /// A file name with no folder in it, so it stays in the run folder.
 fn is_file_name(name: &str) -> bool {
@@ -38,7 +32,7 @@ pub fn write_run_dir(
     Ok(dir)
 }
 
-/// Deletes the run folders not in `keep`. Logs are `Runs::prune`'s.
+/// Deletes everything in `root` but the folders in `keep`, also logs from when they were kept here.
 pub fn prune_run_dirs(root: &Path, keep: &[String]) {
     let keep: HashSet<&str> = keep.iter().map(String::as_str).collect();
     let Ok(entries) = std::fs::read_dir(root) else {
@@ -47,7 +41,9 @@ pub fn prune_run_dirs(root: &Path, keep: &[String]) {
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();
-        if path.is_dir() && !name.to_str().is_some_and(|name| keep.contains(name)) {
+        if !path.is_dir() {
+            let _ = std::fs::remove_file(path);
+        } else if !name.to_str().is_some_and(|name| keep.contains(name)) {
             let _ = std::fs::remove_dir_all(path);
         }
     }
@@ -58,8 +54,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("rvu-agent-runs-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rvu-run-dirs-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -91,14 +86,16 @@ mod tests {
     }
 
     #[test]
-    fn prune_removes_run_dirs_not_kept() {
+    fn prune_keeps_only_the_folders_asked_for() {
         let root = temp_dir("prune");
         std::fs::create_dir_all(root.join("a")).unwrap();
         std::fs::create_dir_all(root.join("b")).unwrap();
+        std::fs::write(root.join("a.log"), "").unwrap();
 
         prune_run_dirs(&root, &["a".to_owned()]);
 
         assert!(root.join("a").exists());
         assert!(!root.join("b").exists());
+        assert!(!root.join("a.log").exists());
     }
 }

@@ -54,7 +54,14 @@ import { useReports } from './useReports'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
-import { answerCallsOf, listenToCalls, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
+import {
+  answerCallsOf,
+  listenToCalls,
+  OUTSIDE_RUN,
+  processEnded,
+  startProcess,
+  type CallAnswers,
+} from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 const { runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
@@ -321,7 +328,8 @@ function onState({ runId, code }: RunStateCode) {
 async function onEnded(ended: RunEnded) {
   try {
     const run = findRun(ended.runId)
-    if (run && isRunning(run)) await recordEnd(run, ended)
+    if (!run) await useAgentRuns().onEnded(ended)
+    else if (isRunning(run)) await recordEnd(run, ended)
   } catch (e) {
     console.error('Couldn’t save how a run ended', e)
   }
@@ -395,10 +403,19 @@ async function load() {
   const pruned = runsToPrune(runs.value)
   await store.deleteRuns(pruned)
   runs.value = runs.value.filter(run => !pruned.includes(run.id))
-  await runsPrune(runs.value.map(run => run.id))
+  await runsPrune(await runsToKeep())
 
   watchSelection()
   watchReading()
+}
+
+/** Whose output and folder stay: the runs of the history and of stored questions, and what copied commands name. */
+async function runsToKeep(): Promise<string[]> {
+  const conversations = await services().store.listConversations()
+  const turns = conversations.flatMap(conversation => conversation.turns)
+  const questionRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
+
+  return [...runs.value.map(run => run.id), ...questionRuns, OUTSIDE_RUN]
 }
 
 function watchSelection() {
@@ -546,7 +563,7 @@ export function useActionRuns() {
         tools: REPORTING_TOOLS,
         answers: answersOf(run.id),
         env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
-        input: prompt ? { kind: 'stdin', text: prompt, inPanel: true } : { kind: 'terminal', ...lastTerminalSize() },
+        input: prompt ? { kind: 'stdin', text: prompt } : { kind: 'terminal', ...lastTerminalSize() },
       })
     } catch (e) {
       await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])

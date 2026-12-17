@@ -62,7 +62,14 @@ export const runCancel = (runId: string): Promise<void> => invoke('run_cancel', 
 /** What Rust knows about the runs it started in this session. */
 export const runsList = (): Promise<LiveRun[]> => invoke('runs_list')
 
-/** Deletes the logs of every run not in `keep`. */
+/** The last part of what the run printed, decoded with replacement characters. */
+export const runOutput = (runId: string): Promise<string> => invoke('run_output', { runId })
+
+/** Writes the files into the run's folder, and gives the folder's path. */
+export const runDirWrite = (runId: string, files: Record<string, string>): Promise<string> =>
+  invoke('run_dir_write', { runId, files })
+
+/** Forgets finished runs and deletes logs and folders, except of the runs in `keep`. */
 export const runsPrune = (keep: string[]): Promise<void> => invoke('runs_prune', { keep })
 
 /** For every run, whether or not a terminal ever showed it. */

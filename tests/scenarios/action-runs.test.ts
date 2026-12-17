@@ -787,7 +787,7 @@ describe('after a restart', () => {
 
     await app.restart()
 
-    expect(world.agents.pruned.at(-1)).toContain(run.id)
+    expect(world.runs.pruned.at(-1)).toContain(run.id)
   })
 
   it('old runs are pruned and their logs deleted', async () => {
@@ -798,7 +798,7 @@ describe('after a restart', () => {
     const { app } = await openApp({ world })
 
     const newest = history.slice(5).map(run => run.id)
-    expect(world.runs.pruned.at(-1)!.sort()).toEqual([...newest].sort())
+    expect(world.runs.pruned.at(-1)!.sort()).toEqual([...newest, 'outside'].sort())
     expect(app.runs()).toHaveLength(MAX_RUNS)
     // Gone from the store too, not only from the list.
     expect((await app.restart()).runs()).toHaveLength(MAX_RUNS)

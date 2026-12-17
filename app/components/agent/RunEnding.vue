@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { runOutput } from '~/platform/runs'
+
 /**
  * What can be done once a run ended without finishing: Try again, which the slot holds, and Show output when the
  * run left any.
@@ -8,7 +10,6 @@ const props = defineProps<{
   runId: string | null
 }>()
 
-const { runOutput } = useAgentRuns()
 const attempt = useAttempt()
 
 const outputText = ref<string | null>(null)

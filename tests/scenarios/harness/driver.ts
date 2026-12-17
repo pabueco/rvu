@@ -417,8 +417,6 @@ export interface App {
   sessionActions(conversationId: string): string[]
   /** Picks one of a question's. */
   runSessionAction(conversationId: string, label: string): Promise<void>
-  /** What Show output shows for a message whose run ended without an answer. */
-  questionOutput(conversationId: string, turnId: string): Promise<string>
   /** What agents reported on PR `o/r#<number>`, in the order they started it. */
   reports(number: number): Report[]
   /** The items of those reports. */
@@ -777,7 +775,6 @@ async function startApp() {
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
   const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
-  const agentRuns = (await import('~/composables/useAgentRuns')).useAgentRuns()
   const sessionActions = (await import('~/composables/useSessionActions')).useSessionActions()
   ;(await import('~/composables/useEditor')).useEditor()
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
@@ -803,7 +800,6 @@ async function startApp() {
     actionRuns,
     agentQuestions,
     reports,
-    agentRuns,
     sessionActions,
     checkoutChooser,
     documents,
@@ -918,7 +914,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     actionRuns,
     agentQuestions,
     reports,
-    agentRuns,
     sessionActions,
     checkoutChooser,
     documents,
@@ -1622,13 +1617,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     sessionActions: conversationId =>
       sessionActions.sessionItems(agentQuestions.terminalSession(conversationId)).map(item => item.label),
     runSessionAction,
-    questionOutput(conversationId, turnId) {
-      const turn = agentQuestions.conversations.value
-        .find(conversation => conversation.id === conversationId)
-        ?.turns.find(t => t.id === turnId)
-      if (!turn?.runId) throw new Error(`No run for message ${turnId} in ${conversationId}`)
-      return agentRuns.runOutput(turn.runId)
-    },
     reports: number => reports.reportsOf(snapshotOf(number).pr.key),
     items: number => reports.itemsOf(snapshotOf(number).pr.key),
     async answerItem(number, key, kind, note) {

@@ -4,21 +4,17 @@ import type { McpTool } from '@core/agents/mcp'
 import type { CodeVersion, Version } from '@core/agents/references'
 import type { PullRequest } from '@core/domain/types'
 import {
-  agentRunCancel,
-  agentRunOutput,
-  agentRunsPrune,
   agentSnapshot,
   agentWorktreePrepare,
   agentWorktreeRemove,
   agentWorktreesList,
-  onAgentRunEnded,
 } from '~/platform/agents'
-import type { RunEnded } from '~/platform/runs'
+import { runCancel, type RunEnded } from '~/platform/runs'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
-import { OUTSIDE_RUN, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
+import { processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 /** Where an agent runs, and the code it reads there. */
@@ -249,7 +245,7 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: bo
       tools: launch.tools,
       answers: launch.answers,
       env: { ...BACKGROUND_ENV, ...launch.env },
-      input: { kind: 'stdin', text: launch.prompt, inPanel: false },
+      input: { kind: 'stdin', text: launch.prompt },
       onStart,
     })
   } catch (e) {
@@ -261,13 +257,14 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: bo
 async function stopRun(runId: string): Promise<void> {
   const run = live.get(runId)
   if (run) run.stopping = true
-  await agentRunCancel(runId)
+  await runCancel(runId)
 }
 
 async function fileAt({ pr, code }: RunSetup, path: string, at: Version): Promise<string | null> {
   return historyOf(pr.repo).fileText(code[at], path)
 }
 
+/** For an end that's no action run's. */
 async function onEnded({ runId, exitCode }: RunEnded) {
   const run = live.get(runId)
   if (!run) return
@@ -309,22 +306,9 @@ const closedPrs = computed(() =>
     .join(' '),
 )
 
-/** Keeps the run folders of every stored question and action run, and the one for outside. Deletes the rest. */
-async function pruneRuns() {
-  const { store } = services()
-  const [conversations, actionRuns] = await Promise.all([store.listConversations(), store.listRuns()])
-  const turns = conversations.flatMap(conversation => conversation.turns)
-  const turnRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
-
-  await agentRunsPrune([...turnRuns, ...actionRuns.map(run => run.id), OUTSIDE_RUN])
-}
-
-async function listen() {
-  await onAgentRunEnded(ended => void onEnded(ended))
+function watchWorktrees() {
   cleanUpWorktrees()
   watch(closedPrs, cleanUpWorktrees)
-
-  await pruneRuns()
 }
 
 let initialized = false
@@ -332,9 +316,9 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  // Started first, so it knows rvu's own worktrees by the time `listen` looks for sessions in them.
+  // Started first, so it knows rvu's own worktrees by the time `watchWorktrees` looks for sessions in them.
   useWorktrees()
-  whenReady(listen)
+  whenReady(watchWorktrees)
 }
 
 /** How an agent's run happens: the worktree, what its run folder says and its end. */
@@ -347,7 +331,7 @@ export function useAgentRuns() {
     stopRun,
     cleanUpWorktrees,
     codeIn,
-    runOutput: agentRunOutput,
+    onEnded,
     fileAt,
   }
 }

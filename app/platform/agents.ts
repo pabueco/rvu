@@ -1,6 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { McpTool, ToolCall, ToolReply } from '@core/agents/mcp'
-import type { PipedSpec, RunEnded } from './runs'
 import { listenTo } from './tauri'
 
 /** One of rvu's own worktrees, where agents run: detached, in the app's data folder. */
@@ -36,24 +35,6 @@ export const agentWorktreesRoot = (): Promise<string> => invoke('agent_worktrees
  * The folder, its index, stash and refs stay as they were.
  */
 export const agentSnapshot = (folder: string): Promise<string> => invoke('agent_snapshot', { folder })
-
-export const agentRunStart = (spec: PipedSpec): Promise<void> => invoke('agent_run_start', { spec })
-
-/** Resolves once the run has stopped, or was killed after a few seconds. */
-export const agentRunCancel = (runId: string): Promise<void> => invoke('agent_run_cancel', { runId })
-
-/** The last part of what the run printed, decoded with replacement characters. */
-export const agentRunOutput = (runId: string): Promise<string> => invoke('agent_run_output', { runId })
-
-/** Deletes the agents' logs and every run's folder, except of the runs in `keep`. */
-export const agentRunsPrune = (keep: string[]): Promise<void> => invoke('agent_runs_prune', { keep })
-
-/** Writes the files into the run's folder, and gives the folder's path. */
-export const agentRunDirWrite = (runId: string, files: Record<string, string>): Promise<string> =>
-  invoke('agent_run_dir_write', { runId, files })
-
-export const onAgentRunEnded = (handler: (ended: RunEnded) => void): Promise<() => void> =>
-  listenTo<RunEnded>('agent-run-ended', handler)
 
 /** The port rvu's MCP server listens on, at 127.0.0.1. */
 export const mcpPort = (): Promise<number> => invoke('mcp_port')
