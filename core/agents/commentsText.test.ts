@@ -50,6 +50,12 @@ describe('commentsText', () => {
     ])
   })
 
+  it('says which threads are in the viewer’s review, not submitted yet', () => {
+    const threads = (['pending', 'waiting'] as const).map(state => ({ ...thread({}, []), state }))
+
+    expect(JSON.parse(commentsText(threads, 'Me'))).toMatchObject([{ pending: true }, { pending: false }])
+  })
+
   it('cuts long text by bots only, and says where the rest is', () => {
     const [kept, long] = ['x'.repeat(1500), 'x'.repeat(1501)]
     const url = 'https://github.com/o/r/pull/7#discussion_r1'

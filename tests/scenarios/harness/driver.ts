@@ -422,6 +422,8 @@ export interface App {
   answerItem(number: number, key: string, kind: ItemAnswer['kind'], note?: string): Promise<void>
   /** Comment on the PR, or Open your draft once there's one. */
   commentOnItem(number: number, key: string): Promise<void>
+  /** Why "Comment on the PR" is disabled on the item, or null. */
+  commentBlocker(number: number, key: string): string | null
   /** The unsent comment or reply drafted from the item, by its draft's key. */
   itemDraft(number: number, key: string): string | null
   /** "Code changed since the report" on an item: who pushed which head, or null. */
@@ -1630,6 +1632,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await itemActions.commentOnPr(itemOf(number, key))
       await settle()
     },
+    commentBlocker: (number, key) => itemActions.commentBlocker(itemOf(number, key)),
     itemDraft: (number, key) => itemActions.draftOf(itemOf(number, key))?.threadKey ?? null,
     async itemChange(number, key) {
       // After boot, so it's the booted app's own module. The item's pane watches it, so it needs a scope.

@@ -13,7 +13,7 @@ export const commentsText = (threads: readonly ThreadView[], viewer: string): st
     2,
   )
 
-function commentEntry({ thread, messages }: ThreadView, viewer: string) {
+function commentEntry({ thread, state, messages }: ThreadView, viewer: string) {
   const lines = sideLines(thread.place === undefined ? placeOf(thread) : thread.place)
 
   return {
@@ -25,6 +25,7 @@ function commentEntry({ thread, messages }: ThreadView, viewer: string) {
     end: lines?.end ?? null,
     resolved: thread.isResolved,
     outdated: thread.isOutdated,
+    pending: state === 'pending',
     messages: messages.filter(message => !message.minimized).map(message => messageEntry(message, viewer)),
   }
 }

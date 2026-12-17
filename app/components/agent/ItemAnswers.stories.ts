@@ -1,5 +1,14 @@
 import preview from '../../../.storybook/preview'
-import { API, draftedItem, itemDraft, items, prs, snapshots } from '../../../.storybook/fixtures'
+import {
+  API,
+  draftedItem,
+  itemDraft,
+  items,
+  pendingThread,
+  prs,
+  reviewInProgress,
+  snapshots,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import ItemAnswers from './ItemAnswers.vue'
@@ -29,3 +38,9 @@ export const Drafted = meta.story({
 
 /** Points at no code and no comment, so there's nothing to comment on. */
 export const NothingToCommentOn = meta.story({ args: { item: { ...items.anonymous, references: [] } } })
+
+/** It's about a comment of the user's own review, which takes no reply before it's submitted. */
+export const OnPendingComment = meta.story({
+  args: { item: { ...items.onComment, references: [{ kind: 'comment', threadKey: pendingThread.key }] } },
+  decorators: [withWorkspace({ snapshots: [reviewInProgress] })],
+})

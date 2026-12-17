@@ -88,6 +88,13 @@ async function startDraft(item: Item, target: CommentTarget): Promise<DraftRef> 
   }
 }
 
+/** Why no comment can be drafted from the item: it would reply in the viewer's review, which takes no replies yet. */
+function commentBlocker(item: Item): string | null {
+  const target = commentTarget(item)
+  const isPending = target?.kind === 'reply' && useWorkspace().findThread(target.threadKey)?.state === 'pending'
+  return isPending ? 'That comment is in your review, which isn’t submitted yet.' : null
+}
+
 /**
  * Drafts a comment on what the item points at, or a reply to the comment it's about, and agrees, unless the user
  * answers it while the draft is made. Nothing goes to GitHub. Again, it opens the draft. Nothing for an item that points
@@ -97,6 +104,9 @@ async function commentOnPr(item: Item) {
   const { openDraft } = useDrafts()
   const unsent = draftOf(item)
   if (unsent) return openDraft(unsent)
+
+  const blocked = commentBlocker(item)
+  if (blocked) throw new Error(blocked)
 
   const target = commentTarget(item)
   const id = `${item.prKey}:${item.key}`
@@ -140,5 +150,5 @@ export function useItemActions() {
     await Promise.all([remove(report), ...chats.map(({ id }) => removeChat(id))])
   }
 
-  return { draftOf, commentOnPr, copyForAgent, deleteReport }
+  return { draftOf, commentBlocker, commentOnPr, copyForAgent, deleteReport }
 }

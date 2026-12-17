@@ -8,7 +8,7 @@ import type { ShortcutId } from '~/lib/shortcuts'
 const props = defineProps<{ item: Item }>()
 
 const { answer, setNote } = useReports()
-const { draftOf, commentOnPr } = useItemActions()
+const { draftOf, commentBlocker, commentOnPr } = useItemActions()
 const attempt = useAttempt()
 
 // Its commits may have to be fetched first.
@@ -36,12 +36,13 @@ const answers = computed(() =>
 const comment = computed(() => {
   if (draftOf(props.item)) {
     const { icon, color } = DRAFT_BADGES.held
-    return { label: 'Open your draft', icon, color }
+    return { label: 'Open your draft', icon, color, blocker: null }
   }
   if (!commentTarget(props.item)) return null
 
   const color = awaitsYou(props.item) ? ('primary' as const) : ('neutral' as const)
-  return { label: 'Comment on the PR', icon: 'i-lucide-message-square-plus', color }
+  const blocker = commentBlocker(props.item)
+  return { label: 'Comment on the PR', icon: 'i-lucide-message-square-plus', color, blocker }
 })
 
 const note = ref(noteOf(props.item))
@@ -61,16 +62,20 @@ onBeforeUnmount(saveNote)
 <template>
   <div class="mt-3 space-y-2.5">
     <div class="flex flex-wrap items-center gap-2">
-      <AppTooltip v-if="comment" :text="comment.label" shortcut="reply">
-        <UButton
-          :label="comment.label"
-          :icon="comment.icon"
-          :color="comment.color"
-          size="sm"
-          variant="soft"
-          :loading="busy === 'comment'"
-          @click="startComment"
-        />
+      <AppTooltip v-if="comment" :text="comment.blocker ?? comment.label" shortcut="reply">
+        <!-- The tooltip goes on this, because a disabled button gets no pointer events. -->
+        <span class="inline-flex">
+          <UButton
+            :label="comment.label"
+            :icon="comment.icon"
+            :color="comment.color"
+            size="sm"
+            variant="soft"
+            :loading="busy === 'comment'"
+            :disabled="comment.blocker !== null"
+            @click="startComment"
+          />
+        </span>
       </AppTooltip>
       <AppTooltip v-for="each in answers" :key="each.kind" :text="each.label" :shortcut="each.shortcut">
         <UButton

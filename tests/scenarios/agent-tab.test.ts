@@ -1,7 +1,7 @@
 import type { Agent } from '@core/agents/agent'
 import type { Item, Report } from '@core/agents/reports'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { fileChange, item, pr, report, snapshot } from '@core/testing/builders'
+import { codeThread, comment, fileChange, item, me, pr, report, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -334,6 +334,32 @@ describe('Comment on the PR', () => {
     expect(app.newComments(1, 'a.ts')).toEqual([])
     expect(app.itemDraft(1, 'i1')).toBe(answered.key)
     expect(answerOf(app)).toBe('agree')
+  })
+
+  it('is disabled for a comment in the viewer’s own review, which takes no reply', async () => {
+    const own = codeThread(pr(1), 'own', { path: 'a.ts', can: { reply: false, resolve: false, unresolve: false } })
+    const references = [{ kind: 'comment', threadKey: own.key }] as const
+    const { app, world, seeded } = await openTab([
+      { report: reportBy(), items: [itemOn({ references: [...references] })] },
+    ])
+    const rename = { ...comment(own.key, own.prKey, me, '2025-12-31T10:20:00Z', 'Rename'), pending: true }
+    world.github.seed({
+      ...seeded,
+      pr: { ...seeded.pr, updatedAt: new Date().toISOString() },
+      threads: [...seeded.threads, own],
+      events: [...seeded.events, rename],
+      pendingReview: { id: 'rv1' },
+    })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    const sentence = 'That comment is in your review, which isn’t submitted yet.'
+
+    expect(app.commentBlocker(1, 'i1')).toBe(sentence)
+    await app.shortcut('reply')
+
+    expect(world.toasts.map(toast => toast.title)).toEqual([sentence])
+    expect(app.draftText(own.key)).toBeNull()
+    expect(app.itemDraft(1, 'i1')).toBeNull()
+    expect(answerOf(app)).toBeNull()
   })
 
   it('goes after a reply already being written', async () => {
