@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
-import { followUpPrompt, questionPrompt, subjectText, type QuestionPromptInput } from './prompt'
+import { followUpPrompt, itemText, linesText, questionPrompt, threadText, type QuestionPromptInput } from './prompt'
 
 const input: QuestionPromptInput = {
   pr: { number: 7, repo: 'o/r', title: 'Add plans', headOid: 'ppppppp' } as PullRequest,
@@ -149,35 +149,29 @@ describe('followUpPrompt', () => {
   })
 })
 
-describe('subjectText', () => {
-  const nothing = { thread: null, lines: null, item: null }
-  const anchor = {
-    path: 'a.ts',
-    commit: 'h',
-    place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 },
-  } as const
+describe('what a question is about', () => {
+  it('is the lines, with their path and text', () => {
+    const anchor = {
+      path: 'a.ts',
+      commit: 'h',
+      place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 },
+    } as const
 
-  it('a lines question names its path and lines in the prompt', () => {
-    expect(subjectText({ kind: 'lines', anchor }, { ...nothing, lines: 'x\ny' })).toBe(
-      'a.ts:2-3 at BASE\n\n```\nx\ny\n```',
-    )
+    expect(linesText(anchor, 'x\ny')).toBe('a.ts:2-3 at BASE\n\n```\nx\ny\n```')
   })
 
   it('is the item as text, which names it', () => {
-    const subject = { kind: 'item', itemKey: 'i1' } as const
-
-    expect(subjectText(subject, { ...nothing, item: 'i1: Title' })).toBe('i1: Title')
-    expect(subjectText(subject, nothing)).toBe('An item that is no longer on the PR.')
+    expect(itemText('i1: Title')).toBe('i1: Title')
+    expect(itemText(null)).toBe('An item that is no longer on the PR.')
   })
 
-  it("names a thread's id in list_comments", () => {
+  it('is the thread, with its id in list_comments', () => {
     const thread = {
       thread: { key: 't1', path: 'a.ts', lineRange: { start: 3, end: 3 }, diffHunk: null },
       pr: { number: 1, headOid: 'h1' },
       messages: [],
     } as unknown as ThreadView
-    const text = subjectText({ kind: 'thread', threadKey: 't1' }, { ...nothing, thread })
 
-    expect(text).toBe('Thread t1 in list_comments.\n\na.ts:3 (PR #1, head h1)')
+    expect(threadText('t1', thread)).toBe('Thread t1 in list_comments.\n\na.ts:3 (PR #1, head h1)')
   })
 })

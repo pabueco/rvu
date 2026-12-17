@@ -1540,15 +1540,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await askAboutLines(pullRequest, draft, draft.body)
       await settle()
       const open = agentQuestions.panel.value
-      if (open?.kind !== 'lines') throw new Error('The question didn’t open beside the file')
+      if (!open || !('conversationId' in open)) throw new Error('The question didn’t open beside the file')
       return open.conversationId
     },
     agentPanel: () => agentQuestions.panel.value,
     async openAgentPanel(about) {
       const open: AgentPanel =
         'itemKey' in about
-          ? { kind: 'item', prKey: snapshotOf(about.number).pr.key, itemKey: about.itemKey }
-          : { kind: 'thread', prKey: threadOf(about.threadKey).pr.key, threadKey: about.threadKey }
+          ? { prKey: snapshotOf(about.number).pr.key, subject: { kind: 'item', itemKey: about.itemKey } }
+          : { prKey: threadOf(about.threadKey).pr.key, subject: { kind: 'thread', threadKey: about.threadKey } }
       agentQuestions.openPanel(open)
       // From this boot's module graph, so it counts in this boot's questions.
       const sidePanel = (await import('~/components/agent/SidePanel.vue')) as { default: typeof SidePanelComponent }

@@ -12,7 +12,7 @@ const files = useFiles()
 const commands = usePrCommands()
 const attempt = useAttempt()
 const { currentPr, currentSubject, findThread } = useWorkspace()
-const { panel, panelConversation } = useAgentQuestions()
+const { panel, panelSubject } = useAgentQuestions()
 
 const file = toRef(props, 'file')
 const seen = computed(() => files.seenOf(file.value))
@@ -102,16 +102,12 @@ const agentPanel = computed(() => {
 
 /** The files it shows beside. An item can have a card in more than one. */
 function pathsOf(open: AgentPanel): (string | null | undefined)[] {
-  switch (open.kind) {
-    case 'thread':
-      return [findThread(open.threadKey)?.thread.path]
-    case 'lines': {
-      const subject = panelConversation(open)?.subject
-      return subject?.kind === 'lines' ? [subject.anchor.path] : []
-    }
-    case 'item':
-      return files.itemPaths(open.prKey, open.itemKey)
-  }
+  const subject = panelSubject(open)
+  if (!subject) return []
+
+  if (subject.kind === 'thread') return [findThread(subject.threadKey)?.thread.path]
+  if (subject.kind === 'lines') return [subject.anchor.path]
+  return files.itemPaths(open.prKey, subject.itemKey)
 }
 
 const scroller = ref<HTMLElement | null>(null)

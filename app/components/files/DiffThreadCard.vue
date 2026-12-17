@@ -73,7 +73,7 @@ const menu = computed(() => {
       {
         label: 'Ask agent',
         icon: AGENT_ICON,
-        onSelect: () => openPanel({ kind: 'thread', prKey: view.pr.key, threadKey: view.thread.key }),
+        onSelect: () => openPanel({ prKey: view.pr.key, subject: { kind: 'thread', threadKey: view.thread.key } }),
       },
     ],
     [

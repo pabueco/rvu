@@ -42,7 +42,7 @@ const openItem = (key: string) => openOnAgentTab(prKey.value, { kind: 'item', ke
       lead="You asked the agent"
       :text="question.answer"
       button="Open in Agent"
-      @open="openPanel({ kind: 'thread', prKey, threadKey })"
+      @open="openPanel({ prKey, subject: { kind: 'thread', threadKey } })"
       @button="openOnAgentTab(prKey, { kind: 'question', id: question.id })"
     />
     <AgentThreadLine

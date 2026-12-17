@@ -27,7 +27,7 @@ import {
   type TurnRun,
 } from '@core/agents/conversation'
 import { unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
-import { followUpPrompt, questionPrompt, subjectText, type SubjectContext } from '@core/agents/prompt'
+import { followUpPrompt, itemText, linesText, questionPrompt, threadText } from '@core/agents/prompt'
 import type { CodeVersion } from '@core/agents/references'
 import type { Report } from '@core/agents/reports'
 import { READING_TOOLS } from '@core/agents/reportTools'
@@ -51,11 +51,9 @@ import { startProcess, stopProcess } from './workspace/runProcess'
 import { openRunOf } from './workspace/runRecords'
 import { services, whenReady } from './workspace/services'
 
-/** What the side panel is about: the thread, the lines or the item it's beside. */
+/** What the side panel is about: a thread or an item, whose first message starts its question, or a question about lines. */
 export type AgentPanel =
-  | { kind: 'thread'; prKey: string; threadKey: string }
-  | { kind: 'lines'; prKey: string; conversationId: string }
-  | { kind: 'item'; prKey: string; itemKey: string }
+  { prKey: string; subject: Exclude<QuestionSubject, { kind: 'lines' }> } | { prKey: string; conversationId: string }
 
 /** Why Ask agent can't be used, and what fixes it. */
 export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
@@ -121,14 +119,19 @@ const turnOf = (id: string, turnId: string) => find(id)?.turns.find(turn => turn
 
 /** The question a panel shows, or null before a thread's or an item's first message. */
 function panelConversation(open: AgentPanel): Conversation | null {
-  switch (open.kind) {
-    case 'thread':
-      return conversationOfThread(open.threadKey)
-    case 'lines':
-      return find(open.conversationId)
-    case 'item':
-      return chatOf(open.prKey, open.itemKey)
-  }
+  return 'subject' in open ? existingOf(open.prKey, open.subject) : find(open.conversationId)
+}
+
+/** What a panel's question is about, or null once a question about lines is deleted. */
+function panelSubject(open: AgentPanel): QuestionSubject | null {
+  return 'subject' in open ? open.subject : (panelConversation(open)?.subject ?? null)
+}
+
+/** The open panel, when it's this thread's. */
+function panelOfThread(threadKey: string): AgentPanel | null {
+  const open = panel.value
+  const subject = open && panelSubject(open)
+  return subject?.kind === 'thread' && subject.threadKey === threadKey ? open : null
 }
 
 /** In front of the viewer, so its news is no news to them. */
@@ -300,31 +303,22 @@ async function promptFor(
     description,
     code,
     inCopy,
-    subject: subjectText(subject, await contextOf(subject, pr, code)),
+    subject: await subjectText(subject, pr, code),
     question,
     earlier: plan.earlier,
     forked: plan.kind === 'fork',
   })
 }
 
-async function contextOf(subject: QuestionSubject, pr: PullRequest, code: CodeVersion): Promise<SubjectContext> {
-  const nothing: SubjectContext = { thread: null, lines: null, item: null }
+/** What the question is about, for the prompt. */
+async function subjectText(subject: QuestionSubject, pr: PullRequest, code: CodeVersion): Promise<string> {
+  if (subject.kind === 'thread') return threadText(subject.threadKey, useWorkspace().findThread(subject.threadKey))
+  if (subject.kind === 'lines') return linesText(subject.anchor, await linesOf(subject.anchor, pr, code))
 
-  switch (subject.kind) {
-    case 'thread':
-      return { ...nothing, thread: useWorkspace().findThread(subject.threadKey) }
-    case 'lines':
-      return { ...nothing, lines: await linesOf(subject.anchor, pr, code) }
-    case 'item':
-      return { ...nothing, item: await itemTextOf(subject.itemKey, pr) }
-  }
-}
-
-/** The item as the prompt gives it, with its code as its agent read it, which the folder may not hold any more. */
-async function itemTextOf(itemKey: string, pr: PullRequest): Promise<string | null> {
+  // With its code as its agent read it, which the folder may not hold any more.
   const { itemOf, textForAgent } = useReports()
-  const item = itemOf(pr.key, itemKey)
-  return item && textForAgent(item, pr)
+  const item = itemOf(pr.key, subject.itemKey)
+  return itemText(item && (await textForAgent(item, pr)))
 }
 
 async function linesOf({ path, place }: NewCommentAnchor, pr: PullRequest, code: CodeVersion): Promise<string | null> {
@@ -532,6 +526,8 @@ export function useAgentQuestions() {
     conversations: shallowReadonly(conversations),
     panel: shallowReadonly(panel),
     panelConversation,
+    panelSubject,
+    panelOfThread,
     conversationOfThread,
     chatOf,
     blocker,

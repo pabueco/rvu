@@ -5,7 +5,7 @@ import type { CodeLines, Reference } from '@core/agents/references'
 import type { PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, promptAction, snapshot } from '@core/testing/builders'
-import { mount } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref, type DefineComponent } from 'vue'
 import { describe, expect, it } from 'vitest'
 import type ReferencesComponent from '~/components/agent/References.vue'
@@ -45,6 +45,9 @@ const AT_H1 = 'import { x } from "x"\nconst a = 1\nconst answer = 42\nexport { a
 // The push adds a fifth line.
 const AT_H2 = `${AT_H1}const pushed = true\n`
 const LONG_FILE = Array.from({ length: 132 }, (_, index) => `line ${index + 1}`).join('\n')
+
+/** The messages and their box in the side panel. */
+const chatIn = (panel: VueWrapper) => panel.getComponent<typeof ConversationComponent>({ name: 'AgentConversation' })
 
 const goodAnswer = { text: 'It is fine [1].', references: [{ path: 'a.ts', start: 3 }] }
 
@@ -195,7 +198,7 @@ describe('asking', () => {
       anchor: { path: 'a.ts', place: lines, commit: pullRequest.headOid },
     })
     expect(question?.turns[0]!.question).toBe('Why 42?')
-    expect(app.agentPanel()).toEqual({ kind: 'lines', prKey: pullRequest.key, conversationId: id })
+    expect(app.agentPanel()).toEqual({ prKey: pullRequest.key, conversationId: id })
   })
 
   it('a question on your own PR runs in your folder, at a snapshot', async () => {
@@ -442,7 +445,7 @@ describe('asking about an item', () => {
   it('the panel of an item asks in the chat the Agent tab shows', async () => {
     const { app, world } = await openReported()
     const panel = await app.openAgentPanel({ number: 2, itemKey: 'i1' })
-    const chat = panel.getComponent<typeof ConversationComponent>({ name: 'AgentConversation' })
+    const chat = chatIn(panel)
     expect(chat.props()).toMatchObject({ conversation: null, subject: { kind: 'item', itemKey: 'i1' } })
     expect(panel.text()).toContain('The answer is wrong')
 
@@ -710,6 +713,39 @@ describe('runs that end without an answer', () => {
 
     expect(turnsOf(again, id)[0]!.status).toBe('interrupted')
     expect(world.runs.cancelled).toEqual([runIdOf(again, 0)])
+  })
+})
+
+describe('the side panel', () => {
+  it("a thread's first message keeps its box, and so does opening its panel again", async () => {
+    const { app, pullRequest, first } = await openApp()
+    const panel = await app.openAgentPanel({ threadKey: first.key })
+    const box: unknown = chatIn(panel).element
+
+    const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
+    await panel.setProps({ panel: { prKey: pullRequest.key, subject: { kind: 'thread', threadKey: first.key } } })
+
+    expect(chatIn(panel).props('conversation')).toMatchObject({ id })
+    expect(chatIn(panel).element).toBe(box)
+    panel.unmount()
+  })
+
+  it('each thread and each question about lines has a box of its own', async () => {
+    const { app, pullRequest, first, second } = await openApp()
+    const lines = { path: 'a.ts', start: 3, end: 3 }
+    const ids = [await app.askAgent(1, lines, 'Why 42?'), await app.askAgent(1, lines, 'Why not 41?')]
+    const panel = await app.openAgentPanel({ threadKey: first.key })
+    const boxes = [chatIn(panel).element]
+
+    await panel.setProps({ panel: { prKey: pullRequest.key, subject: { kind: 'thread', threadKey: second.key } } })
+    boxes.push(chatIn(panel).element)
+    for (const conversationId of ids) {
+      await panel.setProps({ panel: { prKey: pullRequest.key, conversationId } })
+      boxes.push(chatIn(panel).element)
+    }
+
+    expect(new Set(boxes).size).toBe(4)
+    panel.unmount()
   })
 })
 

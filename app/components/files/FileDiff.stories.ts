@@ -114,7 +114,6 @@ export const AgentPanelOnLines = meta.story({
       setup: () => {
         void agentsPreference.set(agents)
         useAgentQuestions().openPanel({
-          kind: 'lines',
           prKey: prs.rateLimit.key,
           conversationId: questions.answeredOnLines.id,
         })
@@ -145,7 +144,10 @@ export const AskingAboutAnItem = meta.story({
       questions: [itemChat],
       setup: () => {
         void agentsPreference.set(agents)
-        useAgentQuestions().openPanel({ kind: 'item', prKey: prs.rateLimit.key, itemKey: items.cutOff.key })
+        useAgentQuestions().openPanel({
+          prKey: prs.rateLimit.key,
+          subject: { kind: 'item', itemKey: items.cutOff.key },
+        })
       },
     }),
     ...withItems('inline'),

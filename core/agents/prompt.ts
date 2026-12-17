@@ -1,8 +1,7 @@
 import { pathWithLines } from '../domain/codeLocation'
 import { fenced, threadForAgent } from '../domain/threadForAgent'
 import type { ThreadView } from '../domain/threadView'
-import type { PullRequest } from '../domain/types'
-import type { QuestionSubject } from './conversation'
+import type { NewCommentAnchor, PullRequest } from '../domain/types'
 import type { CodeVersion } from './references'
 
 export interface QuestionPromptInput {
@@ -131,32 +130,24 @@ export function followUpPrompt({ question, code }: Pick<QuestionPromptInput, 'qu
   ].join('\n\n')
 }
 
-/** What `subjectText` needs to know, of which each kind of subject has one. */
-export interface SubjectContext {
-  thread: ThreadView | null
-  lines: string | null
-  item: string | null
+/** The thread a question is about, for the prompt. Null once it's gone from the PR. */
+export function threadText(threadKey: string, thread: ThreadView | null): string {
+  return thread
+    ? `Thread ${threadKey} in list_comments.\n\n${threadForAgent(thread)}`
+    : 'A thread that is no longer on the PR.'
 }
 
-/**
- * What the question is about, for the prompt: threadForAgent, the item as itemForAgent writes it, or the lines
- * with their text.
- */
-export function subjectText(subject: QuestionSubject, context: SubjectContext): string {
-  if (subject.kind === 'item') return context.item ?? 'An item that is no longer on the PR.'
-
-  if (subject.kind === 'thread') {
-    const { thread } = context
-    return thread
-      ? `Thread ${subject.threadKey} in list_comments.\n\n${threadForAgent(thread)}`
-      : 'A thread that is no longer on the PR.'
-  }
-
-  const { path, place } = subject.anchor
+/** The lines a question is about, for the prompt, with their text where it could be read, or only the path for a whole file. */
+export function linesText({ path, place }: NewCommentAnchor, lines: string | null): string {
   if (place.subject === 'file') return path
 
   const version = place.side === 'old' ? 'BASE' : 'HEAD'
   const where = `${pathWithLines(path, { start: place.start, end: place.end })} at ${version}`
 
-  return context.lines === null ? where : `${where}\n\n${fenced(context.lines, '')}`
+  return lines === null ? where : `${where}\n\n${fenced(lines, '')}`
+}
+
+/** The item a question is about, for the prompt, as itemForAgent writes it. Null once it's gone from the PR. */
+export function itemText(item: string | null): string {
+  return item ?? 'An item that is no longer on the PR.'
 }

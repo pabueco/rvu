@@ -190,7 +190,10 @@ const askedTheAgent = withWorkspace({
 
 const agentPanelOpen = withWorkspace({
   setup: () =>
-    useAgentQuestions().openPanel({ kind: 'thread', prKey: prs.rateLimit.key, threadKey: threads.rateCode.key }),
+    useAgentQuestions().openPanel({
+      prKey: prs.rateLimit.key,
+      subject: { kind: 'thread', threadKey: threads.rateCode.key },
+    }),
 })
 
 /** The dashed line under the messages, with the start of the answer. */

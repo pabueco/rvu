@@ -20,7 +20,7 @@ const props = defineProps<{
 }>()
 const { snapshots } = useWorkspace()
 const { setReplyPlacement } = usePreferences()
-const { panel } = useAgentQuestions()
+const { panelOfThread } = useAgentQuestions()
 const { drafts, updateText, flushText, replaceInDraft, unqueueThreadDraft, setResolveOnSend, discard } = useDrafts()
 const commands = usePrCommands()
 
@@ -117,10 +117,7 @@ watch(body, value => {
 onBeforeUnmount(() => void flushText(key.value))
 
 /** Beside the thread's agent panel, the reply stays below the thread wherever it's set to go. */
-const canMove = computed(() => {
-  const open = panel.value
-  return !(open?.kind === 'thread' && open.threadKey === key.value)
-})
+const canMove = computed(() => panelOfThread(key.value) === null)
 
 /** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
 const box = ref<HTMLElement | null>(null)

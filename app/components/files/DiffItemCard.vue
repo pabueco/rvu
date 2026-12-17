@@ -37,7 +37,7 @@ const referencesLabel = computed(() => {
   return length > 1 ? plural(length, 'reference') : null
 })
 
-const askAgent = () => openPanel({ kind: 'item', prKey: props.item.prKey, itemKey: props.item.key })
+const askAgent = () => openPanel({ prKey: props.item.prKey, subject: { kind: 'item', itemKey: props.item.key } })
 
 const menu = [
   [

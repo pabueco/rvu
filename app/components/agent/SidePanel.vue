@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { QuestionSubject } from '@core/agents/conversation'
 import type { AgentSelection } from '@core/domain/agentSelection'
 import { pathWithLines, type LineSpan } from '@core/domain/codeLocation'
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -12,7 +11,7 @@ import { AGENT_ICON } from '~/lib/badges'
  */
 const props = defineProps<{ panel: AgentPanel }>()
 
-const { panelConversation, closePanel, remove, terminalSession } = useAgentQuestions()
+const { panelConversation, panelSubject, closePanel, remove, terminalSession } = useAgentQuestions()
 const { sessionItems } = useSessionActions()
 const { snapshots } = useWorkspace()
 const { itemOf } = useReports()
@@ -39,38 +38,18 @@ useConversationShown(() => conversation.value?.id ?? null)
 const pr = computed(() => snapshots.value.get(props.panel.prKey)?.pr ?? null)
 
 /** One per thread, item or lines, so what's typed stays with them, and a first message keeps its box. */
-const panelKey = computed(() => {
-  const { panel } = props
-  switch (panel.kind) {
-    case 'thread':
-      return panel.threadKey
-    case 'lines':
-      return panel.conversationId
-    case 'item':
-      return `${panel.prKey}:${panel.itemKey}`
-  }
-})
+const panelKey = computed(() => JSON.stringify(props.panel))
 
-const subject = computed((): QuestionSubject | null => {
-  const { panel } = props
-  switch (panel.kind) {
-    case 'thread':
-      return { kind: 'thread', threadKey: panel.threadKey }
-    case 'lines':
-      return conversation.value?.subject ?? null
-    case 'item':
-      return { kind: 'item', itemKey: panel.itemKey }
-  }
-})
+const subject = computed(() => panelSubject(props.panel))
 
 /** Where the Agent tab shows it: an item's chat with the item, any other once it has started. */
 const onAgentTab = computed((): AgentSelection | null => {
-  if (props.panel.kind === 'item') return { kind: 'item', key: props.panel.itemKey }
+  if (subject.value?.kind === 'item') return { kind: 'item', key: subject.value.itemKey }
   return conversation.value && { kind: 'question', id: conversation.value.id }
 })
 
 /** The panel names it above the messages. */
-const item = computed(() => (props.panel.kind === 'item' ? itemOf(props.panel.prKey, props.panel.itemKey) : null))
+const item = computed(() => (subject.value?.kind === 'item' ? itemOf(props.panel.prKey, subject.value.itemKey) : null))
 
 /** For lines, where they are, which the panel names above the messages. */
 const lines = computed(() => {

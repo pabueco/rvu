@@ -15,7 +15,7 @@ const props = defineProps<{
 const { snapshots, policy, openedAt, currentPr } = useWorkspace()
 const { filter } = useConversationSince()
 const { replyPlacement } = usePreferences()
-const { panel } = useAgentQuestions()
+const { panelOfThread } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
@@ -23,10 +23,7 @@ const isDescription = computed(() => props.view.thread.kind === 'description')
 const hasReplyBox = computed(() => !isDescription.value && props.view.state !== 'pending')
 
 /** The agent's panel, when it's this thread's. */
-const agentPanel = computed(() => {
-  const open = panel.value
-  return open?.kind === 'thread' && open.threadKey === props.view.thread.key ? open : null
-})
+const agentPanel = computed(() => panelOfThread(props.view.thread.key))
 
 /**
  * With nothing to write, there'd be only a few buttons next to the thread. Beside the agent's panel
