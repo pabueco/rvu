@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   changesUnderThread,
   type Compared,
+  type LineRegion,
   pushSteps,
   restackOnly,
   RESTACK_REASON,
@@ -64,6 +65,14 @@ describe('pushSteps', () => {
   })
 })
 
+const added = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `+added ${from + i}`)
+
+/** What one push did to the lines. A head without a patch leaves the file as it is in the base. */
+function verdictOf(region: LineRegion, older: string | null, newer: string | null): StepVerdict {
+  const head = (patch: string | null) => compared(patch === null ? [] : [file(patch)])
+  return changesUnderThread(PATH, region, [{ step: step('p1'), older: head(older), newer: head(newer) }]).get('p1')!
+}
+
 describe('changesUnderThread', () => {
   it('a push that rewrote the commented line changed the code here', () => {
     const older = hunk('@@ -10,2 +10,3 @@', ' if (tooMany) {', "+return new Response('Too many exports')", ' }')
@@ -94,6 +103,60 @@ describe('changesUnderThread', () => {
         '+// retried by the client',
       ),
     })
+  })
+
+  it('lines added three below the comment leave it unchanged', () => {
+    const older = hunk('@@ -20,2 +20,9 @@', ' props', ...added(21, 28), ' theme')
+    const newer = hunk('@@ -20,2 +20,14 @@', ' props', ...added(21, 30), '+offsets 1', '+offsets 2', ' theme')
+
+    expect(verdictOf({ start: 28, end: 28 }, older, newer)).toEqual({ kind: 'unchanged' })
+  })
+
+  describe('at the edges of a comment on lines 12 to 13', () => {
+    const lines = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`)
+    const withLines = (from: number, count: number, ...put: string[]) => lines.toSpliced(from - 1, count, ...put)
+    const newFile = (content: string[]) => hunk(`@@ -0,0 +1,${content.length} @@`, ...content.map(l => `+${l}`))
+
+    /** The same edit by a push to lines the PR added, and to lines it had left as they are in the base. */
+    const cases = [
+      ['the line above removed', withLines(11, 1), '@@ -10,3 +10,2 @@\n line 10\n-line 11\n line 12', 'unchanged'],
+      [
+        'two lines above removed',
+        withLines(10, 2),
+        '@@ -9,4 +9,2 @@\n line 9\n-line 10\n-line 11\n line 12',
+        'unchanged',
+      ],
+      ['a line added above', withLines(12, 0, 'x'), '@@ -11,2 +11,3 @@\n line 11\n+x\n line 12', 'unchanged'],
+      ['the line below removed', withLines(14, 1), '@@ -13,3 +13,2 @@\n line 13\n-line 14\n line 15', 'unchanged'],
+      ['a line added below', withLines(14, 0, 'x'), '@@ -13,2 +13,3 @@\n line 13\n+x\n line 14', 'unchanged'],
+      ['a line added between', withLines(13, 0, 'x'), '@@ -12,2 +12,3 @@\n line 12\n+x\n line 13', 'changed'],
+      ['the first line removed', withLines(12, 1), '@@ -11,3 +11,2 @@\n line 11\n-line 12\n line 13', 'changed'],
+      ['the last line removed', withLines(13, 1), '@@ -12,3 +12,2 @@\n line 12\n-line 13\n line 14', 'changed'],
+      [
+        'the first line and the one above removed',
+        withLines(11, 2),
+        '@@ -10,4 +10,2 @@\n line 10\n-line 11\n-line 12\n line 13',
+        'changed',
+      ],
+      [
+        'a line rewritten into several',
+        withLines(13, 1, 'a', 'b', 'c'),
+        '@@ -12,3 +12,5 @@\n line 12\n-line 13\n+a\n+b\n+c\n line 14',
+        'changed',
+      ],
+    ] as const
+
+    it.each(cases)('%s', (_, edited, patchOnBase, kind) => {
+      expect(verdictOf({ start: 12, end: 13 }, newFile(lines), newFile(edited)).kind).toBe(kind)
+      expect(verdictOf({ start: 12, end: 13 }, null, patchOnBase).kind).toBe(kind)
+    })
+  })
+
+  it('a line the base rewrote leaves it unchanged, when the push edits elsewhere', () => {
+    const older = hunk('@@ -10,4 +10,5 @@', ' line 10', '+new', ' line 11', ' line 12', ' line 13')
+    const newer = hunk('@@ -10,4 +10,5 @@', ' line 10', '+new, edited', ' line 11', ' line 12, by the base', ' line 13')
+
+    expect(verdictOf({ start: 13, end: 13 }, older, newer)).toEqual({ kind: 'unchanged' })
   })
 
   it('edits far from a comment on a new file leave it unchanged', () => {
@@ -225,11 +288,16 @@ describe('changesUnderThread', () => {
   it('a line the author stops deleting shows as added back', () => {
     const older = hunk('@@ -10,3 +10,2 @@', ' a', '-x', ' c')
 
-    const verdicts = changesUnderThread(PATH, { start: 11, end: 11 }, [
-      { step: step('p1'), older: compared([file(older)]), newer: compared([]) },
-    ])
+    expect(verdictOf({ start: 10, end: 11 }, older, null)).toEqual({
+      kind: 'changed',
+      hunk: hunk('@@ -10,0 +11,1 @@', '+x'),
+    })
+  })
 
-    expect(verdicts.get('p1')).toEqual({ kind: 'changed', hunk: hunk('@@ -11,0 +11,1 @@', '+x') })
+  it('a line the author stops deleting directly above leaves it unchanged', () => {
+    const older = hunk('@@ -10,3 +10,2 @@', ' a', '-x', ' c')
+
+    expect(verdictOf({ start: 11, end: 11 }, older, null)).toEqual({ kind: 'unchanged' })
   })
 })
 

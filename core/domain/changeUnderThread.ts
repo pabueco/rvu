@@ -17,7 +17,7 @@ export interface LineRegion {
 
 /** What one push marker in a thread did to the code under it. */
 export type StepVerdict =
-  | { kind: 'changed'; hunk: string } // a unified hunk of what changed near the lines, for DetailDiffHunk
+  | { kind: 'changed'; hunk: string } // a unified hunk of what changed on the lines, for DetailDiffHunk
   | { kind: 'unchanged' }
   | { kind: 'restacked' } // the push made no change of its own anywhere in the PR
   | { kind: 'unknown' } // too big, or the file's patch is missing
@@ -44,9 +44,6 @@ export function stateReason(view: Pick<ThreadView, 'state' | 'reason' | 'thread'
   const byRestack = view.state === 'addressed' && view.thread.isOutdated && restackOnly(verdicts)
   return byRestack ? RESTACK_REASON : view.reason
 }
-
-/** Lines this close to a thread's own count as under it. */
-export const NEAR_LINES = 3
 
 /** The thread's push markers in order, each from the head before it, starting at the comment's commit. */
 export function pushSteps(timeline: TimelineItem[], commentCommit: string): PushStep[] {
@@ -88,7 +85,7 @@ function stepVerdict(older: Compared, newer: Compared, diff: Interdiff | null, l
   if (sameChanges(older.files, newer.files)) return { kind: 'restacked' }
   if (!diff) return { kind: 'unknown' }
 
-  const hunk = hunkNear(diff, lines)
+  const hunk = hunkOn(lines, diff)
   return hunk === null ? { kind: 'unchanged' } : { kind: 'changed', hunk }
 }
 
@@ -119,41 +116,70 @@ const mapRegion = (region: LineRegion, diff: Interdiff): LineRegion => ({
 /** A removed line sits just before head line `at`, so on the other side it goes right after the line before that. */
 const placeRemoved = (at: number, diff: Interdiff) => mapLine(at - 1, diff) + 1
 
+/** Where the lines only the newer head removes are in the older one. Those removed together share their `at`. */
+function placesInOlder(diff: Interdiff): Map<ChangedLine, number> {
+  const places = new Map<ChangedLine, number>()
+  const toOlder = reversed(diff)
+  let above: { at: number; place: number } | null = null
+
+  for (const line of diff.onlyNewer) {
+    if (line.kind !== 'del') continue
+
+    const place: number = above?.at === line.at ? above.place + 1 : placeRemoved(line.at, toOlder)
+    places.set(line, place)
+    above = { at: line.at, place }
+  }
+
+  return places
+}
+
 /** A line of the hunk, at its position in the side it's shown on. */
 interface HunkLine {
   text: string
   at: number
 }
 
-/** A unified hunk of what changed near the lines, or null when nothing did. */
-function hunkNear(diff: Interdiff, lines: LineRegion): string | null {
+const isIn = (at: number, { start, end }: LineRegion) => at >= start && at <= end
+
+/**
+ * A unified hunk of what changed on the lines, or null when nothing did. Only edits to the lines
+ * themselves and between them count, not those directly above or below.
+ */
+function hunkOn(lines: LineRegion, diff: Interdiff): string | null {
   const newerLines = mapRegion(lines, diff)
-  const olderNear = nearRuns(diff.onlyOlder, lines)
-  const newerNear = nearRuns(diff.onlyNewer, newerLines)
-  if (!olderNear.length && !newerNear.length) return null
+  const olderPlaces = placesInOlder(diff)
+
+  const olderRuns = runsTouching(diff.onlyOlder, line => {
+    if (line.kind === 'add') return isIn(line.at, lines)
+    // Back in the newer head, just before the line at `at`: for the first line, that's above them.
+    return isIn(line.at, lines) && line.at !== lines.start
+  })
+  const newerRuns = runsTouching(diff.onlyNewer, line =>
+    line.kind === 'add' ? isIn(line.at, newerLines) : isIn(olderPlaces.get(line)!, lines),
+  )
+  if (!olderRuns.length && !newerRuns.length) return null
 
   // A line one head adds and the other doesn't is gone from the other, and the
   // other way round for removals, so each shows on the side it's missing from.
   const removed = [
-    ...olderNear.filter(l => l.kind === 'add').map(l => ({ text: l.text, at: l.at })),
-    ...newerNear.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: placeRemoved(l.at, reversed(diff)) })),
+    ...olderRuns.filter(l => l.kind === 'add').map(l => ({ text: l.text, at: l.at })),
+    ...newerRuns.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: olderPlaces.get(l)! })),
   ]
   const added = [
-    ...newerNear.filter(l => l.kind === 'add').map(l => ({ text: l.text, at: l.at })),
-    ...olderNear.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: placeRemoved(l.at, diff) })),
+    ...newerRuns.filter(l => l.kind === 'add').map(l => ({ text: l.text, at: l.at })),
+    ...olderRuns.filter(l => l.kind === 'del').map(l => ({ text: l.text, at: placeRemoved(l.at, diff) })),
   ]
 
   return unifiedHunk(removed, added, lines.start, newerLines.start)
 }
 
 /**
- * The changed lines in or near the region, each with the rest of its run of
+ * The changed lines that touch the thread's, each with the rest of its run of
  * adjacent lines, so a rewritten block shows whole rather than cut off at the edge.
  */
-function nearRuns(changed: ChangedLine[], region: LineRegion): ChangedLine[] {
-  const isNear = (line: ChangedLine) => line.at >= region.start - NEAR_LINES && line.at <= region.end + NEAR_LINES
+function runsTouching(changed: ChangedLine[], touches: (line: ChangedLine) => boolean): ChangedLine[] {
   return runsOf(changed)
-    .filter(run => run.some(isNear))
+    .filter(run => run.some(touches))
     .flat()
 }
 
