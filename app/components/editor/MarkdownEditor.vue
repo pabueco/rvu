@@ -6,6 +6,7 @@ import { Compartment, EditorState, Transaction } from '@codemirror/state'
 import { dropCursor, EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
 import { blockAt, placeholderEdit } from '@core/compose/attachments'
 import { rankMentions, type MentionableUser } from '@core/compose/editing'
+import { codeIndentUnit, indentCode, outdentCode } from './codeBlockIndent'
 import type { EditorHandle } from './editorHandle'
 import { markdownEditorTheme } from './markdownEditorTheme'
 
@@ -73,6 +74,7 @@ onMounted(() => {
       extensions: [
         history(),
         markdown(),
+        codeIndentUnit,
         closeBrackets(),
         dropCursor(),
         EditorView.lineWrapping,
@@ -97,6 +99,7 @@ onMounted(() => {
               return true
             },
           },
+          { key: 'Tab', run: indentCode, shift: outdentCode },
           // Leaves the editor, so the single-key shortcuts work again.
           {
             key: 'Escape',
