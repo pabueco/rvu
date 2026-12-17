@@ -1,5 +1,5 @@
 import { commentPlace, commentTarget, itemForGitHub, type CommentTarget } from '@core/agents/itemText'
-import type { CodeLines } from '@core/agents/references'
+import type { CodeLines, Reference } from '@core/agents/references'
 import type { DraftRef, Item, Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
 import type { Draft } from '@core/drafts/drafts'
@@ -9,7 +9,7 @@ import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
 import { useReports } from './useReports'
 import { useWorkspace } from './useWorkspace'
-import { changesIn, commitsOf } from './workspace/history'
+import { changesIn, commitsOf, followLines } from './workspace/history'
 
 /** Items whose comment is being drafted, so pressing it again meanwhile doesn't draft a second one. */
 const drafting = new Set<string>()
@@ -42,6 +42,30 @@ async function draftReply(threadKey: string, text: string): Promise<DraftRef> {
   return draft
 }
 
+/**
+ * Where the item's lines are in what GitHub has. An agent in the viewer's folder read code that may differ from it, so
+ * its line numbers mean nothing there. Null for lines that aren't in the PR as they were read.
+ */
+async function linesOnPr({ code, prKey }: Item, lines: CodeLines): Promise<CodeLines | null> {
+  if (!code) return null
+  if (!code.snapshot) return lines
+
+  const pr = prOf(prKey)
+  return followLines(pr.repo, lines, code, await commitsOf(pr))
+}
+
+/** The item as GitHub's readers can follow it: lines they don't have are only named by their file. */
+async function itemOnPr(item: Item): Promise<Item> {
+  const onPr = item.references.map(async (reference): Promise<Reference> => {
+    if (reference.kind !== 'lines') return reference
+
+    const lines = await linesOnPr(item, reference)
+    return lines ? { kind: 'lines', ...lines } : { kind: 'file', path: reference.path }
+  })
+
+  return { ...item, references: await Promise.all(onPr) }
+}
+
 async function draftComment(item: Item, path: string, lines: CodeLines | null, text: string): Promise<DraftRef> {
   const pr = prOf(item.prKey)
   // What the item was read at, or the PR as it is now if GitHub doesn't have that.
@@ -57,13 +81,15 @@ async function draftComment(item: Item, path: string, lines: CodeLines | null, t
   return drafts.value.get(key)!
 }
 
-function startDraft(item: Item, target: CommentTarget): Promise<DraftRef> {
-  const text = itemForGitHub(item)
+async function startDraft(item: Item, target: CommentTarget): Promise<DraftRef> {
+  const text = itemForGitHub(await itemOnPr(item))
   switch (target.kind) {
     case 'reply':
       return draftReply(target.threadKey, text)
-    case 'lines':
-      return draftComment(item, target.lines.path, target.lines, text)
+    case 'lines': {
+      const lines = await linesOnPr(item, target.lines)
+      return draftComment(item, lines?.path ?? target.lines.path, lines, text)
+    }
     case 'file':
       return draftComment(item, target.path, null, text)
   }

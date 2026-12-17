@@ -108,6 +108,12 @@ export function clipPatch(patch: string, side: DiffSide, start: number, end: num
   return clipped.length > 0 ? clipped.join('\n') : null
 }
 
+/** The same, and null too when the patch changes none of those lines. */
+export function clipChanges(patch: string, side: DiffSide, start: number, end: number): string | null {
+  const clipped = clipPatch(patch, side, start, end)
+  return parseDiffHunk(clipped).some(line => line.type === 'add' || line.type === 'del') ? clipped : null
+}
+
 /** The patch's lines, hunk by hunk, each with the text of its `@@` line. */
 export function splitHunks(lines: DiffLine[]): { header: string; lines: DiffLine[] }[] {
   const hunks: { header: string; lines: DiffLine[] }[] = []

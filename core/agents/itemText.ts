@@ -1,6 +1,8 @@
 // An item as text for an agent and for GitHub, and where a comment made from it goes.
 import { fileLines, fileName, pathWithLines } from '../domain/codeLocation'
-import { parseDiffHunk, splitHunks } from '../domain/diffHunk'
+import { clipChanges, parseDiffHunk, splitHunks } from '../domain/diffHunk'
+import { mapLine, ownChanges } from '../domain/ownChanges'
+import type { FileChange } from '../domain/prFiles'
 import { fenced } from '../domain/threadForAgent'
 import type { CommentPlace } from '../domain/types'
 import { shortSha } from '../domain/words'
@@ -87,6 +89,17 @@ export function commentPlace({ at, start, end }: CodeLines, patch: string | null
   if (!numbers) return { subject: 'file' }
 
   return { subject: 'lines', side, startSide: side, start: Math.min(...numbers), end: Math.max(...numbers) }
+}
+
+/** Where the lines are once these changes are made. Null if they change any of them, or don't say. */
+export function linesAfter(lines: CodeLines, changes: readonly FileChange[]): CodeLines | null {
+  const { path, start, end } = lines
+  const file = changes.find(file => (file.previousPath ?? file.path) === path)
+  if (!file) return lines
+  if (file.patch === null || clipChanges(file.patch, 'old', start, end)) return null
+
+  const movedTo = mapLine(start, { onlyOlder: [], onlyNewer: ownChanges(file.patch), anchors: [] })
+  return { ...lines, path: file.path, start: movedTo, end: movedTo + end - start }
 }
 
 export type CommentTarget =

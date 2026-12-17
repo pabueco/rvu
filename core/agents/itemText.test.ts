@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { item } from '../testing/builders'
-import { commentPlace, commentTarget, itemForAgent, itemForGitHub } from './itemText'
+import { fileChange, item } from '../testing/builders'
+import { commentPlace, commentTarget, itemForAgent, itemForGitHub, linesAfter } from './itemText'
 import type { CodeLines, LinesCode, Reference } from './references'
 
 const route: Reference = { kind: 'lines', path: 'server/export.ts', at: 'head', start: 20, end: 21 }
@@ -107,6 +107,37 @@ describe('commentPlace', () => {
   it('is the whole file when no changed line is near', () => {
     expect(commentPlace(linesAt('head', 90, 95), patch)).toEqual({ subject: 'file' })
     expect(commentPlace(linesAt('head', 20, 21), null)).toEqual({ subject: 'file' })
+  })
+})
+
+describe('linesAfter', () => {
+  // Old line 2 goes, two come after old line 5, and old line 8 is rewritten.
+  const patch = '@@ -1,9 +1,10 @@\n 1\n-2\n 3\n 4\n 5\n+a\n+b\n 6\n 7\n-8\n+c\n 9'
+  const changes = [fileChange('a.ts', { patch })]
+  const after = (start: number, end: number, path = 'a.ts') => linesAfter({ path, at: 'head', start, end }, changes)
+
+  it('moves with what came and went above them', () => {
+    expect(after(1, 1)).toMatchObject({ start: 1, end: 1 })
+    expect(after(3, 5)).toMatchObject({ start: 2, end: 4 })
+    expect(after(6, 7)).toMatchObject({ start: 7, end: 8 })
+    expect(after(20, 22)).toMatchObject({ start: 21, end: 23 })
+  })
+
+  it('is null when any of them went, was rewritten or has new ones in between', () => {
+    expect(after(2, 2)).toBeNull()
+    expect(after(5, 6)).toBeNull()
+    expect(after(7, 8)).toBeNull()
+  })
+
+  it('keeps the lines of a file that stayed the same, and follows a renamed one', () => {
+    expect(after(3, 5, 'b.ts')).toEqual({ path: 'b.ts', at: 'head', start: 3, end: 5 })
+    const renamed = fileChange('new.ts', { previousPath: 'old.ts', status: 'renamed', patch: '@@ -1 +1,2 @@\n+0\n 1' })
+    expect(linesAfter({ path: 'old.ts', at: 'head', start: 1, end: 1 }, [renamed])).toEqual({
+      path: 'new.ts',
+      at: 'head',
+      start: 2,
+      end: 2,
+    })
   })
 })
 

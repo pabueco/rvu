@@ -1,7 +1,8 @@
 import { parseGitDiff, remoteFor } from '@adapters/git/localPr'
+import { linesAfter } from '@core/agents/itemText'
 import type { CodeLines, CodeVersion, LinesCode } from '@core/agents/references'
 import { fileLines } from '@core/domain/codeLocation'
-import { clipPatch, parseDiffHunk } from '@core/domain/diffHunk'
+import { clipChanges } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import type { History } from '@core/views/threadChanges'
@@ -149,9 +150,26 @@ async function changedHunk(repo: string, code: Commits, { path, at, start, end }
   const files = await changesIn(repo, code)
   const pathThen = (file: FileChange) => (at === 'base' && file.previousPath) || file.path
   const patch = files.find(file => pathThen(file) === path)?.patch
-  const hunk = patch ? clipPatch(patch, at === 'head' ? 'new' : 'old', start, end) : null
 
-  return parseDiffHunk(hunk).some(line => line.type === 'add' || line.type === 'del') ? hunk : null
+  return patch ? clipChanges(patch, at === 'head' ? 'new' : 'old', start, end) : null
+}
+
+/** Where lines read at `then` are at `now`. Null if any was changed in between, or when git can't say. */
+export async function followLines(
+  repo: string,
+  lines: CodeLines,
+  then: Commits,
+  now: Commits,
+): Promise<CodeLines | null> {
+  const [base, head] = [then[lines.at], now[lines.at]]
+  if (base === head) return lines
+
+  try {
+    return linesAfter(lines, await changesIn(repo, { base, head }))
+  } catch {
+    // Nothing in git points at a snapshot, so it may be gone.
+    return null
+  }
 }
 
 /** The file these lines are in, as it is at their version. Null when it can't be read, or they aren't in it. */

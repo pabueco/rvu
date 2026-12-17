@@ -42,16 +42,19 @@ const told = (key: string, extra: Partial<Item> = {}) =>
 
 const agreed = { kind: 'agree', note: '', at: '2025-12-31T11:00:00Z' } as const
 
-/** Anna's PR 1 with the reports, and what git knows of it: one changed line, at its head, after a push and in a snapshot. */
+/**
+ * Anna's PR 1 with the reports, and what git knows of it: one changed line, at its head and after a push. In the
+ * snapshot, lines 1 and 4 of `a.ts` were never pushed, so its line 5 is the changed one.
+ */
 async function openApp(reported: { report: Report; items: Item[] }[] = [{ report: reportBy(), items: [itemOn()] }]) {
   const opened = await openCommentedApp({}, { reported })
   const changed = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
   const moved = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 43' })
-  const inFolder = fileChange('a.ts', { patch: '@@ -1,5 +1,5 @@\n-1\n-2\n-3\n-4\n-5\n+a\n+b\n+c\n+d\n+e' })
+  const uncommitted = fileChange('a.ts', { patch: '@@ -1,4 +1,2 @@\n-// Mine\n one\n two\n-// Mine too' })
   opened.world.git.setHistory(CHECKOUT, {
     repo: 'o/r',
     parents: { older: [], base: ['older'], h1: ['base'], h2: ['h1'], snap1: ['h1'] },
-    diffs: { 'base..h1': [changed], 'base..h2': [moved], 'older..snap1': [inFolder] },
+    diffs: { 'base..h1': [changed], 'base..h2': [moved], 'snap1..h1': [uncommitted], 'older..base': [] },
   })
   await opened.app.defineAgents([reporter])
   return opened
@@ -320,13 +323,36 @@ describe('Comment on the PR', () => {
     expect(answerOf(app)).toBeNull()
   })
 
-  it("is placed on the PR's head when the item's code was never pushed", async () => {
+  it("is placed on the PR's lines when the agent read them below uncommitted ones", async () => {
+    const changed = { ...around, start: 5, end: 5 }
+    const unchanged = { ...around, start: 2, end: 3 }
+    const { app } = await openTab([
+      { report: reportBy(), items: [itemOn({ references: [changed, unchanged], code: neverPushed })] },
+    ])
+
+    await app.commentOnItem(1, 'i1')
+
+    const body = 'Drops rows.\n\nThe last page is never sent [1].\n\n[1] `a.ts:3`\n[2] `a.ts:1-2`'
+    expect(app.newComments(1, 'a.ts')).toEqual([{ place: onLine3, body, commit: 'h1' }])
+  })
+
+  it('goes on the whole file, and names no lines, when some of them were never pushed', async () => {
     const { app } = await openTab([{ report: reportBy(), items: [itemOn({ code: neverPushed })] }])
 
     await app.commentOnItem(1, 'i1')
 
-    // Only line 3 is in the PR's own diff, between its merge base and head.
-    expect(app.newComments(1, 'a.ts')).toEqual([{ place: onLine3, body: text, commit: 'h1' }])
+    const body = 'Drops rows.\n\nThe last page is never sent [1].\n\n[1] `a.ts`'
+    expect(app.newComments(1, 'a.ts')).toEqual([{ place: { subject: 'file' }, body, commit: 'h1' }])
+  })
+
+  it('does the same when the code that was read is gone', async () => {
+    const gone = { base: 'older', head: 'collected', snapshot: true }
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn({ code: gone })] }])
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.newComments(1, 'a.ts')).toMatchObject([{ place: { subject: 'file' }, commit: 'h1' }])
+    expect(app.newComments(1, 'a.ts')[0]!.body).toMatch(/\[1\] `a\.ts`$/)
   })
 
   it("after a push, is written on the head the item's lines are from", async () => {
