@@ -8,7 +8,7 @@ import {
   type CommandAction,
   type Program,
 } from '@core/actions/action'
-import { backgroundPromptText, itemsText, promptText } from '@core/actions/agentText'
+import { backgroundPromptText, itemsText, promptText, type PickedText } from '@core/actions/agentText'
 import { builtInCheckouts, type Checkout } from '@core/actions/checkouts'
 import { usesVariable } from '@core/actions/env'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
@@ -90,7 +90,7 @@ const actionOfRun = (run: ActionRun): CommandAction => ({
 /** How the action's text reaches what it starts: on stdin for a prompt in the background, else in its variables. */
 function inputFor(
   action: Action,
-  given: { pr: PullRequest; note: string; items: readonly string[] },
+  given: { pr: PullRequest; note: string; items: readonly PickedText[] },
   setup: FolderSetup | null,
 ): Pick<LaunchOptions, 'env' | 'prompt' | 'files'> {
   if (action.does === 'command') {
@@ -199,7 +199,6 @@ export function usePrActions() {
   ): Promise<{ run: NewRun; options: LaunchOptions }> {
     const read = await Promise.all(items.map(async ref => ({ ref, text: await textOf(ref, pr) })))
     const found = read.flatMap(({ ref, text }) => (text === null ? [] : [{ ref, text }]))
-    const texts = found.map(item => item.text)
 
     const { command, agent } = program
     const sessionId = crypto.randomUUID()
@@ -218,7 +217,7 @@ export function usePrActions() {
       code: setup && codeRead(setup),
     }
 
-    return { run, options: { sessionId, ...inputFor(action, { pr, note, items: texts }, setup) } }
+    return { run, options: { sessionId, ...inputFor(action, { pr, note, items: found }, setup) } }
   }
 
   const refuse = (title: string) => toast.add({ title, color: 'error' })

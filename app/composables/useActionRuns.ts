@@ -371,6 +371,7 @@ async function recordEnd(run: ActionRun, exit: RunEnded) {
       : runNotification(ended, reportOf(ended), prNumberOf(run.prKey), notificationSettings.value.runs)
   if (notification) notify(notification)
 
+  if (useWorktrees().isOwnCopy(run.folder)) useAgentRuns().cleanUpWorktrees()
   // Actions often add worktrees, or commit in them.
   void useWorktrees().refresh(repoOfPrKey(run.prKey))
 }

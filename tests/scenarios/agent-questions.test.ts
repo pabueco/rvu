@@ -1041,7 +1041,6 @@ describe('continuing a session in a terminal', () => {
 
     world.runs.end(reloaded.runs()[0]!.id, 0)
     await reloaded.settle()
-    await reloaded.restart()
     expect(world.agents.removed).toEqual(['o/r#1'])
   })
 })

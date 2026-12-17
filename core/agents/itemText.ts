@@ -6,7 +6,7 @@ import type { FileChange } from '../domain/prFiles'
 import { fenced } from '../domain/threadForAgent'
 import type { CommentPlace } from '../domain/types'
 import { shortSha } from '../domain/words'
-import { answerForGitHub } from './answer'
+import { answerForGitHub, type GitHubNames } from './answer'
 import { placeOfLines, type CodeLines, type LinesCode, type Reference } from './references'
 import { ownNote, type Item } from './reports'
 
@@ -73,8 +73,9 @@ export function itemPlace({ references }: Pick<Item, 'references'>): string | nu
 
 const asSentence = (title: string): string => (/[.!?]$/.test(title) ? title : `${title}.`)
 
-/** The title as a sentence, then the text with the places it points at: Comment on the PR's text. */
-export const itemForGitHub = (item: Item): string => `${asSentence(item.title)}\n\n${answerForGitHub(item)}`
+/** The title as a sentence, then the text with what it points at: Comment on the PR's text. */
+export const itemForGitHub = (item: Item, names: GitHubNames): string =>
+  `${asSentence(item.title)}\n\n${answerForGitHub(item, names)}`
 
 /** The lines clipped to the diff hunk they touch, so GitHub takes the comment. */
 export function commentPlace({ at, start, end }: CodeLines, patch: string | null): CommentPlace {

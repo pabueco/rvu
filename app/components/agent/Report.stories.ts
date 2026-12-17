@@ -60,6 +60,11 @@ export const SessionOpen = meta.story({
   decorators: [withWorkspace({ runs: [{ ...run, mode: 'terminal', end: null }] })],
 })
 
+/** The prompt in the background that made it goes on, so there's no session to show or continue yet. */
+export const StillRunning = meta.story({
+  decorators: [withWorkspace({ runs: [{ ...run, mode: 'background', end: null }] })],
+})
+
 /** Its run is gone from the list, but its session can still go on. */
 export const RunTrimmed = meta.story()
 

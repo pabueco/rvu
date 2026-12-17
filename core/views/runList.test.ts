@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { endRun, startRun, type ActionRun } from '../actions/run'
 import { newRun } from '../testing/builders'
 import type { PrRole } from '../domain/roles'
-import { folderRuns, formatElapsed, panelRuns, prNumberOf, runCard, runRoleCounts, sessionLine } from './runList'
+import {
+  folderRuns,
+  formatElapsed,
+  panelRuns,
+  prNumberOf,
+  runCard,
+  runRoleCounts,
+  sessionLine,
+  statusText,
+} from './runList'
 
 const at = (minute: number) => `2026-11-09T10:${String(minute).padStart(2, '0')}:00.000Z`
 const run = (id: string, prKey: string, minute: number): ActionRun =>
@@ -70,6 +79,20 @@ describe('runCard', () => {
     expect(runCard(unstarted, undefined, true, now).detail).toBe('couldn’t start')
     const silent = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: 0, error: null }, false)
     expect(runCard(silent, undefined, true, now).detail).toBe('no report')
+  })
+})
+
+describe('statusText', () => {
+  const ended = (exitCode: number) =>
+    endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode, error: null }, false)
+
+  it('is the status, with how a failure ended', () => {
+    expect(statusText(run('r', 'p', 1), undefined)).toBe('Running')
+    expect(statusText(ended(1), undefined)).toBe('Failed · exit 1')
+  })
+
+  it('says when a prompt reported nothing', () => {
+    expect(statusText(ended(0), undefined)).toBe('Ended without a report')
   })
 })
 

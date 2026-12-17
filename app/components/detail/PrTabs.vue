@@ -3,7 +3,7 @@ import { isPrTab } from '@core/views/selection'
 
 const { prTab } = useWorkspace()
 const files = useFiles()
-// On every tab of a PR page, so arriving counts as looking (spec §1).
+// On every tab of a PR page, so arriving at one records the heads seen, for "Since you looked".
 usePrSummary()
 const counts = usePrTabCounts()
 

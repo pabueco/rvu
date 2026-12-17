@@ -1,4 +1,5 @@
-import { shallowReadonly, shallowRef } from 'vue'
+import { shallowReadonly, shallowRef, watch } from 'vue'
+import type { GitHubNames } from '@core/agents/answer'
 import { itemForAgent } from '@core/agents/itemText'
 import type { CodeLines, LinesCode } from '@core/agents/references'
 import {
@@ -13,8 +14,9 @@ import {
   type ItemAnswer,
   type Report,
 } from '@core/agents/reports'
-import type { PullRequest } from '@core/domain/types'
+import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
+import { useWorkspace } from './useWorkspace'
 import { codeAt } from './workspace/history'
 import { services, whenReady } from './workspace/services'
 
@@ -117,11 +119,26 @@ async function textForAgent(item: Item, pr: Pick<PullRequest, 'repo' | 'number'>
   return itemForAgent(item, pr, lines => codes.get(lines) ?? null)
 }
 
+/** What the PR's comments and items are called in a comment on GitHub. */
+const gitHubNames = (prKey: string): GitHubNames => ({
+  urlOf: threadKey => useWorkspace().findThread(threadKey)?.thread.url ?? null,
+  titleOf: itemKey => itemOf(prKey, itemKey)?.title ?? null,
+})
+
 /** Puts these in place of what's in memory, without storing them. For stories. */
 export function setReports(seededReports: readonly Report[], seededItems: readonly Item[]) {
   reports.value = seededReports
   items.value = seededItems
   usedKeys = []
+}
+
+/** The store drops them along with a repo. */
+function forgetOthers(followed: readonly string[]) {
+  const isFollowed = ({ prKey }: PrAndKey) => followed.includes(repoOfPrKey(prKey))
+
+  reports.value = reports.value.filter(isFollowed)
+  items.value = items.value.filter(isFollowed)
+  usedKeys = usedKeys.filter(isFollowed)
 }
 
 async function load() {
@@ -131,6 +148,7 @@ async function load() {
     store.listItems(),
     store.listUsedKeys(),
   ])
+  watch(useWorkspace().repos, forgetOthers)
 }
 
 let initialized = false
@@ -161,5 +179,6 @@ export function useReports() {
     needsYouCount,
     remove,
     textForAgent,
+    gitHubNames,
   }
 }

@@ -311,6 +311,7 @@ async function removeFinishedWorktrees() {
   }
 }
 
+/** Once a run or a session is done there. */
 function cleanUpWorktrees() {
   removeFinishedWorktrees().catch((e: unknown) => console.error('Couldn’t remove an agent worktree', e))
 }
@@ -359,6 +360,7 @@ export function useAgentRuns() {
     startRun,
     withSetup,
     stopRun,
+    cleanUpWorktrees,
     codeIn,
     runOutput: agentRunOutput,
     fileAt,

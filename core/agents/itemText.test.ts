@@ -73,14 +73,16 @@ Rows go out with 200 before the query ends [1].
 })
 
 describe('itemForGitHub', () => {
+  const names = { urlOf: () => null, titleOf: () => 'Drops rows' }
+
   it('is the title as a sentence, then the text with the places it points at', () => {
-    expect(itemForGitHub({ ...cutOff, references: [route, comment] })).toBe(
-      'A failure halfway saves a cut-off file.\n\nRows go out with 200 before the query ends [1].\n\n[1] `server/export.ts:20-21`',
+    expect(itemForGitHub({ ...cutOff, references: [route, other] }, names)).toBe(
+      'A failure halfway saves a cut-off file.\n\nRows go out with 200 before the query ends [1].\n\n[1] `server/export.ts:20-21`\n[2] Drops rows',
     )
   })
 
   it('keeps a title that ends in a question mark', () => {
-    expect(itemForGitHub(item({ title: 'Is the lock released?', text: 'Maybe not.', references: [] }))).toBe(
+    expect(itemForGitHub(item({ title: 'Is the lock released?', text: 'Maybe not.', references: [] }), names)).toBe(
       'Is the lock released?\n\nMaybe not.',
     )
   })

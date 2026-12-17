@@ -29,6 +29,11 @@ vi.mock('./workspace/services', () => {
   return { services: () => ({ store }), whenReady }
 })
 
+vi.mock('./useWorkspace', async () => {
+  const { ref } = await import('vue')
+  return { useWorkspace: () => ({ repos: ref(['o/r']) }) }
+})
+
 const codeAt = vi.hoisted(() => vi.fn())
 vi.mock('./workspace/history', () => ({ codeAt }))
 

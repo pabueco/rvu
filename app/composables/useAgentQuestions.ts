@@ -428,6 +428,9 @@ function answerOf(conversationId: string, turnId: string) {
   return conversation && answer?.text ? { conversation, text: answer.text, references: answer.references } : null
 }
 
+const textForGitHub = (answer: NonNullable<ReturnType<typeof answerOf>>): string =>
+  answerForGitHub(answer, useReports().gitHubNames(answer.conversation.prKey))
+
 /** Puts these in place of the questions in memory, without storing them. For stories. */
 export function setQuestions(seeded: Conversation[]) {
   conversations.value = seeded
@@ -481,7 +484,7 @@ export function useAgentQuestions() {
     const view = useWorkspace().findThread(subject.threadKey)
     if (!view) throw new Error('That thread isn’t there any more.')
 
-    await useDrafts().appendToReply(view, answerForGitHub(answer))
+    await useDrafts().appendToReply(view, textForGitHub(answer))
     // Said either way: the box that took it can be out of sight, beside a file in a long diff.
     toast.add({ title: `Added to your reply in ${subjectLabel(subject, view)}` })
   }
@@ -496,7 +499,7 @@ export function useAgentQuestions() {
     if (!pr) throw new Error('That PR isn’t stored any more.')
 
     const { path, place } = subject.anchor
-    await useDrafts().startNewComment(pr, path, place, answerForGitHub(answer))
+    await useDrafts().startNewComment(pr, path, place, textForGitHub(answer))
     toast.add({ title: `Started a comment on ${subjectPlace(subject, null)}` })
   }
 

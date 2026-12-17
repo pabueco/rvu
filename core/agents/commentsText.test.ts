@@ -3,8 +3,8 @@ import type { ConvEvent, ThreadRecord } from '../domain/types'
 import type { ThreadView } from '../domain/threadView'
 import { commentsText } from './commentsText'
 
-const message = (login: string, kind: 'user' | 'bot', body: string, minimized = false) =>
-  ({ actor: { login, kind }, body, minimized }) as ConvEvent
+const message = (login: string, kind: 'user' | 'bot', body: string, extra: Partial<ConvEvent> = {}) =>
+  ({ actor: { login, kind }, body, ...extra }) as ConvEvent
 
 const thread = (over: Partial<ThreadRecord>, messages: ConvEvent[]): ThreadView =>
   ({
@@ -22,12 +22,12 @@ const thread = (over: Partial<ThreadRecord>, messages: ConvEvent[]): ThreadView 
   }) as unknown as ThreadView
 
 describe('commentsText', () => {
-  it('has kinds of author, no hidden messages and long bot text cut', () => {
+  it('has kinds of author, and no hidden messages', () => {
     const threads = [
       thread({}, [
         message('me', 'user', 'mine'),
-        message('coderabbit', 'bot', 'x'.repeat(2000)),
-        message('bob', 'user', 'hidden', true),
+        message('coderabbit', 'bot', 'Looks good'),
+        message('bob', 'user', 'hidden', { minimized: true }),
         message('bob', 'user', 'hi'),
       ]),
     ]
@@ -45,8 +45,29 @@ describe('commentsText', () => {
     })
     expect(comment.messages).toEqual([
       { author: 'me', authorKind: 'you', body: 'mine' },
-      { author: 'coderabbit', authorKind: 'bot', body: 'x'.repeat(1500) },
+      { author: 'coderabbit', authorKind: 'bot', body: 'Looks good' },
       { author: 'bob', authorKind: 'person', body: 'hi' },
+    ])
+  })
+
+  it('cuts long text by bots only, and says where the rest is', () => {
+    const [kept, long] = ['x'.repeat(1500), 'x'.repeat(1501)]
+    const url = 'https://github.com/o/r/pull/7#discussion_r1'
+    const threads = [
+      thread({}, [
+        message('bob', 'user', long),
+        message('coderabbit', 'bot', kept),
+        message('coderabbit', 'bot', long, { url }),
+        message('coderabbit', 'bot', long),
+      ]),
+    ]
+    const [comment] = JSON.parse(commentsText(threads, 'Me')) as [{ messages: { body: string }[] }]
+
+    expect(comment.messages.map(({ body }) => body)).toEqual([
+      long,
+      kept,
+      `${kept}\n\n[Cut off by rvu. The whole message: ${url}]`,
+      `${kept}\n\n[Cut off by rvu.]`,
     ])
   })
 })

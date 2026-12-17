@@ -21,7 +21,8 @@ async function remove(id: string) {
 <template>
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted">
-      A prompt goes to your agent, and a command to your shell. Both run in the folder the PR is checked out in.
+      A prompt goes to your agent, and a command to your shell. They run where the PR is checked out, except for prompts
+      in the background, which don’t need that.
     </p>
     <UButton
       label="Add action…"

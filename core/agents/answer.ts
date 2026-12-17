@@ -30,23 +30,30 @@ export function parseAnswer(args: unknown): { ok: true; answer: AnswerInput } | 
   return { ok: true, answer: { text, references } }
 }
 
-/** Where a reference is in the repo, in markdown. Null for what only rvu can open. */
-function placeOf(reference: Reference): string | null {
+/** What GitHub's readers know a comment and an item by. Null for one that's gone. */
+export interface GitHubNames {
+  urlOf: (threadKey: string) => string | null
+  titleOf: (itemKey: string) => string | null
+}
+
+/** A reference as GitHub's readers can follow it, in markdown. */
+function placeOf(reference: Reference, { urlOf, titleOf }: GitHubNames): string | null {
   switch (reference.kind) {
     case 'lines':
       return placeOfLines(reference)
     case 'file':
       return `\`${reference.path}\``
     case 'comment':
+      return urlOf(reference.threadKey)
     case 'item':
-      return null
+      return titleOf(reference.itemKey)
   }
 }
 
-/** The answer as the agent wrote it, with the places its `[n]` markers point at listed under it, for GitHub. */
-export function answerForGitHub({ text, references }: AnswerInput): string {
+/** The answer as the agent wrote it, with what its `[n]` markers point at listed under it, for GitHub. */
+export function answerForGitHub({ text, references }: AnswerInput, names: GitHubNames): string {
   const places = references.flatMap((reference, index) => {
-    const place = placeOf(reference)
+    const place = placeOf(reference, names)
     return place ? [`[${index + 1}] ${place}`] : []
   })
 

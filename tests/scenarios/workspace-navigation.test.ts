@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
+import { openCommentedApp } from './harness/commentedPr'
 import { boot } from './harness/driver'
 import { addRepoToDb, addSettingToDb, createWorld, type World } from './harness/world'
 
@@ -89,6 +90,23 @@ describe('removing a repo', () => {
     expect(app.repos()).toEqual([])
     // The thread that was open stays selected, though its PR is gone.
     expect(app.place()).toEqual({ kind: 'folder', id: 'inbox', threadKey: 'o/r#1:t:T1' })
+  })
+
+  it('takes the reports on its PRs, and leaves those of other repos', async () => {
+    const { app } = await openCommentedApp({}, { agreed: true })
+    const elsewhere = pr(1, { key: 'o/s#1', repo: 'o/s' })
+    app.world.github.seed(snapshot(elsewhere))
+    await app.addRepo('o/s')
+    expect(app.reports(1)).toHaveLength(1)
+    expect(app.items(1)).toHaveLength(1)
+
+    await app.removeRepo('o/s')
+    expect(app.reports(1)).toHaveLength(1)
+
+    await app.removeRepo('o/r')
+    await app.addRepo('o/r')
+    expect(app.reports(1)).toEqual([])
+    expect(app.items(1)).toEqual([])
   })
 })
 

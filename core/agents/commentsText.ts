@@ -29,14 +29,21 @@ function commentEntry({ thread, messages }: ThreadView, viewer: string) {
   }
 }
 
-function messageEntry({ actor, body }: ConvEvent, viewer: string) {
+function shortened(text: string, url: string | undefined): string {
+  if (text.length <= MAX_BOT_BODY) return text
+
+  const rest = url ? ` The whole message: ${url}` : ''
+  return `${text.slice(0, MAX_BOT_BODY)}\n\n[Cut off by rvu.${rest}]`
+}
+
+function messageEntry({ actor, body, url }: ConvEvent, viewer: string) {
   const authorKind = authorKindOf(actor, viewer)
   const text = body ?? ''
 
   return {
     author: actor?.login ?? 'ghost',
     authorKind,
-    body: authorKind === 'bot' ? text.slice(0, MAX_BOT_BODY) : text,
+    body: authorKind === 'bot' ? shortened(text, url) : text,
   }
 }
 

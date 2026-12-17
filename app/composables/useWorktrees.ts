@@ -106,8 +106,20 @@ function gitPath(folder: string, repo: string): string {
   return main && checkout && path === trimEndSlash(checkout) ? main.path : path
 }
 
+/**
+ * Whether the folder is none of the repo's worktrees any more, as of the last read. False while that isn't known, as for
+ * rvu's own copies, which aren't listed.
+ */
+function isGone(folder: string, repo: string): boolean {
+  const listed = worktrees.value[repo] ?? []
+  if (!listed.length || isOwnCopy(folder)) return false
+
+  const path = gitPath(folder, repo)
+  return !listed.some(worktree => worktree.path === path)
+}
+
 /** Where PRs are checked out. Reads the workspace, which never reads this. */
 export function useWorktrees() {
   init()
-  return { worktrees, of, checkedOutIn, folderOf, isOwnCopy, gitPath, refresh, refreshAll }
+  return { worktrees, of, checkedOutIn, folderOf, isOwnCopy, gitPath, isGone, refresh, refreshAll }
 }

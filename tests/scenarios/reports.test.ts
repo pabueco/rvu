@@ -787,6 +787,37 @@ describe('a prompt in the background', () => {
     expect(app.runs()).toMatchObject([{ name: 'Review', status: 'running' }])
   })
 
+  it("takes rvu's copy with it when the PR closed meanwhile", async () => {
+    const { app, world } = await openReview()
+    const runId = await start(app, 'review')
+    const at = new Date().toISOString()
+    world.github.updatePullRequest('o/r#1', { status: 'closed', merged: true, closedAt: at, updatedAt: at })
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    expect(world.agents.removed).toEqual([])
+
+    await end(app, runId)
+
+    expect(world.agents.removed).toEqual(['o/r#1'])
+  })
+
+  it('has no session to show while it goes, and one to continue after', async () => {
+    const { app } = await openReview()
+    await app.defineAgents([
+      {
+        ...claude,
+        startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
+        terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
+      },
+    ])
+    const runId = await start(app, 'review')
+    await report(app, runId, 'report', aReport)
+
+    expect(app.reportSession(1, 'r1')).toBeNull()
+
+    await end(app, runId)
+    expect(app.reportSession(1, 'r1')).toBe('Continue in terminal')
+  })
+
   it('ending without a report is a failure, and its output stays', async () => {
     const { app, world } = await openReview()
     const runId = await start(app, 'review')

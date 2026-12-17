@@ -6,6 +6,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import type ItemComponent from '~/components/agent/Item.vue'
+import type ItemAnswersComponent from '~/components/agent/ItemAnswers.vue'
 import type ReferencesComponent from '~/components/agent/References.vue'
 import { CHECKOUT, claude, openCommentedApp } from './harness/commentedPr'
 import { SAVE_DELAY_MS, type App } from './harness/driver'
@@ -313,6 +314,30 @@ describe('Comment on the PR', () => {
     expect(app.itemDraft(1, 'i1')).toBe(answered.key)
   })
 
+  it('takes a reply that waits for the next push out of the queue', async () => {
+    const references = [{ kind: 'comment', threadKey: 'o/r#1:t:T1' }] as const
+    const { app, answered } = await openTab([{ report: reportBy(), items: [itemOn({ references: [...references] })] }])
+    app.type(answered.key, 'Fixed in {commit}')
+    await app.queueForPush(answered.key)
+    expect(app.draftStatus(answered.key)).toMatchObject({ status: 'queued' })
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.draftText(answered.key)).toMatch(/^Fixed in \{commit\}\n\nDrops rows\./)
+    expect(app.draftStatus(answered.key)).toMatchObject({ status: 'held' })
+  })
+
+  it('names another item by its title', async () => {
+    const references = [around, { kind: 'item', itemKey: 'i2' }] as const
+    const { app } = await openTab([
+      { report: reportBy(), items: [itemOn({ references: [...references] }), told('i2')] },
+    ])
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.newComments(1, 'a.ts')[0]!.body).toMatch(/\n\[2\] Item i2$/)
+  })
+
   it('says so when that comment is gone, and leaves the item as it is', async () => {
     const references = [{ kind: 'comment', threadKey: 'o/r#1:t:gone' }] as const
     const { app, world } = await openTab([{ report: reportBy(), items: [itemOn({ references: [...references] })] }])
@@ -524,6 +549,16 @@ describe("a report's session", () => {
     expect(world.runs.started).toHaveLength(started)
   })
 
+  it('there’s nothing to go on with once its worktree is gone', async () => {
+    const { app, world } = await openTab()
+    expect(app.reportSession(1, 'r1')).toBe('Continue in terminal')
+
+    world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'base', branch: 'main' }])
+    await app.refreshWorktrees()
+
+    expect(app.reportSession(1, 'r1')).toBeNull()
+  })
+
   it('there’s nothing to go on with when the agent is gone, can’t continue, or its session isn’t known', async () => {
     const { app } = await openTab([
       { report: reportBy(), items: [itemOn()] },
@@ -648,6 +683,46 @@ describe('the note', () => {
           value: props.modelValue,
           onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
         }),
+  })
+
+  async function mountAnswers(app: App) {
+    const module = (await import('~/components/agent/ItemAnswers.vue')) as { default: typeof ItemAnswersComponent }
+    return mount(module.default, {
+      props: { item: item1(app) },
+      shallow: true,
+      global: { stubs: { UTextarea: Textarea } },
+    })
+  }
+
+  it('stays in its field, unsaved, when an agent marks the item done meanwhile', async () => {
+    const noted = { ...agreed, note: 'Only the last page' }
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: noted })] }])
+    const answers = await mountAnswers(app)
+    await answers.get('textarea').setValue('Only the last page, with a test')
+    await app.runAction('address', 1, { fresh: true })
+
+    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
+    await answers.setProps({ item: item1(app) })
+    expect(answers.get('textarea').element.value).toBe('Only the last page, with a test')
+
+    await app.answerItem(1, 'i1', 'agree')
+    await answers.setProps({ item: item1(app) })
+    await answers.get('textarea').trigger('blur')
+    await app.settle()
+    expect(item1(app).answer).toMatchObject({ kind: 'agree', note: 'Only the last page, with a test' })
+    answers.unmount()
+  })
+
+  it('has no field left when the agent marks it done and nothing was being typed', async () => {
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: { ...agreed, note: 'Yes' } })] }])
+    const answers = await mountAnswers(app)
+    await app.runAction('address', 1, { fresh: true })
+
+    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
+    await answers.setProps({ item: item1(app) })
+
+    expect(answers.find('textarea').exists()).toBe(false)
+    answers.unmount()
   })
 
   it('is saved on its own item as the viewer goes to another one, or leaves', async () => {

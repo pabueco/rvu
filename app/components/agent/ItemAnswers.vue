@@ -44,18 +44,18 @@ const comment = computed(() => {
   return { label: 'Comment on the PR', icon: 'i-lucide-message-square-plus', color }
 })
 
-const note = ref('')
+const note = ref(ownNote(props.item))
+const hasUnsavedNote = computed(() => note.value.trim() !== ownNote(props.item))
+// What's being typed stays, as an agent can mark the item done meanwhile.
 watch(
   () => ownNote(props.item),
-  stored => {
-    note.value = stored
+  (stored, before) => {
+    if (note.value.trim() === before) note.value = stored
   },
-  { immediate: true },
 )
 
 function saveNote() {
-  const text = note.value.trim()
-  if (text !== ownNote(props.item)) void attempt(() => setNote(props.item, text))
+  if (hasUnsavedNote.value) void attempt(() => setNote(props.item, note.value.trim()))
 }
 // Leaving the item takes the field away before it loses the focus.
 onBeforeUnmount(saveNote)
@@ -90,7 +90,7 @@ onBeforeUnmount(saveNote)
     </div>
 
     <UTextarea
-      v-if="ownAnswer(item)"
+      v-if="ownAnswer(item) || hasUnsavedNote"
       v-model="note"
       :rows="1"
       autoresize

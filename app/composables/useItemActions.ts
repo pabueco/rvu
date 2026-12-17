@@ -82,7 +82,7 @@ async function draftComment(item: Item, path: string, lines: CodeLines | null, t
 }
 
 async function startDraft(item: Item, target: CommentTarget): Promise<DraftRef> {
-  const text = itemForGitHub(await itemOnPr(item))
+  const text = itemForGitHub(await itemOnPr(item), useReports().gitHubNames(item.prKey))
   switch (target.kind) {
     case 'reply':
       return draftReply(target.threadKey, text)

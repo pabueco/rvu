@@ -77,6 +77,15 @@ export function sessionLine({ agent, items, note }: Pick<ActionRun, 'agent' | 'i
   return [agent.name, ...(items.length ? [plural(items.length, 'item')] : []), ...(note ? ['note'] : [])].join(' · ')
 }
 
+/** "Failed · exit 1", for a run's header, which has room for what its card only hints at. */
+export function statusText(run: ActionRun, state: RunState | undefined): string {
+  if (run.end && endedWithoutReport(run.end)) return 'Ended without a report'
+
+  const label = STATUS_LABELS[runStatus(run, state)]
+  const detail = detailOf(run)
+  return detail ? `${label} · ${detail}` : label
+}
+
 export const STATUS_LABELS: Record<RunStatus, string> = {
   running: 'Running',
   needs_you: 'Needs you',

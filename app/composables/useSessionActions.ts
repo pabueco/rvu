@@ -1,7 +1,7 @@
 import { isRunning, type NewRun } from '@core/actions/run'
 import { continuedBy, sessionCommand, type TerminalSession } from '@core/actions/session'
 import type { Report } from '@core/agents/reports'
-import type { PullRequest } from '@core/domain/types'
+import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
 import { CONTINUE_ICON, SHOW_SESSION_ICON } from '~/lib/badges'
 import { useActionRuns } from './useActionRuns'
@@ -26,7 +26,7 @@ export function useSessionActions() {
   const { actions, agents } = usePreferences()
   const { snapshots } = useWorkspace()
   const { runs, launch, showGoing } = useActionRuns()
-  const { checkedOutIn, gitPath, isOwnCopy } = useWorktrees()
+  const { checkedOutIn, gitPath, isGone, isOwnCopy } = useWorktrees()
   const { isWorkingIn } = useAgentQuestions()
   const { confirm } = useAppDialogs()
   const toast = useToast()
@@ -122,13 +122,16 @@ export function useSessionActions() {
 
   /**
    * Continues the session that made the report, or shows it while it's open. From what the report keeps, as its run may
-   * have been trimmed. None when rvu doesn't know its session, or its agent is gone or can't continue one.
+   * have been trimmed. None when rvu doesn't know its session, its folder or agent is gone, or the agent can't continue
+   * one. None either while it goes on in the background, where there's nothing to type into.
    */
   function reportSession({ agent, folder, prKey, runId, actionName }: Report): SessionAction | null {
     if (!agent?.sessionId || !folder) return null
 
     const open = openRunOf(agent.sessionId)
+    if (open?.mode === 'background') return null
     if (open) return { label: 'Show session', icon: SHOW_SESSION_ICON, onSelect: () => showGoing(open) }
+    if (isGone(folder, repoOfPrKey(prKey))) return null
 
     const run = runs.value.find(({ id }) => id === runId) ?? null
     const session = continuedBy(agents.value, agent.id, agent.sessionId, { folder, prKey, name: actionName, run })

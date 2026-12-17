@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isRunning, type ActionRun } from '@core/actions/run'
 import { sessionOf } from '@core/actions/session'
-import { formatElapsed, runCard, sessionLine, STATUS_LABELS } from '@core/views/runList'
+import { formatElapsed, runCard, sessionLine, statusText } from '@core/views/runList'
 import { AGENT_ICON, CONTINUE_ICON } from '~/lib/badges'
 
 const props = defineProps<{ run: ActionRun; now: number }>()
@@ -12,15 +12,13 @@ const { continueSession } = useSessionActions()
 const { agents } = usePreferences()
 const { isOwnCopy } = useWorktrees()
 
-const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
+const state = computed(() => states.value.get(props.run.id))
+const card = computed(() => runCard(props.run, state.value, hasNews(props.run), props.now))
 const duration = computed(() => {
   const end = props.run.end ? new Date(props.run.end.at).getTime() : props.now
   return formatElapsed(end - new Date(props.run.startedAt).getTime())
 })
-const statusText = computed(() => {
-  const label = cancelling.value.has(props.run.id) ? 'Cancelling…' : STATUS_LABELS[card.value.status]
-  return card.value.detail ? `${label} · ${card.value.detail}` : label
-})
+const status = computed(() => (cancelling.value.has(props.run.id) ? 'Cancelling…' : statusText(props.run, state.value)))
 const sessionText = computed(() => sessionLine(props.run))
 const session = computed(() => sessionOf(props.run, agents.value))
 const report = computed(() => reportOf(props.run))
@@ -34,7 +32,7 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
       <ActionsRunStatusIcon :status="card.status" />
       <span class="min-w-0 truncate font-medium text-highlighted">{{ run.actionName }}</span>
       <span class="shrink-0 text-xs text-muted">
-        {{ statusText }} ·
+        {{ status }} ·
         <span class="tabular-nums">{{ duration }}</span>
       </span>
       <span class="flex-1" />

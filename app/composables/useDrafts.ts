@@ -142,8 +142,12 @@ async function addToReplyDraft(view: ThreadView, text: string) {
   await flushText(key)
 }
 
-/** After the reply's text: through the thread's open box when there is one, else into its draft. */
+/**
+ * After the reply's text: through the thread's open box when there is one, else into its draft. One that waits for the
+ * next push is held first, so the text doesn't go out before the viewer saw it there.
+ */
 async function appendToReply(view: ThreadView, text: string) {
+  if (drafts.value.get(view.thread.key)?.status === 'queued') await unqueueThreadDraft(view)
   if (!(await requestAppend(view.thread.key, text))) await addToReplyDraft(view, text)
 }
 
