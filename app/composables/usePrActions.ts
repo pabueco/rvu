@@ -33,15 +33,27 @@ import { resetWaitingActions, startKey, useWaitingActions } from './useWaitingAc
 import { useWorktrees } from './useWorktrees'
 import { whenReady } from './workspace/services'
 
+/** An action that was started and whose run isn't listed yet. */
+interface PreparingAction {
+  action: Action
+  prKey: string
+  /** The id its run gets, or null if it doesn't start. */
+  runId: Promise<string | null>
+}
+
 /**
- * The starts whose run isn't listed yet, by PR and action, each with the id its run gets: finding the
- * folder and reading the items takes a moment.
+ * By PR and action: finding the folder and reading the items takes a moment, and fetching the PR and preparing a folder
+ * for it can take long.
  */
-const preparing = shallowRef<ReadonlyMap<string, Promise<string | null>>>(new Map())
+export const preparing = shallowRef<ReadonlyMap<string, PreparingAction>>(new Map())
 
 function donePreparing(key: string) {
   preparing.value = new Map([...preparing.value].filter(([other]) => other !== key))
 }
+
+/** The PR's actions that are getting ready, for the run panel. */
+const preparingOn = (prKey: string): Action[] =>
+  [...preparing.value.values()].filter(one => one.prKey === prKey).map(({ action }) => action)
 
 /** Forgets the starts that are on their way. */
 export function resetPrActions() {
@@ -225,7 +237,7 @@ export function usePrActions() {
   ): Promise<string | null> {
     const key = startKey(action, pr)
     const underway = preparing.value.get(key)
-    if (underway) return underway
+    if (underway) return underway.runId
 
     const given = givenTo(action, pr, options)
     const going = goingRun(action, pr)
@@ -273,9 +285,9 @@ export function usePrActions() {
     }
 
     // Getting ready always takes a moment, so this is marked before it's done.
-    const started = prepareAndLaunch()
-    preparing.value = new Map(preparing.value).set(key, started)
-    return started
+    const runId = prepareAndLaunch()
+    preparing.value = new Map(preparing.value).set(key, { action, prKey: pr.key, runId })
+    return runId
   }
 
   async function start(action: Action, pr: PullRequest, options: StartOptions = {}) {
@@ -354,5 +366,5 @@ export function usePrActions() {
     await start(definedAction(run) ?? actionOfRun(run), pr, { note: run.note, items: run.items, fresh: true })
   }
 
-  return { actionsOn, itemsOn, start, runAgain, canRunAgain, checkoutsOn, checkOut }
+  return { actionsOn, itemsOn, preparingOn, start, runAgain, canRunAgain, checkoutsOn, checkOut }
 }

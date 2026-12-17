@@ -3,8 +3,13 @@ import { isBusy } from '@core/actions/runState'
 
 // Opens the run panel from the bar on top of a PR, which has it closed until then.
 const { currentPrRuns, states, hasNews, panelAvailable, panelVisible, openPanel } = useActionRuns()
+const { preparingOn } = usePrActions()
+const { currentPr } = useWorkspace()
 
-const busy = computed(() => currentPrRuns.value.some(run => isBusy(run, states.value.get(run.id))))
+const busy = computed(() => {
+  const isWorking = currentPrRuns.value.some(run => isBusy(run, states.value.get(run.id)))
+  return isWorking || (currentPr.value !== null && preparingOn(currentPr.value.key).length > 0)
+})
 const hasUnread = computed(() => currentPrRuns.value.some(hasNews))
 </script>
 

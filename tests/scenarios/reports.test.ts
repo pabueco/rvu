@@ -4,7 +4,11 @@ import type { ToolReply } from '@core/agents/mcp'
 import type { CodeVersion } from '@core/agents/references'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, fileChange, me, promptAction } from '@core/testing/builders'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import type PanelButtonComponent from '~/components/actions/PanelButton.vue'
+import type RunPanelComponent from '~/components/actions/RunPanel.vue'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import type { App } from './harness/driver'
 import type { World } from './harness/world'
@@ -695,6 +699,76 @@ describe('a prompt in the background', () => {
 
     expect(moves(world)).toEqual([true, false])
     expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h1'])
+  })
+
+  describe('while it gets ready', () => {
+    const Slot = defineComponent(
+      (_, { slots }) =>
+        () =>
+          slots.default?.(),
+    )
+    const Button = defineComponent({
+      props: { icon: { type: String, default: '' } },
+      setup: props => () => h('button', { 'data-icon': props.icon }),
+    })
+
+    /** The Runs button and the panel it opens, on PR 1. */
+    async function mountRuns(app: App) {
+      await app.openPr(1)
+      const global = { stubs: { AppTooltip: Slot, UButton: Button } }
+      const button = (await import('~/components/actions/PanelButton.vue')) as { default: typeof PanelButtonComponent }
+      const panel = (await import('~/components/actions/RunPanel.vue')) as { default: typeof RunPanelComponent }
+      const shown = {
+        button: mount(button.default, { shallow: true, global }),
+        panel: mount(panel.default, { shallow: true, global }),
+      }
+
+      return {
+        spins: () => shown.button.get('button').attributes('data-icon') === 'i-lucide-loader-circle',
+        text: () => shown.panel.text(),
+        unmount: () => {
+          shown.button.unmount()
+          shown.panel.unmount()
+        },
+      }
+    }
+
+    it('the Runs button spins and the panel says so, until the run is listed', async () => {
+      const { app, world } = await openReview()
+      const runs = await mountRuns(app)
+      expect(runs.spins()).toBe(false)
+      expect(runs.text()).toContain('No runs on this PR yet.')
+
+      const prepared = world.agents.holdPrepare()
+      const started = app.runAction('review', 1)
+      await app.settle()
+      expect(app.runs()).toEqual([])
+      expect(runs.spins()).toBe(true)
+      expect(runs.text()).toContain('Getting Review ready…')
+      expect(runs.text()).not.toContain('No runs on this PR yet.')
+
+      prepared()
+      await started
+      expect(app.runs()).toHaveLength(1)
+      expect(runs.text()).not.toContain('Getting Review ready…')
+      runs.unmount()
+    })
+
+    it('or until it failed', async () => {
+      const { app, world } = await openReview({ unfetched: ['h1'] })
+      const runs = await mountRuns(app)
+      world.git.failFetch('fatal: unable to access github.com')
+      const fetched = world.git.holdFetch()
+      const started = app.runAction('review', 1)
+      await app.settle()
+      expect(runs.spins()).toBe(true)
+
+      fetched()
+      await started
+      expect(runs.spins()).toBe(false)
+      expect(runs.text()).toContain('No runs on this PR yet.')
+      runs.unmount()
+    })
   })
 
   it('that can’t be prepared says so, and can be started again', async () => {

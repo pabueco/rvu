@@ -2,11 +2,13 @@
 import { isRunning } from '@core/actions/run'
 
 const { currentPrRuns, selectedRunId, clearFinished, starting, closePanel } = useActionRuns()
+const { preparingOn } = usePrActions()
 const { currentPr } = useWorkspace()
 
 const now = useNow()
 
 const selected = computed(() => currentPrRuns.value.find(run => run.id === selectedRunId.value) ?? null)
+const preparing = computed(() => (currentPr.value ? preparingOn(currentPr.value.key) : []))
 const hasFinished = computed(() => currentPrRuns.value.some(run => !isRunning(run)))
 
 const WIDTH_KEY = 'rvu-run-panel-width'
@@ -76,9 +78,16 @@ function startResize(event: PointerEvent) {
       </AppTooltip>
     </header>
 
-    <p v-if="!currentPrRuns.length" class="p-3 text-sm text-muted">No runs on this PR yet.</p>
+    <p v-for="action in preparing" :key="action.id" class="px-3 py-2 text-sm text-muted">
+      Getting {{ action.name }} ready…
+    </p>
 
-    <div v-else class="max-h-[40%] shrink-0 overflow-y-auto p-1.5 space-y-0.5 border-b border-default">
+    <p v-if="!currentPrRuns.length && !preparing.length" class="p-3 text-sm text-muted">No runs on this PR yet.</p>
+
+    <div
+      v-if="currentPrRuns.length"
+      class="max-h-[40%] shrink-0 overflow-y-auto p-1.5 space-y-0.5 border-b border-default"
+    >
       <ActionsRunCard
         v-for="run in currentPrRuns"
         :key="run.id"
