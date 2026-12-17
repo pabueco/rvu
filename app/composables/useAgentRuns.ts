@@ -3,12 +3,7 @@ import { isRunning } from '@core/actions/run'
 import type { McpTool } from '@core/agents/mcp'
 import type { CodeVersion, Version } from '@core/agents/references'
 import type { PullRequest } from '@core/domain/types'
-import {
-  agentSnapshot,
-  agentWorktreePrepare,
-  agentWorktreeRemove,
-  agentWorktreesList,
-} from '~/platform/agents'
+import { agentSnapshot, agentWorktreePrepare, agentWorktreeRemove, agentWorktreesList } from '~/platform/agents'
 import { runCancel, type RunEnded } from '~/platform/runs'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'

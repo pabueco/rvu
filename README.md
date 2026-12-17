@@ -172,7 +172,7 @@ An agent is a set of shell commands in **Settings > Agents**, with examples for 
 | --- | --- |
 | Start, in the background | Questions and prompts in the background |
 | Follow up | The next message to the same session |
-| Fork | Questions about a reported item, in a copy of the session that reported it |
+| Fork | Questions about a reported item, in a copy of the session that made its report |
 | Start, in a terminal | Prompts in a terminal |
 | Continue, in a terminal | Going on with a session in rvu or in your own terminal |
 

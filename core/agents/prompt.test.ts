@@ -79,10 +79,10 @@ describe('questionPrompt', () => {
     const prompt = questionPrompt({ ...input, forked: true })
     const [opening] = prompt.split('\n\n')
 
-    expect(opening).toContain('You reported an item earlier in this session')
+    expect(opening).toContain('This session reported on pull request')
     expect(opening).toContain('Change nothing, whatever you were told before')
     expect(opening).toContain('pull request #7 in o/r, "Add plans"')
-    expect(questionPrompt(input)).not.toContain('earlier in this session')
+    expect(questionPrompt(input)).not.toContain('This session reported')
   })
 
   it('a fork is told its folder is the one it worked in, which may have changed since', () => {
@@ -143,7 +143,9 @@ describe('followUpPrompt', () => {
   })
 
   it("names this run's head and base, which may have moved since the session began", () => {
-    expect(followUpPrompt(followUp).split('\n').at(-1)).toBe('HEAD is now h2 and BASE b2.')
+    expect(followUpPrompt(followUp).split('\n').at(-1)).toBe(
+      'HEAD is now h2 and BASE b2. `git diff b2 h2` shows what the PR changes.',
+    )
   })
 })
 

@@ -76,7 +76,7 @@ const groups: FieldGroup[] = [
       {
         key: 'fork',
         label: 'Fork · optional',
-        help: 'Asks about an item of a report, in a copy of the session that reported it. Without it, a new session starts with the item’s text.',
+        help: 'Asks about an item of a report, in a copy of the session that made the report. Without it, a new session starts with the item’s text.',
         variables: forkVariables,
         filledIn: undefined,
         rows: 3,

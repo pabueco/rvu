@@ -154,7 +154,7 @@ export type RunPlan =
   | { kind: 'start'; command: string; sessionId: string; earlier: EarlierMessages }
   | { kind: 'fork'; command: string; sessionId: string; forkedFrom: string; earlier: EarlierMessages }
 
-/** The session that reported an item, which a chat about it forks. */
+/** The session that made a report, which a chat about one of its items forks. */
 export interface SessionOrigin {
   agentId: string
   sessionId: string
@@ -215,7 +215,7 @@ export function planRun(
   turnId: string,
   agent: Agent,
   run: { folder: string; newSessionId: string },
-  /** The session that reported the item, for a chat about one. */
+  /** The session that made the item's report, for a chat about one. */
   origin: SessionOrigin | null,
 ): RunPlan {
   const session = usableSession(conversation, turnId, agent, origin)

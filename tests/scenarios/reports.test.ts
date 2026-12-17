@@ -259,11 +259,12 @@ describe("the user's answers", () => {
     expect(app.items(1)).toMatchObject([{ answer: { kind: 'dismiss', note: 'On purpose' } }])
   })
 
-  it("an agent's change keeps the user's answer and note", async () => {
-    const { app, runId } = await openReported()
+  it("another agent's change keeps the user's answer and note", async () => {
+    const { app } = await openReported()
     await app.answerItem(1, 'i1', 'agree', 'But keep it short')
+    const other = await start(app)
 
-    await report(app, runId, 'report_item', { id: 'i1', title: 'Two tabs stay logged in' })
+    await report(app, other, 'report_item', { id: 'i1', title: 'Two tabs stay logged in' })
 
     expect(app.items(1)).toMatchObject([
       { title: 'Two tabs stay logged in', answer: { kind: 'agree', note: 'But keep it short' } },

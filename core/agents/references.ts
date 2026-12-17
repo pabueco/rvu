@@ -118,8 +118,8 @@ function parseReference(fields: Record<string, unknown>, name: string): Referenc
 
 function parseLines(path: string, fields: Record<string, unknown>, name: string): Reference {
   const { start } = fields
-  const end = fields.end ?? start
-  const at = fields.at ?? 'head'
+  const end = isGiven(fields.end) ? fields.end : start
+  const at = isGiven(fields.at) ? fields.at : 'head'
   if (!isLineNumber(start)) throw new Error(`${name}.start must be a line number from 1.`)
   if (!isLineNumber(end)) throw new Error(`${name}.end must be a line number from 1.`)
   if (at !== 'base' && at !== 'head') throw new Error(`${name}.at must be "base" or "head".`)
@@ -128,7 +128,7 @@ function parseLines(path: string, fields: Record<string, unknown>, name: string)
 }
 
 function isMarked(fields: Record<string, unknown>, name: string): boolean {
-  const mark = fields.show_here ?? false
+  const mark = isGiven(fields.show_here) ? fields.show_here : false
   if (typeof mark !== 'boolean') throw new Error(`${name}.show_here must be true or false.`)
 
   return mark

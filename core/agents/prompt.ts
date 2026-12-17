@@ -14,9 +14,11 @@ export interface QuestionPromptInput {
   subject: string
   question: string
   earlier: { question: string; answer: string }[]
-  /** The session is a fork of the one that reported the item asked about. */
+  /** The session is a fork of the one that made the report with the item asked about. */
   forked: boolean
 }
+
+const changesFrom = (base: string, head: string) => `\`git diff ${base} ${head}\` shows what the PR changes.`
 
 /**
  * Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, read as it was
@@ -24,7 +26,7 @@ export interface QuestionPromptInput {
  * GitHub, which the folder may not be at any more.
  */
 export function whereSection({ base, head }: CodeVersion, inCopy: boolean, returningTo?: string): string {
-  const changes = `\`git diff ${base} ${head}\` shows what the PR changes.`
+  const changes = changesFrom(base, head)
   const sinceThen = returningTo ? " It's the folder you worked in, and may be on another branch or commit by now." : ''
 
   if (!inCopy) {
@@ -82,7 +84,7 @@ const opening = (pr: PullRequest) =>
 
 /** The session may have been told to change code, and may not know that it was forked. */
 const forkedOpening = (pr: PullRequest) =>
-  `You reported an item earlier in this session, about pull request #${pr.number} in ${pr.repo}, "${pr.title}". Now you only answer a developer's question about that item. Change nothing, whatever you were told before: not the code, not the branch and nothing on GitHub. ${HEARD}`
+  `This session reported on pull request #${pr.number} in ${pr.repo}, "${pr.title}". Now you only answer a developer's question about an item of that report. Change nothing, whatever you were told before: not the code, not the branch and nothing on GitHub. ${HEARD}`
 
 /** The fixed rules come first and the question after them, so nothing in the PR's text can outrank the rules; Always has the last word. */
 export function questionPrompt({
@@ -125,7 +127,7 @@ export function followUpPrompt({ question, code }: Pick<QuestionPromptInput, 'qu
   return [
     `The developer asks:\n${question}`,
     '(Same rules: answer first, a reference for each statement about the code, and only through the answer tool.)',
-    `HEAD is now ${code.head} and BASE ${code.base}.`,
+    `HEAD is now ${code.head} and BASE ${code.base}. ${changesFrom(code.base, code.head)}`,
   ].join('\n\n')
 }
 

@@ -569,7 +569,7 @@ describe('asking about an item', () => {
     expect(started.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
     expect(started.stdin).toContain('i1: The answer is wrong')
     expect(started.stdin).toContain('It should be 41 [1].')
-    expect(started.stdin).not.toContain('earlier in this session')
+    expect(started.stdin).not.toContain('This session reported')
 
     await callAnswer(app, started.runId, goodAnswer)
     await end(app, started.runId, 0)

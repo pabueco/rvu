@@ -23,6 +23,12 @@ describe('parseReferences', () => {
     expect(parseReferences(undefined)).toEqual([])
   })
 
+  it('takes an empty text for left out', () => {
+    expect(parseReferences([{ path: 'a.ts', start: 3, end: '', at: '', show_here: '' }])).toStrictEqual([
+      { kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3 },
+    ])
+  })
+
   it('reads a mark, and leaves out one that says no', () => {
     const asked = [
       { path: 'a.ts', start: 3, show_here: true },
