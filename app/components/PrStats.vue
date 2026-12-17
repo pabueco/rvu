@@ -4,7 +4,7 @@ import { plural } from '@core/domain/words'
 
 const props = defineProps<{
   stats: PullRequest['stats']
-  /** For one file, whose count would always say 1. */
+  /** For one file, whose count would always say 1, or where there's little room. */
   hideFiles?: boolean
 }>()
 

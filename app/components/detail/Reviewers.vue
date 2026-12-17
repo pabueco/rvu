@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { reviewLabel, reviewStatus, type ReviewStatus } from '@core/domain/prStatus'
+import { reviewLabel, reviewStatus } from '@core/domain/prStatus'
 import { reviewers } from '@core/domain/reviewers'
 import type { PullSnapshot } from '@core/domain/types'
-import { REVIEW_BADGES, type Badge } from '~/lib/badges'
+import { reviewStatusBadge } from '~/lib/badges'
 
 // The review status, with who reviews on hover. For the PR's author it's a button that
 // opens the picker, like the state beside it. One control, so a status is never
@@ -13,13 +13,6 @@ const { currentPr } = useWorkspace()
 const { reviewBots } = usePreferences()
 const commands = usePrCommands()
 
-const BADGES = {
-  approved: REVIEW_BADGES.approved,
-  changes_requested: REVIEW_BADGES.changes_requested,
-  review_required: { icon: 'i-lucide-eye', color: 'warning' },
-  review_requested: { icon: 'i-lucide-eye', color: 'neutral' },
-} as const satisfies Record<ReviewStatus, Pick<Badge, 'icon' | 'color'>>
-const ONLY_COMMENTS = REVIEW_BADGES.commented
 const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', text: 'text-muted' } as const
 
 const list = computed(() => reviewers(props.snapshot, reviewBots.value))
@@ -27,7 +20,7 @@ const status = computed(() => reviewStatus(props.snapshot, reviewBots.value))
 const label = computed(() => reviewLabel(status.value, list.value.people))
 const badge = computed(() => {
   if (!label.value) return { ...NO_REVIEWERS, label: 'No reviewers' }
-  const { icon, color } = status.value ? BADGES[status.value] : ONLY_COMMENTS
+  const { icon, color } = reviewStatusBadge(status.value)
   return { icon, color, label: label.value, text: undefined }
 })
 </script>

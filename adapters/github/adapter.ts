@@ -6,6 +6,7 @@ import type { PrStateChange } from '../../core/domain/prStatus'
 import type {
   CheckDetail,
   CommentPlace,
+  Commit,
   DiffSide,
   MessageRemote,
   NewCommentAnchor,
@@ -33,6 +34,7 @@ import {
   labelColor,
   mapActivity,
   mapCheckDetail,
+  mapCommit,
   mapPull,
   mapPullFile,
   mapPullRequest,
@@ -44,6 +46,7 @@ import {
   type RawActivity,
   type RawCheckContext,
   type RawCheckDetail,
+  type RawCommit,
   type RawConnection,
   type RawPull,
   type RawPullFile,
@@ -65,6 +68,7 @@ import {
   SUBMIT_REVIEW,
   CHECK_DETAILS,
   CLOSE_PULL,
+  COMMIT,
   CONVERT_PULL_TO_DRAFT,
   DELETE_ISSUE_COMMENT,
   DELETE_REVIEW_COMMENT,
@@ -76,6 +80,7 @@ import {
   MORE_REVIEWS,
   MORE_THREAD_COMMENTS,
   MORE_THREADS,
+  PULL_BY_NUMBER,
   PULL_SIGNALS,
   PULLS_BY_ID,
   PULLS_SIGNALS,
@@ -340,6 +345,33 @@ export class GitHubAdapter implements HostAdapter {
       snapshots.push(mapPull(raw))
     }
     return snapshots
+  }
+
+  async fetchPull(repo: string, number: number): Promise<PullSnapshot | null> {
+    const [owner, name] = repo.split('/')
+    const { repository } = await this.graphql<{ repository: { pullRequest: RawPull | null } | null }>(PULL_BY_NUMBER, {
+      owner,
+      name,
+      number,
+    })
+    const raw = repository?.pullRequest
+    if (!raw) return null
+
+    await this.completePull(raw)
+    return mapPull(raw)
+  }
+
+  async fetchCommit(repo: string, sha: string): Promise<Commit | null> {
+    // A tree or a tag comes back as an empty object.
+    type Raw = RawCommit | { oid?: undefined }
+    const [owner, name] = repo.split('/')
+    const { repository } = await this.graphql<{ repository: { object: Raw | null } | null }>(COMMIT, {
+      owner,
+      name,
+      sha,
+    })
+    const raw = repository?.object
+    return raw?.oid ? mapCommit(raw) : null
   }
 
   async findPullsByBranch(repo: string, branches: string[]): Promise<PullRequest[]> {

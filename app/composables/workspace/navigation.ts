@@ -298,6 +298,13 @@ export function openPr(prKey: string) {
   select({ kind: 'pr', prKey })
 }
 
+/** Opens a thread at one message in PR view, or the PR itself when the thread is gone. */
+export function openThreadAt(prKey: string, threadKey: string, messageId: string | undefined) {
+  const view = findThread(threadKey)
+  if (view) void openInPrView(view, { messageId })
+  else openPr(prKey)
+}
+
 /** A stack's page, named by its top PR whichever member is given. It starts on PRs. */
 export function openStack(prKey: string) {
   const stack = stackContaining(prKey)

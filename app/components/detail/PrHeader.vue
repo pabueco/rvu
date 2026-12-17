@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { agoText } from '@core/domain/preview'
 import { PR_STATE_LABELS, prState } from '@core/domain/prStatus'
-import { PR_STATE_BADGES } from '~/lib/badges'
+import { CONFLICTS_BADGE, PR_STATE_BADGES } from '~/lib/badges'
 
 const { currentPr, currentSnapshot: snapshot, selection } = useWorkspace()
 const commands = usePrCommands()
@@ -27,14 +27,11 @@ const inFolder = computed(() => selection.value.kind === 'folder')
       <!-- The buttons sit beside the facts and the title together, so they don't push the facts line down from the bar. -->
       <div class="flex items-center gap-3">
         <div class="min-w-0 flex-1">
-          <!-- One line: what doesn't fit wraps out of sight, last items first. -->
-          <p
-            class="meta flex h-4 min-w-0 flex-wrap overflow-hidden text-xs leading-4 whitespace-nowrap text-muted *:min-w-0 *:truncate *:select-text"
-          >
+          <MetaLine class="*:select-text">
             <span v-if="currentPr.author">@{{ currentPr.author.login }}</span>
             <PrStats :stats="currentPr.stats" />
             <span v-if="updatedAt" :title="new Date(updatedAt).toLocaleString()">{{ updatedAgo }}</span>
-          </p>
+          </MetaLine>
 
           <!-- One per PR, so a save that's still going when another PR opens can't show here. -->
           <DetailPrTitle :key="currentPr.key" />
@@ -92,9 +89,9 @@ const inFolder = computed(() => selection.value.kind === 'folder')
         <UBadge
           v-if="conflicting"
           variant="soft"
-          color="error"
-          icon="i-lucide-git-merge-conflict"
-          label="Conflicts"
+          :icon="CONFLICTS_BADGE.icon"
+          :color="CONFLICTS_BADGE.color"
+          :label="CONFLICTS_BADGE.label"
           class="shrink-0 gap-1.5 px-2.5 py-1.5"
         />
 
@@ -111,11 +108,3 @@ const inFolder = computed(() => selection.value.kind === 'folder')
     </header>
   </div>
 </template>
-
-<style scoped>
-.meta > * + *::before {
-  content: '·';
-  margin-inline: 0.375rem;
-  color: var(--ui-text-dimmed);
-}
-</style>

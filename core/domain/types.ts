@@ -73,6 +73,19 @@ export interface DiffStats {
   changedFiles: number
 }
 
+export interface Commit {
+  sha: string
+  headline: string
+  /** The message after its headline. */
+  body: string
+  at: string
+  /** Null when the commit's email belongs to no account. `authorName` is always there. */
+  author: Actor | null
+  authorName: string
+  /** Null when GitHub can't count the files. */
+  stats: DiffStats | null
+}
+
 /** A branch in the local checkout. Details are null when `git` couldn't supply them. */
 export interface LocalBranch {
   name: string

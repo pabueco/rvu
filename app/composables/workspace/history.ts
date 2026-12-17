@@ -6,6 +6,7 @@ import { clipChanges } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import type { History } from '@core/views/threadChanges'
+import { remembered } from '~/lib/remembered'
 import {
   gitDiff,
   gitFetchCommits,
@@ -20,23 +21,13 @@ import { usePreferences } from '../usePreferences'
 
 export const NO_CHECKOUT = 'No local checkout set for this repo'
 
-// Reads by checkout and what was asked. A read that failed is forgotten, so asking again tries again.
+// Reads by checkout and what was asked.
 const available = new Map<string, Promise<boolean>>()
 const mergeBases = new Map<string, Promise<string>>()
 const commitLists = new Map<string, Promise<string[]>>()
 const diffs = new Map<string, Promise<FileChange[]>>()
 // Only files that were read: git says nothing for a file that isn't there and for one it couldn't read alike.
 const fileTexts = new Map<string, string>()
-
-function remembered<T>(cache: Map<string, Promise<T>>, key: string, read: () => Promise<T>): Promise<T> {
-  const known = cache.get(key)
-  if (known) return known
-
-  const result = read()
-  cache.set(key, result)
-  result.catch(() => cache.delete(key))
-  return result
-}
 
 const short = (commit: string) => commit.slice(0, 7)
 

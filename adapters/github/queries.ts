@@ -59,6 +59,17 @@ export const PULLS_BY_ID = `query($ids: [ID!]!) {
   nodes(ids: $ids) { ... on PullRequest { ${PULL_FIELDS} } }
 }`
 
+export const PULL_BY_NUMBER = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) { ${PULL_FIELDS} } }
+}`
+
+export const COMMIT = `query($owner: String!, $name: String!, $sha: String!) {
+  repository(owner: $owner, name: $name) { object(expression: $sha) { ... on Commit {
+    oid messageHeadline messageBody committedDate additions deletions changedFilesIfAvailable
+    author { name user { login } }
+  } } }
+}`
+
 /**
  * Each branch's closed and merged PRs, newest first, under the alias `b<index>`, without
  * their conversations. Branch names are variables, never put into the query's text.

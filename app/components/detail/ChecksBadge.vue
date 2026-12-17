@@ -1,22 +1,14 @@
 <script setup lang="ts">
 import { checksLabel } from '@core/domain/prStatus'
-import type { CheckKind, CheckSummary } from '@core/domain/types'
-import { CHECK_BADGES } from '~/lib/badges'
+import type { CheckSummary } from '@core/domain/types'
+import { checksBadge } from '~/lib/badges'
 
 const props = defineProps<{ checks: CheckSummary }>()
 
 const { currentPr } = useWorkspace()
 const commands = usePrCommands()
 
-const KINDS = {
-  success: 'passed',
-  failure: 'failed',
-  cancelled: 'cancelled',
-  pending: 'running',
-  waiting: 'waiting',
-} as const satisfies Record<CheckSummary['state'], CheckKind>
-
-const badge = computed(() => CHECK_BADGES[KINDS[props.checks.state]])
+const badge = computed(() => checksBadge(props.checks.state))
 </script>
 
 <template>

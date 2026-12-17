@@ -13,6 +13,7 @@ import {
   mapSignals,
   mapViewedFiles,
   type RawCheckContext,
+  type RawCommit,
   type RawPull,
   type RawRestPull,
   type RawThread,
@@ -1113,6 +1114,94 @@ describe('GitHubAdapter', () => {
     })
     expect(requests).toHaveLength(2)
     expect(requests[1]!.body).toContain('"after":"c1"')
+  })
+
+  describe('fetchPull', () => {
+    const answer = (data: unknown, errors?: unknown) => ({ body: JSON.stringify({ data, errors }) })
+    const variablesOf = (body: string | undefined) => (JSON.parse(body!) as { variables: unknown }).variables
+    const issueComment = (id: string) => ({
+      ...rawMessage,
+      id,
+      author: { login: 'anna', __typename: 'User' },
+      createdAt: '2026-01-01T10:00:00Z',
+      body: id,
+      bodyHTML: `<p>${id}</p>`,
+      url: `https://github.com/o/r/pull/7#issuecomment-${id}`,
+      isMinimized: false,
+      viewerCanDelete: false,
+    })
+
+    it('reads a whole pr by its number', async () => {
+      const { adapter, requests } = adapterWith(() => answer({ repository: { pullRequest: rawPull() } }))
+      expect(await adapter.fetchPull('o/r', 7)).toEqual(mapPull(rawPull()))
+      expect(variablesOf(requests[0]!.body)).toEqual({ owner: 'o', name: 'r', number: 7 })
+    })
+
+    it('reads the rest of a long conversation', async () => {
+      const firstPage = { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [issueComment('1')] }
+      const secondPage = { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [issueComment('2')] }
+      const pages = [
+        { repository: { pullRequest: rawPull({ comments: firstPage }) } },
+        { node: { comments: secondPage } },
+      ]
+      let page = 0
+      const { adapter, requests } = adapterWith(() => answer(pages[page++]))
+
+      const snapshot = await adapter.fetchPull('o/r', 7)
+      expect(snapshot!.events.filter(e => e.kind === 'comment').map(e => e.id)).toEqual(['1', '2'])
+      expect(requests).toHaveLength(2)
+    })
+
+    it('has no pr when the repo is private', async () => {
+      const { adapter } = adapterWith(() =>
+        answer({ repository: null }, [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository' }]),
+      )
+      expect(await adapter.fetchPull('o/r', 7)).toBeNull()
+    })
+  })
+
+  describe('fetchCommit', () => {
+    const rawCommit: RawCommit = {
+      oid: 'abc1234def',
+      messageHeadline: 'Cap exports',
+      messageBody: 'At 10 a minute.',
+      committedDate: '2026-01-01T00:00:00Z',
+      additions: 4,
+      deletions: 2,
+      changedFilesIfAvailable: 3,
+      author: { name: 'Anna', user: { login: 'anna' } },
+    }
+    const answerWith = (object: unknown) =>
+      adapterWith(() => ({ body: JSON.stringify({ data: { repository: { object } } }) }))
+
+    it('reads a commit', async () => {
+      const { adapter, requests } = answerWith(rawCommit)
+      expect(await adapter.fetchCommit('o/r', 'abc1234')).toEqual({
+        sha: 'abc1234def',
+        headline: 'Cap exports',
+        body: 'At 10 a minute.',
+        at: '2026-01-01T00:00:00Z',
+        author: { login: 'anna', kind: 'user' },
+        authorName: 'Anna',
+        stats: { additions: 4, deletions: 2, changedFiles: 3 },
+      })
+      expect(JSON.parse(requests[0]!.body!)).toMatchObject({ variables: { owner: 'o', name: 'r', sha: 'abc1234' } })
+    })
+
+    it('a commit by someone without an account keeps their name', async () => {
+      const { adapter } = answerWith({ ...rawCommit, author: { name: 'Ann', user: null } })
+      expect(await adapter.fetchCommit('o/r', 'abc1234')).toMatchObject({ author: null, authorName: 'Ann' })
+    })
+
+    it("has no stats when github can't count the files", async () => {
+      const { adapter } = answerWith({ ...rawCommit, changedFilesIfAvailable: null })
+      expect(await adapter.fetchCommit('o/r', 'abc1234')).toMatchObject({ stats: null })
+    })
+
+    it.each([[null], [{}]])('has no commit when the sha is something else (%j)', async object => {
+      const { adapter } = answerWith(object)
+      expect(await adapter.fetchCommit('o/r', 'abc1234')).toBeNull()
+    })
   })
 
   it("reads check details by run, skipping what isn't there, up to what one query takes", async () => {

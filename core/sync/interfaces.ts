@@ -7,6 +7,7 @@ import type { PrStateChange } from '../domain/prStatus'
 import type { StateOverride } from '../domain/threadState'
 import type {
   CheckDetail,
+  Commit,
   MessageRemote,
   NewCommentAnchor,
   PrSignals,
@@ -77,6 +78,10 @@ export interface HostAdapter {
   listInvolvedRepos(login: string): Promise<RepoSuggestion[]>
   /** Full threads and events. Missing or deleted PRs are left out of the result. */
   fetchPulls(repo: string, nodeIds: string[]): Promise<PullSnapshot[]>
+  /** One PR with its threads and events, by its number, or null if it's gone or private. It comes without signals. */
+  fetchPull(repo: string, number: number): Promise<PullSnapshot | null>
+  /** One commit, by its full or short SHA, or null if the repo doesn't have it. */
+  fetchCommit(repo: string, sha: string): Promise<Commit | null>
   /**
    * The newest closed or merged PR of each branch, from this repo rather than a fork,
    * without its conversation. Branches without one are left out. Open PRs come with
