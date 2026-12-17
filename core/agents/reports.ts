@@ -23,10 +23,11 @@ export interface Report extends ReportFields {
   readAt: string | null
 }
 
+/** `note` is always the user's, also when an agent did what they agreed with. */
 export type ItemAnswer =
   | { kind: 'agree' | 'dismiss'; note: string; at: string }
-  /** `by` is the agent that marked it, or null for the user. */
-  | { kind: 'done'; note: string; at: string; by: string | null }
+  /** `by` is the agent that marked it, with what it says happened, or null for the user. */
+  | { kind: 'done'; note: string; at: string; by: { name: string; note: string } | null }
 
 export interface ItemFields {
   title: string
@@ -103,27 +104,20 @@ export const awaitsYou = (item: Item): boolean => item.needsYou && item.answer =
 /** It's done or dismissed. */
 export const isSettled = ({ answer }: Item): boolean => answer?.kind === 'done' || answer?.kind === 'dismiss'
 
-/** The user's answer, as opposed to an agent's word that it's done. */
-export function ownAnswer({ answer }: Item): ItemAnswer | null {
-  return answer?.kind === 'done' && answer.by !== null ? null : answer
-}
+/** What the user wrote with the answer. */
+export const noteOf = ({ answer }: Item): string => answer?.note ?? ''
 
-/** What the user wrote with their answer. An agent's note isn't theirs. */
-export const ownNote = (item: Item): string => ownAnswer(item)?.note ?? ''
-
-/** The same answer again takes it back. Another one keeps the user's own note. */
+/** The same answer again takes it back. Another one keeps the note. */
 export function toggleAnswer(item: Item, kind: ItemAnswer['kind'], at: string): Item {
   if (item.answer?.kind === kind) return { ...item, answer: null }
 
-  const note = ownNote(item)
+  const note = noteOf(item)
   return { ...item, answer: kind === 'done' ? { kind, note, at, by: null } : { kind, note, at } }
 }
 
-/** Sets the note of the user's answer. Without one there's nothing to note, and an agent's note stays its own. */
+/** Sets the user's note. An item without an answer has none. */
 export function withNote(item: Item, note: string): Item {
-  const answer = ownAnswer(item)
-
-  return answer ? { ...item, answer: { ...answer, note } } : item
+  return item.answer ? { ...item, answer: { ...item.answer, note } } : item
 }
 
 /** A comment drafted from it agrees with it too, unless it isn't answered as it was `before` drafting. */
@@ -133,18 +127,19 @@ export function withDraft(item: Item, { threadKey, createdAt }: DraftRef, before
   return { ...(agrees ? toggleAnswer(item, 'agree', at) : item), draft: { threadKey, createdAt } }
 }
 
-/** An agent's word that it's done. What the user marked done themselves stays theirs. */
+/** An agent's word that it's done, which keeps the user's note. What the user marked done themselves stays theirs. */
 export function markDone(
   item: Item,
   by: { name: string; note: string; at: string },
 ): { ok: true; item: Item } | { ok: false; error: string } {
-  const answer = ownAnswer(item)
+  const { answer } = item
   if (answer?.kind === 'dismiss') {
     return { ok: false, error: `The developer dismissed ${item.key}. Leave it as it is.` }
   }
-  if (answer?.kind === 'done') return { ok: true, item }
+  if (answer?.kind === 'done' && answer.by === null) return { ok: true, item }
 
-  return { ok: true, item: { ...item, answer: { kind: 'done', note: by.note, at: by.at, by: by.name } } }
+  const { name, note, at } = by
+  return { ok: true, item: { ...item, answer: { kind: 'done', note: noteOf(item), at, by: { name, note } } } }
 }
 
 export const isIn = (item: Item, { prKey, key }: Report): boolean => item.prKey === prKey && item.reportKey === key

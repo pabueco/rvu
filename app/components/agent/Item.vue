@@ -29,14 +29,14 @@ const changedSince = computed(() => {
   return `${by ?? 'Someone'} pushed ${shortSha(head)} ${agoText(at, now.value)}`
 })
 
-/** An agent's word that it's done. The user's own answer is under the Ask box, with its note. */
+/** An agent's word that it's done. The user's own answer and note are under the Ask box. */
 const doneByAgent = computed(() => {
   const { answer } = props.item
   if (answer?.kind !== 'done' || answer.by === null) return null
 
   return {
-    title: `Done by ${answer.by}`,
-    noteHtml: answer.note ? renderLocally(answer.note) : null,
+    title: `Done by ${answer.by.name}`,
+    noteHtml: answer.by.note ? renderLocally(answer.by.note) : null,
     badge: ITEM_ANSWER_BADGES.done,
   }
 })

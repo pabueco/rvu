@@ -137,7 +137,7 @@ describe('reportsText', () => {
     const at = '2026-12-12T11:00:00Z'
     const items = [
       item({ key: 'i1', answer: { kind: 'dismiss', note: 'On purpose', at } }),
-      item({ key: 'i2', answer: { kind: 'done', note: 'Fixed', at, by: 'Codex' } }),
+      item({ key: 'i2', answer: { kind: 'done', note: 'With a test', at, by: { name: 'Codex', note: 'Fixed' } } }),
       item({ key: 'i3', answer: { kind: 'done', note: '', at, by: null } }),
     ]
 
@@ -145,7 +145,7 @@ describe('reportsText', () => {
       {
         items: [
           { id: 'i1', answer: { kind: 'dismiss', note: 'On purpose', by: 'the developer' } },
-          { id: 'i2', answer: { kind: 'done', note: 'Fixed', by: 'Codex' } },
+          { id: 'i2', answer: { kind: 'done', note: 'Fixed', by: 'Codex', developer_note: 'With a test' } },
           { id: 'i3', answer: { kind: 'done', note: '', by: 'the developer' } },
         ],
       },

@@ -100,7 +100,7 @@ function answerText(answer: ItemAnswer): string {
     case 'dismiss':
       return 'Dismissed'
     case 'done':
-      return answer.by === null ? 'Done' : `Done by ${answer.by}`
+      return answer.by === null ? 'Done' : `Done by ${answer.by.name}`
   }
 }
 

@@ -19,7 +19,7 @@ export const Agreed = meta.story({ args: { item: items.agreed } })
 
 export const Dismissed = meta.story({ args: { item: items.dismissed } })
 
-/** The agent's note isn't the user's to change, so there's no field. */
+/** The note is still the user's. What the agent says is above, with the item. */
 export const DoneByAnAgent = meta.story({ args: { item: items.doneByAgent } })
 
 export const Drafted = meta.story({

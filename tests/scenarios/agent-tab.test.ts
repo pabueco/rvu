@@ -199,7 +199,7 @@ describe('answering an item', () => {
 
     await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
 
-    expect(item1(app).answer).toMatchObject({ kind: 'done', by: 'Claude Code' })
+    expect(item1(app).answer).toMatchObject({ kind: 'done', by: { name: 'Claude Code' } })
     expect(app.agentSelection()).toBe('i1')
     expect(app.agentList()).toEqual(['r1', 'i1'])
   })
@@ -745,7 +745,7 @@ describe('the note', () => {
     })
   }
 
-  it('stays in its field, unsaved, when an agent marks the item done meanwhile', async () => {
+  it('goes on being typed when an agent marks the item done meanwhile', async () => {
     const noted = { ...agreed, note: 'Only the last page' }
     const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: noted })] }])
     const answers = await mountAnswers(app)
@@ -754,25 +754,14 @@ describe('the note', () => {
 
     await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
     await answers.setProps({ item: item1(app) })
-    expect(answers.get('textarea').element.value).toBe('Only the last page, with a test')
-
-    await app.answerItem(1, 'i1', 'agree')
-    await answers.setProps({ item: item1(app) })
     await answers.get('textarea').trigger('blur')
     await app.settle()
-    expect(item1(app).answer).toMatchObject({ kind: 'agree', note: 'Only the last page, with a test' })
-    answers.unmount()
-  })
 
-  it('has no field left when the agent marks it done and nothing was being typed', async () => {
-    const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: { ...agreed, note: 'Yes' } })] }])
-    const answers = await mountAnswers(app)
-    await app.runAction('address', 1, { fresh: true })
-
-    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
-    await answers.setProps({ item: item1(app) })
-
-    expect(answers.find('textarea').exists()).toBe(false)
+    expect(item1(app).answer).toMatchObject({
+      kind: 'done',
+      note: 'Only the last page, with a test',
+      by: { note: 'Fixed.' },
+    })
     answers.unmount()
   })
 

@@ -26,7 +26,7 @@ function threadView(
 
 const agreed: Item['answer'] = { kind: 'agree', note: '', at: 't' }
 const dismissed: Item['answer'] = { kind: 'dismiss', note: '', at: 't' }
-const doneByAgent: Item['answer'] = { kind: 'done', note: '', at: 't', by: 'Claude Code' }
+const doneByAgent: Item['answer'] = { kind: 'done', note: '', at: 't', by: { name: 'Claude Code', note: '' } }
 
 describe('itemId', () => {
   it('tells a comment from an item with the same key', () => {

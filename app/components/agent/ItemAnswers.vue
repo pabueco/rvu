@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { commentTarget } from '@core/agents/itemText'
-import { awaitsYou, ownAnswer, ownNote, type Item, type ItemAnswer } from '@core/agents/reports'
+import { awaitsYou, noteOf, type Item, type ItemAnswer } from '@core/agents/reports'
 import { DRAFT_BADGES, ITEM_ANSWER_BADGES } from '~/lib/badges'
 import type { ShortcutId } from '~/lib/shortcuts'
 
@@ -44,18 +44,15 @@ const comment = computed(() => {
   return { label: 'Comment on the PR', icon: 'i-lucide-message-square-plus', color }
 })
 
-const note = ref(ownNote(props.item))
-const hasUnsavedNote = computed(() => note.value.trim() !== ownNote(props.item))
-// What's being typed stays, as an agent can mark the item done meanwhile.
+const note = ref(noteOf(props.item))
 watch(
-  () => ownNote(props.item),
-  (stored, before) => {
-    if (note.value.trim() === before) note.value = stored
-  },
+  () => noteOf(props.item),
+  stored => (note.value = stored),
 )
 
 function saveNote() {
-  if (hasUnsavedNote.value) void attempt(() => setNote(props.item, note.value.trim()))
+  const typed = note.value.trim()
+  if (typed !== noteOf(props.item)) void attempt(() => setNote(props.item, typed))
 }
 // Leaving the item takes the field away before it loses the focus.
 onBeforeUnmount(saveNote)
@@ -90,7 +87,7 @@ onBeforeUnmount(saveNote)
     </div>
 
     <UTextarea
-      v-if="ownAnswer(item) || hasUnsavedNote"
+      v-if="item.answer"
       v-model="note"
       :rows="1"
       autoresize

@@ -8,7 +8,7 @@ import type { CommentPlace } from '../domain/types'
 import { shortSha } from '../domain/words'
 import { answerForGitHub, type GitHubNames } from './answer'
 import { placeOfLines, type CodeLines, type LinesCode, type LinesOrFile, type Reference } from './references'
-import { ownNote, type Item } from './reports'
+import { noteOf, type Item } from './reports'
 
 function fencedCode(code: LinesCode, { start, end }: CodeLines): string {
   if (code.kind === 'diff') return fenced(code.hunk, 'diff')
@@ -48,7 +48,7 @@ export function itemForAgent(
 ): string {
   // The checkout may have moved on since. A snapshot's commit would tell the agent nothing.
   const readAt = item.code && !item.code.snapshot ? `, read at ${shortSha(item.code.head)}` : ''
-  const note = ownNote(item)
+  const note = noteOf(item)
 
   return [
     `${item.key}: ${item.title} (PR #${pr.number}${readAt})`,

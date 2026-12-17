@@ -165,7 +165,9 @@ describe('itemDetail', () => {
   })
 
   it('says only how it was settled, and by whom if not the user', () => {
-    expect(itemDetail({ ...bug, answer: { ...done, by: 'Claude Code' } }, noThread)).toBe('Done by Claude Code')
+    expect(itemDetail({ ...bug, answer: { ...done, by: { name: 'Claude Code', note: '' } } }, noThread)).toBe(
+      'Done by Claude Code',
+    )
     expect(itemDetail({ ...bug, answer: done }, noThread)).toBe('Done')
     expect(itemDetail({ ...bug, answer: dismissed }, noThread)).toBe('Dismissed')
   })

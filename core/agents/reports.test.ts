@@ -24,7 +24,12 @@ const later = { base: 'b1', head: 'h2', snapshot: false }
 
 const agreed = (note = ''): ItemAnswer => ({ kind: 'agree', note, at: AT })
 const dismissed: ItemAnswer = { kind: 'dismiss', note: '', at: AT }
-const doneByAgent: ItemAnswer = { kind: 'done', note: 'Fixed in 4f2a1c9', at: AT, by: 'Codex' }
+const doneByAgent: ItemAnswer = {
+  kind: 'done',
+  note: 'soon',
+  at: AT,
+  by: { name: 'Codex', note: 'Fixed in 4f2a1c9' },
+}
 
 describe('nextKey', () => {
   it('is one past the highest number', () => {
@@ -117,19 +122,19 @@ describe('toggleAnswer', () => {
     expect(toggleAnswer(item({ answer: doneByAgent }), 'done', AT).answer).toBeNull()
   })
 
-  it("doesn't take an agent's note for the user's", () => {
-    expect(toggleAnswer(item({ answer: doneByAgent }), 'dismiss', AT).answer).toEqual(dismissed)
+  it("keeps the user's note and not the agent's with another answer", () => {
+    expect(toggleAnswer(item({ answer: doneByAgent }), 'agree', AT).answer).toEqual(agreed('soon'))
   })
 })
 
 describe('withNote', () => {
-  it("sets the note of the user's answer", () => {
+  it("sets the user's note, and leaves an agent's as it is", () => {
     expect(withNote(item({ answer: agreed() }), 'soon').answer).toEqual(agreed('soon'))
+    expect(withNote(item({ answer: doneByAgent }), 'later').answer).toEqual({ ...doneByAgent, note: 'later' })
   })
 
-  it("leaves an item without an answer, and an agent's note, as they are", () => {
+  it('leaves an item without an answer as it is', () => {
     expect(withNote(item(), 'soon')).toEqual(item())
-    expect(withNote(item({ answer: doneByAgent }), 'soon').answer).toEqual(doneByAgent)
   })
 })
 
@@ -157,7 +162,7 @@ describe('withDraft', () => {
 describe('markDone', () => {
   const by = { name: 'Codex', note: 'Fixed in 4f2a1c9', at: AT }
 
-  it('replaces an agreement, and says who did it', () => {
+  it("replaces an agreement, keeps the user's note, and says who did it", () => {
     expect(markDone(item({ answer: agreed('soon') }), by)).toEqual({ ok: true, item: item({ answer: doneByAgent }) })
   })
 

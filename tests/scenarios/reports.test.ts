@@ -196,7 +196,7 @@ describe('reporting', () => {
     await report(app, runId, 'mark_done', { item: 'i1', note: 'Fixed' }, inSession('thread-1'))
 
     expect(app.reports(1)).toMatchObject([{ key: 'r1', actionName: count.name, agent: null }])
-    expect(app.items(1)).toMatchObject([{ key: 'i1', answer: { kind: 'done', by: count.name } }])
+    expect(app.items(1)).toMatchObject([{ key: 'i1', answer: { kind: 'done', by: { name: count.name } } }])
     expect(runOf(app, runId).agent).toBeNull()
   })
 
@@ -297,15 +297,19 @@ describe("the user's answers", () => {
     return { ...opened, runId }
   }
 
-  it('another agent marks an item done, with a note, and the item says who', async () => {
+  it('another agent marks an item done, with a note beside the viewer’s, and the item says who', async () => {
     const { app } = await openReported()
     await app.defineAgents([codex])
+    await app.answerItem(1, 'i1', 'agree', 'With a test')
     const other = await start(app)
 
     await report(app, other, 'mark_done', { item: 'i1', note: 'Every tab logs out now' })
 
     expect(app.items(1)).toMatchObject([
-      { key: 'i1', answer: { kind: 'done', note: 'Every tab logs out now', by: 'Codex' } },
+      {
+        key: 'i1',
+        answer: { kind: 'done', note: 'With a test', by: { name: 'Codex', note: 'Every tab logs out now' } },
+      },
     ])
     expect(runOf(app, other).reported).toBe(true)
   })

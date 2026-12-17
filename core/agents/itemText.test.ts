@@ -58,7 +58,7 @@ Rows go out with 200 before the query ends [1].
   })
 
   it("leaves out an agent's note, labels when there are none, and code that can't be read", () => {
-    const done = item({ answer: { kind: 'done', note: 'Fixed', at: '', by: 'Codex' } })
+    const done = item({ answer: { kind: 'done', note: '', at: '', by: { name: 'Codex', note: 'Fixed' } } })
 
     expect(itemForAgent(done, { number: 1 }, () => null)).toBe(
       'i1: Drops rows (PR #1, read at h1)\n\nThe last page is never sent [1].\n\n[1] `server/export.ts:20`',

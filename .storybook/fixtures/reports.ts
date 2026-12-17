@@ -127,7 +127,14 @@ export const items = {
       labels: ['Tests'],
       needsYou: true,
     },
-    { answer: { kind: 'done', note: 'Added a test with eleven exports.', at: minutesAgo(2), by: claude!.name } },
+    {
+      answer: {
+        kind: 'done',
+        note: 'One test is enough.',
+        at: minutesAgo(2),
+        by: { name: claude!.name, note: 'Added a test with eleven exports.' },
+      },
+    },
   ),
 
   onComment: itemOf(address, 'i7', {
