@@ -3,7 +3,7 @@ import type { FileChange } from '@core/domain/prFiles'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
 import type { SideLines } from '@core/domain/codeLocation'
 import { isCollapsed, settledOf } from '@core/views/commentCollapse'
-import { commentItems, type CommentItem } from '@core/views/diffComments'
+import { commentItems, drawnComments, type CommentItem } from '@core/views/diffComments'
 import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/lib/codeDisplay'
 import type { LineMark } from '~/lib/diffMarks'
 
@@ -36,33 +36,27 @@ const drafts = computed(() => {
 
   return newCommentsOn(pr.key, props.file.path).filter(draft => files.showsPlace(props.file.path, draft.anchor.place))
 })
-const items = computed(() => {
-  // Only drafts are placed by the head, and there are none without a PR.
-  const all = commentItems(files.threadsShownFor(props.file.path), drafts.value, props.pr?.headOid ?? '')
-  if (!props.newSideOnly) return all
-
-  const onOldSide = all.onLines.filter(item => item.lines.side === 'old')
-  return {
-    above: [...all.above, ...onOldSide.map((item): CommentItem => ({ ...item, lines: null }))],
-    onLines: all.onLines.filter(item => item.lines.side === 'new'),
-  }
-})
+const items = computed(() =>
+  commentItems(
+    { threads: files.threadsShownFor(props.file.path), items: [], drafts: drafts.value },
+    // Only drafts are placed by the head, and there are none without a PR.
+    { headOid: props.pr?.headOid ?? '', newSideOnly: props.newSideOnly },
+  ),
+)
 const itemOf = computed(
   () => new Map<string, CommentItem>([...items.value.above, ...items.value.onLines].map(item => [item.key, item])),
 )
 
 const anchors = shallowRef(new Map<string, HTMLElement>())
-/**
- * Items whose lines the diff didn't draw, such as lines only shown once expanded. They go
- * above the first hunk rather than nowhere.
- */
+/** Keys of what's on lines the diff didn't draw, such as lines only shown once expanded. */
 const undrawn = ref(new Set<string>())
 function onRendered(targets: Map<string, HTMLElement>) {
   anchors.value = targets
   undrawn.value = new Set(annotations.value.flatMap(({ key }) => (targets.has(key) ? [] : [key])))
 }
-const above = computed(() => [...items.value.above, ...items.value.onLines.filter(({ key }) => undrawn.value.has(key))])
-const atLines = computed(() => items.value.onLines.filter(({ key }) => !undrawn.value.has(key)))
+const drawn = computed(() => drawnComments(items.value.onLines, undrawn.value))
+const above = computed(() => [...items.value.above, ...drawn.value.above])
+const atLines = computed(() => drawn.value.atLines)
 /** The item at a key, as a list of none or one, for the slots that are given only a key. */
 function itemsAt(key: string): CommentItem[] {
   const item = itemOf.value.get(key)
@@ -184,10 +178,10 @@ function onComment(lines: SideLines) {
  */
 watch(
   [files.revealRequest, itemOf, anchors],
-  ([request, shown, drawn]) => {
+  ([request, shown, targets]) => {
     const item = request && shown.get(request.key)
     if (!item) return
-    const anchor = drawn.get(item.key)
+    const anchor = targets.get(item.key)
     if (item.lines && !anchor && !undrawn.value.has(item.key)) return
     if (anchor) showLines(item.key)
     else scrollTo(container.value)

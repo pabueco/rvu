@@ -1,4 +1,4 @@
-import { commentPlace, commentTarget, itemForGitHub, type CommentTarget } from '@core/agents/itemText'
+import { commentPlace, commentTarget, fileOfTarget, itemForGitHub, type CommentTarget } from '@core/agents/itemText'
 import type { CodeLines, LinesOrFile, Reference } from '@core/agents/references'
 import type { DraftRef, Item, Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
@@ -48,7 +48,10 @@ async function draftReply(threadKey: string, text: string): Promise<DraftRef> {
  */
 async function linesOnPr({ code, prKey }: Item, lines: CodeLines): Promise<LinesOrFile> {
   if (!code) return { kind: 'file', path: lines.path }
-  return code.snapshot ? followLines(prOf(prKey), lines, code) : { ...lines, kind: 'lines' }
+  if (!code.snapshot) return { ...lines, kind: 'lines' }
+
+  const pr = prOf(prKey)
+  return followLines(pr.repo, lines, code, () => commitsOf(pr))
 }
 
 /** The item as GitHub's readers can follow it: lines they don't have are only named by their file. */
@@ -60,16 +63,14 @@ async function itemOnPr(item: Item): Promise<Item> {
 }
 
 async function draftComment(item: Item, target: LinesOrFile, text: string): Promise<DraftRef> {
-  const { path } = target
-  const lines = target.kind === 'lines' ? target : null
   const pr = prOf(item.prKey)
   // What the item was read at, or the PR as it is now if GitHub doesn't have that.
   const commits = item.code && !item.code.snapshot ? item.code : await commitsOf(pr)
   const files = await changesIn(pr.repo, commits)
-  const file = files.find(file => file.path === path || (lines?.at === 'base' && file.previousPath === path))
-  if (!file) throw new Error(`This PR doesn’t change ${path}, so it can’t go there.`)
+  const file = fileOfTarget(target, files)
+  if (!file) throw new Error(`This PR doesn’t change ${target.path}, so it can’t go there.`)
 
-  const place = lines ? commentPlace(lines, file.patch) : ({ subject: 'file' } as const)
+  const place = target.kind === 'lines' ? commentPlace(target, file.patch) : ({ subject: 'file' } as const)
   const { drafts, startNewComment } = useDrafts()
   // At the head its lines are in: the draft goes out against it if the PR moved on.
   const key = await startNewComment(pr, file.path, place, text, commits.head)

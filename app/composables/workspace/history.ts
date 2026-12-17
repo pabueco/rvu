@@ -129,7 +129,7 @@ export function historyOf(repo: string): CheckoutHistory {
   return history
 }
 
-type Commits = Pick<CodeVersion, 'base' | 'head'>
+export type Commits = Pick<CodeVersion, 'base' | 'head'>
 
 /** Where the PR parts from its base, and its head, which is what GitHub's diff compares. They're fetched first. */
 export async function commitsOf({ repo, baseOid, headOid }: PullRequest): Promise<Commits> {
@@ -154,12 +154,16 @@ async function changedHunk(repo: string, code: Commits, { path, at, start, end }
   return patch ? clipChanges(patch, at === 'head' ? 'new' : 'old', start, end) : null
 }
 
-/** Where lines read at `then` are in the PR. Only their file if any was changed since, or when git can't say. */
-export async function followLines(pr: PullRequest, lines: CodeLines, then: Commits): Promise<LinesOrFile> {
+/** Where lines read at `then` are at the commits `now` gives. Only their file if any was changed since, or when git can't say. */
+export async function followLines(
+  repo: string,
+  lines: CodeLines,
+  then: Commits,
+  now: () => Promise<Commits>,
+): Promise<LinesOrFile> {
   try {
-    const now = await commitsOf(pr)
-    const [base, head] = [then[lines.at], now[lines.at]]
-    return linesAfter(lines, base === head ? [] : await changesIn(pr.repo, { base, head }))
+    const [base, head] = [then[lines.at], (await now())[lines.at]]
+    return linesAfter(lines, base === head ? [] : await changesIn(repo, { base, head }))
   } catch {
     // Offline, or the snapshot is gone, as nothing in git points at it.
     return { kind: 'file', path: lines.path }

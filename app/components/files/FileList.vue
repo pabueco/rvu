@@ -51,6 +51,8 @@ const filterName = computed(() => {
       return 'People'
     case 'bots':
       return 'Agents & bots'
+    case 'agent':
+      return 'Local agent'
   }
 })
 

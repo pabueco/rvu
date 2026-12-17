@@ -18,12 +18,16 @@ import {
   foldChoices,
   hiddenThreadCount,
   hideResolved,
+  itemCounts,
+  itemPaths,
+  itemsShownFor,
   revealRequest,
   setFold,
   showsPlace,
   threadCounts,
   threadsShownFor,
 } from './files/comments'
+import { followItemsOnScreen } from './files/items'
 import {
   checkContent,
   content,
@@ -320,8 +324,9 @@ function init() {
       const head = shownHead.value
       if (unchanged && head && picked?.opensGroup) openedForPick.value = new Set(openedForPick.value).add(head)
     })
-    // Git alone reads a stack's files, so they needn't wait for the services.
+    // Git alone reads a stack's files and follows items' lines, so neither has to wait for the services.
     loadStackFilesOnScreen()
+    followItemsOnScreen()
   })
   whenReady(async () => {
     await filesSourcePreference.load()
@@ -377,6 +382,8 @@ export function useFiles() {
     diffThreads,
     commentMenu,
     threadCounts,
+    itemCounts,
+    itemPaths,
     revealRequest,
     reveal,
     openFileIn,
@@ -385,6 +392,7 @@ export function useFiles() {
     showsPlace,
     canCommentOn,
     threadsShownFor,
+    itemsShownFor,
     hiddenThreadCount,
     canComment,
     commentFilterMisses,

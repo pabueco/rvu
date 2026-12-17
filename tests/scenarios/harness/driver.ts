@@ -224,7 +224,7 @@ export interface App {
   nextUnseen(): Promise<void>
   /** Which version the Files tab shows. */
   fileSource(): FileSource
-  setFileSource(source: 'remote' | 'local'): Promise<void>
+  setFileSource(source: FileSource): Promise<void>
   /** Where the repo is cloned on this machine, or null for nowhere. */
   setCheckout(repo: string, path: string | null): Promise<void>
   /** Picks the repo's checkout in the native folder picker, as the menus do. */
@@ -243,6 +243,8 @@ export interface App {
   fileThreads(path: string): string[]
   /** How many of the file's threads only Remote shows. */
   hiddenThreadCount(path: string): number
+  /** The items' cards in the file's diff, in order, by each item's own key. */
+  fileItems(path: string): { key: string; place: CommentPlace }[]
   /** The Comments menu's pick took no part on this PR. */
   commentFilterMisses(): boolean
   /** Whether the file's diff offers "+" and "Comment on file". */
@@ -1291,6 +1293,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     fileThreads: path => files.threadsShownFor(path).map(t => t.key),
     hiddenThreadCount: path => files.hiddenThreadCount(path),
+    fileItems: path => files.itemsShownFor(path).map(({ item, place }) => ({ key: item.key, place })),
     commentFilterMisses: () => files.commentFilterMisses.value,
     canCommentOn: path => files.canCommentOn(path),
     // Drafts

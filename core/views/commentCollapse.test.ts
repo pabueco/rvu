@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { deriveThreadViews, emptyLocalState, type ThreadView } from '../domain/threadView'
 import type { ConvEvent, ThreadRecord } from '../domain/types'
 import { newCommentDraft } from '../drafts/drafts'
-import { anna, codeThread, comment, pr, snapshot } from '../testing/builders'
+import type { ItemAnswer } from '../agents/reports'
+import { anna, codeThread, comment, item, pr, snapshot } from '../testing/builders'
 import { isCollapsed, settledOf, withoutStaleChoices, type FoldChoice } from './commentCollapse'
 import type { CommentItem, DiffThread } from './diffComments'
 
@@ -45,6 +46,17 @@ const draftItem: CommentItem = {
   key: 'o/r#1:new:x',
   draft: newCommentDraft('o/r#1', 'x', { path: 'a.ts', place: lines, commit: 'h1' }, 't0'),
   lines: null,
+}
+
+const answered = (kind: ItemAnswer['kind']): ItemAnswer => {
+  const at = '2026-01-01T00:00:00Z'
+  return kind === 'done' ? { kind, note: '', at, by: null } : { kind, note: '', at }
+}
+
+function agentItem(answer: ItemAnswer['kind'] | null): CommentItem {
+  const key = 'item:o/r#1:i1:0'
+  const placed = { key, item: item({ answer: answer && answered(answer) }), path: 'a.ts', place: lines }
+  return { kind: 'agent', key, placed, lines: null }
 }
 
 describe('settledOf', () => {
@@ -99,7 +111,7 @@ describe('withoutStaleChoices', () => {
     const folded: FoldChoice = { collapsed: true, settled: null }
     const choices = new Map([[open.key, folded]])
 
-    const afterDone = withoutStaleChoices(choices, [diffThread({ done: true })])
+    const afterDone = withoutStaleChoices(choices, new Map([[open.key, 'done']]))
     expect(afterDone.has(open.key)).toBe(false)
     expect(isCollapsed(settledOf(open), afterDone.get(open.key), false)).toBe(false)
   })
@@ -107,7 +119,34 @@ describe('withoutStaleChoices', () => {
   it('keeps choices for threads that settle as they did, or are not on screen', () => {
     const open = diffThread()
     const choices = new Map([[open.key, { collapsed: true, settled: null }]])
-    expect(withoutStaleChoices(choices, [open])).toBe(choices)
-    expect(withoutStaleChoices(choices, [])).toBe(choices)
+    expect(withoutStaleChoices(choices, new Map([[open.key, null]]))).toBe(choices)
+    expect(withoutStaleChoices(choices, new Map())).toBe(choices)
+  })
+})
+
+describe('an item’s card', () => {
+  const foldedWith = (answer: ItemAnswer['kind'] | null, choices = new Map<string, FoldChoice>()) => {
+    const card = agentItem(answer)
+    return isCollapsed(settledOf(card), choices.get(card.key), false)
+  }
+  const choicesAfter = (choices: Map<string, FoldChoice>, answer: ItemAnswer['kind'] | null) => {
+    const card = agentItem(answer)
+    return withoutStaleChoices(choices, new Map([[card.key, settledOf(card)]]))
+  }
+  const openedAgreed = new Map<string, FoldChoice>([[agentItem(null).key, { collapsed: false, settled: 'agree' }]])
+
+  it('every answer folds an item, and one without starts open', () => {
+    expect(foldedWith(null)).toBe(false)
+    for (const answer of ['agree', 'done', 'dismiss'] as const) expect(foldedWith(answer)).toBe(true)
+  })
+
+  it('an item opened after agreeing folds again once it’s done', () => {
+    expect(foldedWith('agree', openedAgreed)).toBe(false)
+    expect(foldedWith('done', openedAgreed)).toBe(true)
+  })
+
+  it('taking an answer back drops what was chosen for it', () => {
+    expect(choicesAfter(openedAgreed, 'agree')).toBe(openedAgreed)
+    expect(choicesAfter(openedAgreed, null).size).toBe(0)
   })
 })

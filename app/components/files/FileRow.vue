@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileChange } from '@core/domain/prFiles'
-import type { ThreadCount } from '@core/views/diffComments'
+import type { PathCount } from '@core/views/diffComments'
 import { nameOf } from '@core/views/fileTree'
 import { badgeRow, type PlacedPr } from '@core/views/stackFiles'
 import { plural } from '@core/domain/words'
@@ -14,7 +14,7 @@ const props = withDefaults(
     /** Its local content isn't GitHub's. */
     differs: boolean
     /** Its review threads the Comments filter shows, and whether one needs the viewer. */
-    threads: ThreadCount | null
+    threads: PathCount | null
     selected: boolean
     /** How far in it starts, in pixels. */
     indent: number

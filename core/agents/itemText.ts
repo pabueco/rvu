@@ -91,6 +91,13 @@ const asSentence = (title: string): string => (/[.!?]$/.test(title) ? title : `$
 export const itemForGitHub = (item: Item, names: GitHubNames): string =>
   `${asSentence(item.title)}\n\n${answerForGitHub(item, names)}`
 
+/** The changed file that has them. Lines from before the PR are in a renamed file under its old name. */
+export const fileOfTarget = (target: LinesOrFile, files: readonly FileChange[]): FileChange | undefined =>
+  files.find(
+    ({ path, previousPath }) =>
+      path === target.path || (target.kind === 'lines' && target.at === 'base' && previousPath === target.path),
+  )
+
 /** The lines clipped to the diff hunk they touch, so GitHub takes the comment. */
 export function commentPlace({ at, start, end }: CodeLines, patch: string | null): CommentPlace {
   const side = at === 'head' ? 'new' : 'old'

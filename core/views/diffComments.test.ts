@@ -2,15 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { deriveThreadViews, emptyLocalState } from '../domain/threadView'
 import type { Actor, ConvEvent, NewCommentAnchor, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
 import { newCommentDraft } from '../drafts/drafts'
+import { item } from '../testing/builders'
 import {
   commentItems,
   commentMenu,
   diffThreadsOf,
+  drawnComments,
   isOutdated,
+  shownItems,
   shownThreads,
-  threadCountsByPath,
+  countsByPath,
+  type CommentOptions,
   type DiffThread,
 } from './diffComments'
+import type { DiffItem } from './diffItems'
 
 const viewer: Viewer = { login: 'me', teams: [] }
 const me: Actor = { login: 'me', kind: 'user' }
@@ -168,6 +173,63 @@ describe('shownThreads', () => {
   })
 })
 
+const onLine3 = { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 3 } as const
+
+const placedItem = (key: string, answer: 'agree' | 'done' | 'dismiss' | null, extra: Partial<DiffItem> = {}) => {
+  const at = '2026-01-01T00:00:00Z'
+  const placed: DiffItem = {
+    key: `item:${prKey}:${key}:0`,
+    item: item({
+      key,
+      answer:
+        answer === null
+          ? null
+          : answer === 'done'
+            ? { kind: answer, note: '', at, by: null }
+            : { kind: answer, note: '', at },
+    }),
+    path: 'a.ts',
+    place: onLine3,
+    ...extra,
+  }
+  return placed
+}
+
+describe('shownItems', () => {
+  const [open, agreed, done, dismissed] = [
+    placedItem('i1', null),
+    placedItem('i2', 'agree'),
+    placedItem('i3', 'done'),
+    placedItem('i4', 'dismiss'),
+  ]
+  const items = [open, agreed, done, dismissed]
+
+  it('the agent filter shows items and no threads, and any other filter no items', () => {
+    const options: CommentOptions = {
+      filter: { kind: 'agent' },
+      hideResolved: false,
+      countedBots: [],
+      viewerLogin: 'me',
+    }
+    const threads = threadsOf(snapshot([thread('t1')], []))
+
+    expect(shownThreads(threads, options)).toEqual([])
+    expect(shownItems(items, options)).toEqual(items)
+    expect(shownItems(items, { ...options, filter: null })).toEqual(items)
+    for (const filter of [
+      { kind: 'commented' },
+      { kind: 'person', login: 'me' },
+      { kind: 'people' },
+      { kind: 'bots' },
+    ] as const)
+      expect(shownItems(items, { ...options, filter })).toEqual([])
+  })
+
+  it('hide resolved drops done and dismissed items, and keeps agreed ones', () => {
+    expect(shownItems(items, { filter: null, hideResolved: true })).toEqual([open, agreed])
+  })
+})
+
 describe('commentMenu', () => {
   const t1 = thread('t1')
   const t2 = thread('t2')
@@ -179,8 +241,9 @@ describe('commentMenu', () => {
   const options = { hideResolved: false, countedBots: [], viewerLogin: 'me' }
 
   it('counts files, and the comments of the viewer, each person and each kind', () => {
-    expect(commentMenu(threadsOf(s), options)).toEqual({
+    expect(commentMenu(threadsOf(s), [], options)).toEqual({
       files: 2,
+      items: 0,
       viewer: 1,
       people: [
         { actor: jade, count: 2 },
@@ -196,19 +259,27 @@ describe('commentMenu', () => {
       [{ ...t1, isResolved: true }, { ...t2, isResolved: true }, t3],
       [comment(t1.key, jade), comment(t2.key, jade), comment(t3.key, ciBot)],
     )
-    expect(commentMenu(threadsOf(resolved), { ...options, hideResolved: true })).toMatchObject({
+    expect(commentMenu(threadsOf(resolved), [], { ...options, hideResolved: true })).toMatchObject({
       files: 1,
       people: [{ actor: ciBot, count: 1 }],
     })
   })
+
+  it('counts the items the menu can show, one with two cards once', () => {
+    const onTwo = placedItem('i1', null)
+    const items = [onTwo, { ...onTwo, key: `item:${prKey}:i1:1`, path: 'b.ts' }, placedItem('i2', 'dismiss')]
+
+    expect(commentMenu([], items, options).items).toBe(2)
+    expect(commentMenu([], items, { ...options, hideResolved: true })).toMatchObject({ items: 1, files: 0 })
+  })
 })
 
-describe('threadCountsByPath', () => {
+describe('countsByPath', () => {
   it('counts threads per path, under the path GitHub reports for a renamed file', () => {
     const t1 = thread('t1', { path: 'new-name.ts' })
     const t2 = thread('t2', { path: 'new-name.ts' })
     const t3 = thread('t3', { path: 'b.ts' })
-    const counts = threadCountsByPath(
+    const counts = countsByPath(
       threadsOf(snapshot([t1, t2, t3], [comment(t1.key, jade), comment(t2.key, jade), comment(t3.key, jade)])),
     )
     expect(counts.get('new-name.ts')).toEqual({ count: 2, needsYou: 0 })
@@ -220,7 +291,7 @@ describe('threadCountsByPath', () => {
     const mention = comment(t1.key, jade, { body: '@me what do you think?' })
     const threads = threadsOf(snapshot([t1], [mention]))
     expect(threads[0]!.needsYou).toBe(true)
-    expect(threadCountsByPath(threads).get('a.ts')).toEqual({ count: 1, needsYou: 1 })
+    expect(countsByPath(threads).get('a.ts')).toEqual({ count: 1, needsYou: 1 })
   })
 })
 
@@ -239,12 +310,56 @@ describe('commentItems', () => {
     const fileDraft = draftAt('file', { subject: 'file' })
     const lineDraft = draftAt('line', lines('new', 64, 65))
 
-    const { above, onLines } = commentItems(threads, [older, fileDraft, lineDraft], 'h1')
+    const { above, onLines } = commentItems(
+      { threads, items: [], drafts: [older, fileDraft, lineDraft] },
+      { headOid: 'h1', newSideOnly: false },
+    )
 
     expect(above.map(item => item.key)).toEqual([onFile.key, fileDraft.threadKey, outdated.key, older.threadKey])
     expect(onLines.map(item => [item.key, item.lines])).toEqual([
       [onLine.key, { side: 'old', start: 26, end: 26 }],
       [lineDraft.threadKey, { side: 'new', start: 64, end: 65 }],
     ])
+  })
+
+  it('an item on a whole file goes above the first hunk', () => {
+    const onFile = placedItem('i1', null, { place: { subject: 'file' } })
+    const onLine = placedItem('i2', null)
+    const outdated = threadsOf(snapshot([thread('outdated', { place: null })], []))
+
+    const { above, onLines } = commentItems(
+      { threads: outdated, items: [onFile, onLine], drafts: [] },
+      { headOid: 'h1', newSideOnly: false },
+    )
+
+    expect(above.map(({ key }) => key)).toEqual([onFile.key, outdated[0]!.key])
+    expect(onLines).toEqual([
+      { kind: 'agent', key: onLine.key, placed: onLine, lines: { side: 'new', start: 3, end: 3 } },
+    ])
+  })
+
+  it('with the new side only, threads on the old side go above and items there are left out', () => {
+    const threads = threadsOf(
+      snapshot([thread('old', { place: lines('old', 3) }), thread('new', { place: lines('new', 3) })], []),
+    )
+    const items = [placedItem('i1', null, { place: lines('old', 3) }), placedItem('i2', null)]
+
+    const { above, onLines } = commentItems({ threads, items, drafts: [] }, { headOid: 'h1', newSideOnly: true })
+
+    expect(above).toMatchObject([{ key: threads[0]!.key, lines: null }])
+    expect(onLines.map(({ key }) => key)).toEqual([threads[1]!.key, items[1]!.key])
+  })
+})
+
+describe('drawnComments', () => {
+  it('undrawn threads go above, undrawn items nowhere', () => {
+    const threads = threadsOf(snapshot([thread('t1', { place: onLine3 }), thread('t2', { place: onLine3 })], []))
+    const items = [placedItem('i1', null), placedItem('i2', null)]
+    const { onLines } = commentItems({ threads, items, drafts: [] }, { headOid: 'h1', newSideOnly: false })
+
+    const { above, atLines } = drawnComments(onLines, new Set([threads[0]!.key, items[0]!.key]))
+
+    expect(above.map(({ key }) => key)).toEqual([threads[0]!.key])
+    expect(atLines.map(({ key }) => key)).toEqual([threads[1]!.key, items[1]!.key])
   })
 })

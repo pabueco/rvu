@@ -48,7 +48,7 @@ function onFocusOut(event: FocusEvent) {
       @toggle="emit('toggle')"
     />
     <FilesNewCommentBox
-      v-else-if="pr"
+      v-else-if="item.kind === 'draft' && pr"
       :draft="item.draft"
       :pr="pr"
       :hunks="hunks"

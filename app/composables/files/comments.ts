@@ -1,18 +1,22 @@
+import { awaitsYou } from '@core/agents/reports'
 import { sourceShowsPlace, type FileChange } from '@core/domain/prFiles'
 import type { CommentPlace } from '@core/domain/types'
-import { settledOf, withoutStaleChoices, type FoldChoice } from '@core/views/commentCollapse'
+import { settledOf, withoutStaleChoices, type FoldChoice, type Settled } from '@core/views/commentCollapse'
 import {
   commentMenu as commentMenuOf,
+  countsByPath,
   diffThreadsOf,
+  shownItems,
   shownThreads,
-  threadCountsByPath,
   type CommentFilter,
   type CommentItem,
   type DiffThread,
 } from '@core/views/diffComments'
+import type { DiffItem } from '@core/views/diffItems'
 import { placeInCombined } from '@core/views/stackFiles'
 import { mainLine, type StackView } from '@core/views/stacks'
 import { useWorkspace } from '../useWorkspace'
+import { allDiffItems } from './items'
 import { differing, source, state } from './load'
 import { stackDiff, stackSubject } from './stack'
 
@@ -66,15 +70,21 @@ const commentOptions = computed(() => {
 })
 
 export const diffThreads = computed(() => shownThreads(allDiffThreads.value, commentOptions.value))
-export const commentMenu = computed(() => commentMenuOf(allDiffThreads.value, commentOptions.value))
-export const threadCounts = computed(() => threadCountsByPath(diffThreads.value))
+const diffItems = computed(() => shownItems(allDiffItems.value, commentOptions.value))
+export const commentMenu = computed(() => commentMenuOf(allDiffThreads.value, allDiffItems.value, commentOptions.value))
+export const threadCounts = computed(() => countsByPath(diffThreads.value))
+export const itemCounts = computed(() =>
+  countsByPath(diffItems.value.map(({ path, item }) => ({ path, needsYou: awaitsYou(item) }))),
+)
 
 /** Comments are about GitHub's version, so the difference shows none. */
 export const canComment = computed(() => source.value !== 'difference')
 
 /** The comment filter only applies where comments show. */
 export const commentPaths = computed(() =>
-  commentFilter.value && canComment.value ? new Set(diffThreads.value.map(t => t.path)) : null,
+  commentFilter.value && canComment.value
+    ? new Set([...diffThreads.value, ...diffItems.value].map(({ path }) => path))
+    : null,
 )
 
 /** A person picked in the Comments menu took no part on this PR. */
@@ -90,8 +100,15 @@ export function setFold(item: CommentItem, collapsed: boolean) {
 
 /** A state change clears what was chosen before it, or going back would bring the old choice back. */
 export function dropStaleFoldChoices() {
-  watch(allDiffThreads, threads => {
-    foldChoices.value = withoutStaleChoices(foldChoices.value, threads)
+  const settled = computed(
+    () =>
+      new Map<string, Settled>([
+        ...allDiffThreads.value.map(thread => [thread.key, settledOf({ kind: 'thread', thread })] as const),
+        ...allDiffItems.value.map(placed => [placed.key, settledOf({ kind: 'agent', placed })] as const),
+      ]),
+  )
+  watch(settled, now => {
+    foldChoices.value = withoutStaleChoices(foldChoices.value, now)
   })
 }
 
@@ -105,6 +122,13 @@ export const canCommentOn = (path: string) => !stackSubject.value && showsPlace(
 export function threadsShownFor(path: string): DiffThread[] {
   return diffThreads.value.filter(t => t.path === path && showsPlace(path, t.place))
 }
+
+/** The file's items. Unlike a thread, one is followed to Local's lines too, also in a file that differs from GitHub's. */
+export const itemsShownFor = (path: string): DiffItem[] => diffItems.value.filter(item => item.path === path)
+
+/** The files an item has a card in, also while a filter hides it. */
+export const itemPaths = (prKey: string, itemKey: string): string[] =>
+  allDiffItems.value.filter(({ item }) => item.prKey === prKey && item.key === itemKey).map(({ path }) => path)
 
 /** The file's threads Local can't place, for pointing to Remote. */
 export function hiddenThreadCount(path: string): number {

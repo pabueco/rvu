@@ -1,76 +1,39 @@
-import type { Agent } from '@core/agents/agent'
-import type { Item, Report } from '@core/agents/reports'
+import type { Item } from '@core/agents/reports'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { codeThread, comment, fileChange, item, me, pr, report, snapshot } from '@core/testing/builders'
+import { codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import type ItemComponent from '~/components/agent/Item.vue'
 import type ItemAnswersComponent from '~/components/agent/ItemAnswers.vue'
 import type ReferencesComponent from '~/components/agent/References.vue'
-import { CHECKOUT, claude, openCommentedApp } from './harness/commentedPr'
+import { CHECKOUT, claude } from './harness/commentedPr'
 import { SAVE_DELAY_MS, type App } from './harness/driver'
-
-const PR_FOLDER = '/src/r-1'
-
-const reporter: Agent = {
-  ...claude,
-  startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
-  forkCommand: 'claude -p --fork "$RVU_FORKED_SESSION_ID" --session-id "$RVU_SESSION_ID"',
-  terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
-}
-
-/** Line 3 of `a.ts`, which the PR changes, and the lines around it, which it doesn't. */
-const around = { kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 5 } as const
-const pushed = { base: 'base', head: 'h1', snapshot: false }
-const neverPushed = { base: 'older', head: 'snap1', snapshot: true }
-
-/** By Claude Code's session `s1`, in the folder the PR is checked out in, read at `h1`. Its run isn't there any more. */
-const reportBy = (extra: Partial<Report> = {}) =>
-  report({
-    agent: { id: 'claude', name: 'Claude Code', sessionId: 's1' },
-    folder: PR_FOLDER,
-    code: pushed,
-    at: '2025-12-31T10:00:00Z',
-    ...extra,
-  })
-
-/** Item `i1` of `r1`, which needs the viewer, on lines 1–5 of `a.ts`. */
-const itemOn = (extra: Partial<Item> = {}) => item({ references: [around], code: pushed, ...extra })
+import {
+  answerOf,
+  around,
+  item1,
+  itemOn,
+  neverPushed,
+  openReportedApp,
+  PR_FOLDER,
+  reportBy,
+  reporter,
+  reportTool,
+} from './harness/reportedPr'
 
 const told = (key: string, extra: Partial<Item> = {}) =>
   itemOn({ key, title: `Item ${key}`, needsYou: false, ...extra })
 
 const agreed = { kind: 'agree', note: '', at: '2025-12-31T11:00:00Z' } as const
 
-/**
- * Anna's PR 1 with the reports, and what git knows of it: one changed line, at its head and after a push. In the
- * snapshot, lines 1 and 4 of `a.ts` were never pushed, so its line 5 is the changed one.
- */
-async function openApp(reported: { report: Report; items: Item[] }[] = [{ report: reportBy(), items: [itemOn()] }]) {
-  const opened = await openCommentedApp({}, { reported })
-  const changed = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
-  const moved = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 43' })
-  const uncommitted = fileChange('a.ts', { patch: '@@ -1,4 +1,2 @@\n-// Mine\n one\n two\n-// Mine too' })
-  opened.world.git.setHistory(CHECKOUT, {
-    repo: 'o/r',
-    parents: { older: [], base: ['older'], h1: ['base'], h2: ['h1'], snap1: ['h1'] },
-    diffs: { 'base..h1': [changed], 'base..h2': [moved], 'snap1..h1': [uncommitted], 'older..base': [] },
-  })
-  await opened.app.defineAgents([reporter])
-  return opened
-}
-
 /** The same, with PR 1's Agent tab on screen. */
-async function openTab(...args: Parameters<typeof openApp>) {
-  const opened = await openApp(...args)
+async function openTab(...args: Parameters<typeof openReportedApp>) {
+  const opened = await openReportedApp(...args)
   await opened.app.openPr(1)
   await opened.app.showTab('agent')
   return opened
 }
-
-const item1 = (app: App, key = 'i1') => app.items(1).find(each => each.key === key)!
-const answerOf = (app: App, key = 'i1') => item1(app, key).answer?.kind ?? null
 
 /** The newest agent run calls `answer`, and ends. */
 async function answerChat(app: App) {
@@ -80,13 +43,6 @@ async function answerChat(app: App) {
   app.world.agents.end(runId, 0)
   await app.settle()
   return reply
-}
-
-/** The newest run's agent calls a reporting tool, which takes it. */
-async function reportTool(app: App, tool: string, args: unknown) {
-  const reply = app.world.agents.call(app.runs()[0]!.id, tool, args)
-  await app.settle()
-  expect((await reply).isError).toBe(false)
 }
 
 describe('the list', () => {
@@ -124,7 +80,7 @@ describe('the list', () => {
 
   it('another PR opens on its own item, also one with the same key', async () => {
     const second = reportBy({ prKey: 'o/r#2' })
-    const { app, world } = await openApp([
+    const { app, world } = await openReportedApp([
       { report: reportBy(), items: [itemOn(), itemOn({ key: 'i2' })] },
       { report: second, items: [told('i2', { prKey: 'o/r#2' }), itemOn({ prKey: 'o/r#2', key: 'i3' })] },
     ])
@@ -474,7 +430,7 @@ describe('Comment on the PR', () => {
 
   it("is a reply also when git can't be asked about the lines it names, which go by their file then", async () => {
     const references = [{ kind: 'comment', threadKey: 'o/r#1:t:T1' }, around] as const
-    const { app, world, answered } = await openApp([
+    const { app, world, answered } = await openReportedApp([
       { report: reportBy(), items: [itemOn({ references: [...references], code: neverPushed })] },
     ])
     world.git.setHistory(CHECKOUT, {
@@ -753,7 +709,7 @@ describe('deleting a report', () => {
 
 describe("an item's chat", () => {
   it('an answer while away opens the item, in its report', async () => {
-    const { app, world } = await openApp([{ report: reportBy(), items: [told('i1'), told('i2')] }])
+    const { app, world } = await openReportedApp([{ report: reportBy(), items: [told('i1'), told('i2')] }])
     await app.focus(false)
     await app.askAgent(1, { itemKey: 'i2' }, 'Are you sure?')
     await answerChat(app)
@@ -894,7 +850,7 @@ describe('references of an item', () => {
 
   it('an item opens, also from another tab', async () => {
     const about = told('i1', { references: [{ kind: 'item', itemKey: 'i2' }] })
-    const { app } = await openApp([{ report: reportBy(), items: [about, told('i2')] }])
+    const { app } = await openReportedApp([{ report: reportBy(), items: [about, told('i2')] }])
     await app.openPr(1)
     const list = await mountReferences(app, item1(app))
     expect(list.text()).toBe('[1]Item i2')

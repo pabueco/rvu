@@ -1,17 +1,24 @@
-import { isOutdated, type CommentItem, type DiffThread } from './diffComments'
+import { isOutdated, type CommentContent, type DiffThread } from './diffComments'
 
-/** Why a card starts collapsed: its thread is settled one way or another. Null for one that starts open. */
-export type Settled = 'resolved' | 'done' | 'outdated' | null
+/** Why a card starts collapsed: its thread is settled one way or another, or its item is answered. Null for one that starts open. */
+export type Settled = 'resolved' | 'done' | 'outdated' | 'agree' | 'dismiss' | null
 
-/** What the viewer chose for a card, and how its thread was settled when they did. */
+/** What the viewer chose for a card, and how it was settled when they did. */
 export interface FoldChoice {
   collapsed: boolean
   settled: Settled
 }
 
 /** New comments, and threads that so far exist only in the pending review, start open. */
-export function settledOf(item: CommentItem): Settled {
-  return item.kind === 'draft' ? null : threadSettled(item.thread)
+export function settledOf(content: CommentContent): Settled {
+  switch (content.kind) {
+    case 'draft':
+      return null
+    case 'thread':
+      return threadSettled(content.thread)
+    case 'agent':
+      return content.placed.item.answer?.kind ?? null
+  }
 }
 
 function threadSettled(thread: DiffThread): Settled {
@@ -24,8 +31,8 @@ function threadSettled(thread: DiffThread): Settled {
 }
 
 /**
- * A choice counts while the thread is settled as it was when it was made, so resolving,
- * marking done or someone writing again lets the state decide anew. A `held` card, such as
+ * A choice counts while the card is settled as it was when it was made, so resolving,
+ * marking done, answering or someone writing again lets the state decide anew. A `held` card, such as
  * one with the viewer's draft in it, never folds by itself.
  */
 export function isCollapsed(settled: Settled, choice: FoldChoice | undefined, held: boolean): boolean {
@@ -34,17 +41,16 @@ export function isCollapsed(settled: Settled, choice: FoldChoice | undefined, he
 }
 
 /**
- * Drops the choices of threads now settled differently from when they were made, so a thread
+ * Drops the choices of cards now settled differently from when they were made, so a thread
  * going back to how it was, such as done and then written in again, follows its state.
- * Returns the same map when nothing changed.
+ * Cards not in `settled`, such as another PR's, keep theirs. Returns the same map when nothing changed.
  */
-export function withoutStaleChoices(choices: Map<string, FoldChoice>, threads: DiffThread[]): Map<string, FoldChoice> {
-  const stale = threads.filter(thread => {
-    const choice = choices.get(thread.key)
-    return choice && choice.settled !== threadSettled(thread)
-  })
-  if (!stale.length) return choices
-  const kept = new Map(choices)
-  for (const thread of stale) kept.delete(thread.key)
-  return kept
+export function withoutStaleChoices(
+  choices: Map<string, FoldChoice>,
+  settled: ReadonlyMap<string, Settled>,
+): Map<string, FoldChoice> {
+  const isStale = ([key, choice]: [string, FoldChoice]) => settled.has(key) && settled.get(key) !== choice.settled
+  const kept = [...choices].filter(entry => !isStale(entry))
+
+  return kept.length === choices.size ? choices : new Map(kept)
 }
