@@ -59,6 +59,22 @@ function theme(): ITheme {
 }
 
 /**
+ * xterm sends the same for Shift+Enter as for Enter, so an agent would submit its prompt.
+ * This sends what Option+Enter does, which agents take as a new line. xterm 6.1 can tell
+ * the keys apart through the Kitty keyboard protocol, so this can go once we're on it.
+ */
+function sendNewLineOnShiftEnter(term: Terminal) {
+  term.attachCustomKeyEventHandler(event => {
+    if (event.key !== 'Enter' || !event.shiftKey) return true
+
+    // A keypress would follow otherwise, which xterm sends as a plain Enter.
+    event.preventDefault()
+    if (event.type === 'keydown') term.input('\x1b\r')
+    return false
+  })
+}
+
+/**
  * The run's terminal, made and attached to the run's output if it's new.
  * `interactive` decides whether typing reaches the program, and `isRunning` whether
  * there's a program left to type to or resize.
@@ -85,6 +101,7 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = '11'
   term.loadAddon(new WebLinksAddon((_event, uri) => void openExternal(uri)))
+  sendNewLineOnShiftEnter(term)
   term.onData(data => {
     if (interactive && isRunning()) void runInput(runId, data)
   })
