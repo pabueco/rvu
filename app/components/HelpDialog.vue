@@ -50,6 +50,7 @@ function showShortcuts() {
             <li>
               <strong class="font-medium">Agents:</strong> prompts and questions need one, which you add in Settings ›
               Agents. What agents report about a PR and your questions to them are on its Agent tab, which only you see.
+              What they report about specific lines shows in the diff too.
             </li>
             <li>
               <strong class="font-medium">Provider:</strong> where a repo’s PRs get reviewed. Graphite is detected from
