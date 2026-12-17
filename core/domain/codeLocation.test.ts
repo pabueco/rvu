@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineLabel, lineSpan, pathWithLines, placeLabel, placeOf, sideLines } from './codeLocation'
+import { lineLabel, lineSpan, linesInHunk, pathWithLines, placeLabel, placeOf, sideLines } from './codeLocation'
 import type { CommentPlace } from './types'
 
 describe('lineSpan', () => {
@@ -44,6 +44,29 @@ describe('placeOf', () => {
   it('takes a known place as it is', () => {
     const place: CommentPlace = { subject: 'lines', side: 'old', startSide: 'old', start: 3, end: 4 }
     expect(placeOf({ ...thread, place })).toBe(place)
+  })
+})
+
+describe('linesInHunk', () => {
+  it("takes the lines the comment was written on, as the hunk doesn't move with the thread", () => {
+    const moved = { lineRange: { start: 28, end: 30 }, originalRange: { start: 23, end: 25 } }
+    expect(linesInHunk(moved)).toEqual({ side: 'new', start: 23, end: 25 })
+  })
+
+  it('reads a thread without lines on the new side as on the old one', () => {
+    expect(linesInHunk({ lineRange: { start: 22, end: 26 }, originalRange: null })).toEqual({
+      side: 'old',
+      start: 22,
+      end: 26,
+    })
+  })
+
+  it('takes the current lines of a thread stored before the original ones were read', () => {
+    expect(linesInHunk({ lineRange: { start: null, end: 42 } })).toEqual({ side: 'new', start: 42, end: 42 })
+  })
+
+  it('has none for a whole file', () => {
+    expect(linesInHunk({ lineRange: { start: null, end: null }, originalRange: null })).toBeNull()
   })
 })
 

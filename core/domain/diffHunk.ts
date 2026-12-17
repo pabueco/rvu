@@ -1,4 +1,4 @@
-import { fileLines } from './codeLocation'
+import { fileLines, type SideLines } from './codeLocation'
 import type { DiffSide } from './types'
 
 export interface DiffLine {
@@ -46,12 +46,21 @@ export function lastLines(lines: DiffLine[], count: number): DiffLine[] {
   return body.slice(Math.max(0, body.length - count))
 }
 
+function isWithin(line: DiffLine, { side, start, end }: SideLines): boolean {
+  const number = side === 'new' ? line.newLine : line.oldLine
+  return number !== null && number >= start && number <= end
+}
+
 /**
- * The last `count` lines of a hunk, as a hunk of their own. Its header counts only
- * what's kept, so a renderer numbers the lines as the full hunk does.
+ * The last `count` lines of a hunk, or more where `lines` start further up, as a hunk of their
+ * own. Its header counts only what's kept, so a renderer numbers the lines as the full hunk does.
  */
-export function tailHunk(hunk: string, count: number): string {
-  return asHunk(lastLines(parseDiffHunk(hunk), count))
+export function tailHunk(hunk: string, count: number, lines: SideLines | null = null): string {
+  const body = parseDiffHunk(hunk).filter(l => l.type !== 'hunk')
+  const first = lines ? body.findIndex(line => isWithin(line, lines)) : -1
+  const countFromFirst = first === -1 ? 0 : body.length - first
+
+  return asHunk(lastLines(body, Math.max(count, countFromFirst)))
 }
 
 /** The first `count` body lines, renumbered: the start of a change, where the tail is the start of nothing. */
@@ -93,11 +102,7 @@ export function contextHunk(text: string, start: number, end: number): string {
  * Null when none fall inside.
  */
 export function clipPatch(patch: string, side: DiffSide, start: number, end: number): string | null {
-  const numberOf = (line: DiffLine) => (side === 'new' ? line.newLine : line.oldLine)
-  const isInside = (line: DiffLine) => {
-    const number = numberOf(line)
-    return number !== null && number >= start && number <= end
-  }
+  const isInside = (line: DiffLine) => isWithin(line, { side, start, end })
 
   const clipped = splitHunks(parseDiffHunk(patch)).flatMap(({ lines: hunk }) => {
     const first = hunk.findIndex(isInside)

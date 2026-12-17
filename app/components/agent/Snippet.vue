@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CodeLines } from '@core/agents/references'
-import { fileLines, pathWithLines, type LineSpan } from '@core/domain/codeLocation'
+import { fileLines, pathWithLines, type LineSpan, type SideLines } from '@core/domain/codeLocation'
 import { contextHunk, parseDiffHunk } from '@core/domain/diffHunk'
 import { codeAt, fileWith } from '~/composables/workspace/history'
 
@@ -23,7 +23,7 @@ type Snippet =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
   /** `tinted` is null when everything drawn is pointed at. */
-  | { kind: 'changed' | 'unchanged'; hunk: string; tinted: LineSpan | null }
+  | { kind: 'changed' | 'unchanged'; hunk: string; tinted: SideLines | null }
 
 const snippet = ref<Snippet>({ kind: 'loading' })
 const copy = useCopy()
@@ -34,7 +34,7 @@ function unchangedSnippet(text: string, { start, end }: CodeLines): Snippet {
   if (!fitsContext) return { kind: 'unchanged', hunk: contextHunk(text, start, last), tinted: null }
 
   const hunk = contextHunk(text, Math.max(1, start - CONTEXT_LINES), last + CONTEXT_LINES)
-  return { kind: 'unchanged', hunk, tinted: { start, end: last } }
+  return { kind: 'unchanged', hunk, tinted: { side: 'new', start, end: last } }
 }
 
 async function load(): Promise<Snippet> {

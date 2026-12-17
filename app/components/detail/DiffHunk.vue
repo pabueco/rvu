@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { lineSpan } from '@core/domain/codeLocation'
+import type { SideLines } from '@core/domain/codeLocation'
 import { headHunk, isNewFileHunk, parseDiffHunk, tailHunk } from '@core/domain/diffHunk'
 import { filePatch } from '@core/domain/prFiles'
-import type { ThreadRecord } from '@core/domain/types'
 
 const props = withDefaults(
   defineProps<{
     hunk: string
     /** The file, so its code is highlighted as its language. */
     path: string | null
-    range: ThreadRecord['lineRange']
+    /** Lines to tint, numbered as in the hunk. Folded to its end, they all stay in view. */
+    range: SideLines | null
     /** Which end stays in view when folded: a thread's lines are last in its hunk, a change starts at the top of its own. */
     fold?: 'end' | 'start'
-    /** How many lines show when folded. */
+    /** How many lines show when folded, at least. */
     visibleLines?: number
     /** One column whatever the layout setting. */
     unified?: boolean
@@ -22,7 +22,9 @@ const props = withDefaults(
   { fold: 'end', visibleLines: 8, label: 'Code this thread is about' },
 )
 
-const bodyCount = computed(() => parseDiffHunk(props.hunk).filter(l => l.type !== 'hunk').length)
+const countLines = (hunk: string) => parseDiffHunk(hunk).filter(l => l.type !== 'hunk').length
+
+const bodyCount = computed(() => countLines(props.hunk))
 const expanded = ref(false)
 watch(
   () => props.hunk,
@@ -32,8 +34,11 @@ watch(
 )
 
 const folded = computed(() =>
-  props.fold === 'start' ? headHunk(props.hunk, props.visibleLines) : tailHunk(props.hunk, props.visibleLines),
+  props.fold === 'start'
+    ? headHunk(props.hunk, props.visibleLines)
+    : tailHunk(props.hunk, props.visibleLines, props.range),
 )
+const isCutOff = computed(() => countLines(folded.value) < bodyCount.value)
 
 // A new file has no old side, which a split diff would leave as an empty column.
 const patch = computed(() =>
@@ -47,19 +52,14 @@ const patch = computed(() =>
 
 /** The button goes where lines are cut off: below the code for its start, above it for its end. */
 const buttonSlot = computed(() => (props.fold === 'start' ? 'footer' : 'default'))
-
-const highlight = computed(() => {
-  const span = lineSpan(props.range)
-  return span && { side: 'new' as const, ...span }
-})
 </script>
 
 <template>
-  <CodeDiff :label="label" :patch="patch" :highlight="highlight" :unified="unified">
+  <CodeDiff :label="label" :patch="patch" :highlight="range" :unified="unified">
     <template #[buttonSlot]>
       <!-- Looks like the diff's own separators, which show hidden lines in the Files tab. -->
       <button
-        v-if="bodyCount > visibleLines"
+        v-if="isCutOff"
         type="button"
         class="w-full flex items-center gap-1.5 px-2 py-1 text-left text-xs bg-elevated text-dimmed hover:text-toned"
         @click="expanded = !expanded"
