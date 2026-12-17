@@ -2,7 +2,7 @@ import type { AgentSelection } from '../domain/agentSelection'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import { previewOf } from '../domain/preview'
 import type { NewCommentAnchor } from '../domain/types'
-import type { Agent } from './agent'
+import type { Agent, AgentSession } from './agent'
 import type { CodeLines, Reference } from './references'
 
 export type QuestionSubject =
@@ -154,19 +154,11 @@ export type RunPlan =
   | { kind: 'start'; command: string; sessionId: string; earlier: EarlierMessages }
   | { kind: 'fork'; command: string; sessionId: string; forkedFrom: string; earlier: EarlierMessages }
 
-/** The session that made a report, which a chat about one of its items forks. */
-export interface SessionOrigin {
-  agentId: string
-  sessionId: string
-  folder: string
-}
-
-/** A session a message can go to, and the folder it has to run in for that. */
-interface UsableSession {
+/** The session a message can go to. */
+export interface UsableSession {
   kind: 'continue' | 'fork'
   command: string
-  sessionId: string
-  folder: string
+  session: AgentSession
 }
 
 const turnsBefore = ({ turns }: Conversation, turnId: string): Turn[] =>
@@ -175,38 +167,37 @@ const turnsBefore = ({ turns }: Conversation, turnId: string): Turn[] =>
     turns.findIndex(turn => turn.id === turnId),
   )
 
+const sessionOfTurn = ({ agentId, sessionId, worktree }: Turn): AgentSession | null =>
+  agentId && sessionId && worktree ? { agentId, sessionId, folder: worktree } : null
+
 /**
- * The session of the last answer, when the same agent gave it and can continue it. A message that failed since may work
- * the next time, but after a second one the agent may not have that session any more. Messages that never ran don't
- * count, as no session knows of them. For the first message that runs, the one the conversation comes from, to fork. A
- * later one never forks, as the first may have failed because that session is gone.
+ * The session to continue, if the last message that ran was answered, by the same agent. After a failed one, the agent
+ * may not have it any more. Messages that were stopped or never ran say nothing about that. The first message that runs
+ * forks the session the conversation comes from, which made the item's report. A later one never does, as the first may
+ * have failed because that session is gone.
  */
 export function usableSession(
   conversation: Conversation,
   turnId: string,
   agent: Agent,
-  origin: SessionOrigin | null,
+  origin: AgentSession | null,
 ): UsableSession | null {
   const ran = turnsBefore(conversation, turnId).filter(turn => turn.runId !== null)
 
   if (ran.length === 0) {
     if (!agent.forkCommand || origin?.agentId !== agent.id) return null
-    return { kind: 'fork', command: agent.forkCommand, sessionId: origin.sessionId, folder: origin.folder }
+    return { kind: 'fork', command: agent.forkCommand, session: origin }
   }
 
-  const answered = ran.findLastIndex(({ status }) => status === 'answered')
-  const failures = ran.slice(answered + 1).filter(({ status }) => status === 'failed').length
-  const last = ran[answered]
-  if (!last || failures > 1 || !agent.continueCommand || last.agentId !== agent.id) return null
+  const last = ran.findLast(({ status }) => status === 'answered' || status === 'failed')
+  const session = last?.status === 'answered' ? sessionOfTurn(last) : null
+  if (!agent.continueCommand || session?.agentId !== agent.id) return null
 
-  const { sessionId, worktree } = last
-  return sessionId && worktree
-    ? { kind: 'continue', command: agent.continueCommand, sessionId, folder: worktree }
-    : null
+  return { kind: 'continue', command: agent.continueCommand, session }
 }
 
 /**
- * Continues or forks the `usableSession` if the run works in its folder. Otherwise starts a new one, which is told the
+ * Continues or forks the usable session if the run works in its folder. Otherwise starts a new one, which is told the
  * conversation so far. A session from another folder would keep that folder's rules: rvu's worktree allows what the
  * developer's own folder doesn't.
  */
@@ -214,21 +205,21 @@ export function planRun(
   conversation: Conversation,
   turnId: string,
   agent: Agent,
+  found: UsableSession | null,
   run: { folder: string; newSessionId: string },
-  /** The session that made the item's report, for a chat about one. */
-  origin: SessionOrigin | null,
 ): RunPlan {
-  const session = usableSession(conversation, turnId, agent, origin)
-  const usable = session?.folder === run.folder ? session : null
+  const usable = found?.session.folder === run.folder ? found : null
 
-  if (usable?.kind === 'continue') return { kind: 'continue', command: usable.command, sessionId: usable.sessionId }
+  if (usable?.kind === 'continue') {
+    return { kind: 'continue', command: usable.command, sessionId: usable.session.sessionId }
+  }
 
   const earlier = turnsBefore(conversation, turnId).flatMap(turn =>
     turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : [],
   )
   const sessionId = run.newSessionId
 
-  if (usable) return { kind: 'fork', command: usable.command, sessionId, forkedFrom: usable.sessionId, earlier }
+  if (usable) return { kind: 'fork', command: usable.command, sessionId, forkedFrom: usable.session.sessionId, earlier }
   return { kind: 'start', command: agent.startCommand, sessionId, earlier }
 }
 
@@ -293,14 +284,10 @@ export function lastAnswer(conversation: Conversation): Answer | null {
   return conversation.turns.findLast(turn => turn.answer)?.answer ?? null
 }
 
-/** The newest answered turn's session and agent, for Copy session command. */
-export function latestSession(
-  conversation: Conversation,
-): { sessionId: string; agentId: string; worktree: string } | null {
+/** The newest answered turn's session, to go on with in a terminal. */
+export function latestSession(conversation: Conversation): AgentSession | null {
   const turn = conversation.turns.findLast(({ status }) => status === 'answered')
-  if (!turn?.sessionId || !turn.agentId || !turn.worktree) return null
-
-  return { sessionId: turn.sessionId, agentId: turn.agentId, worktree: turn.worktree }
+  return turn ? sessionOfTurn(turn) : null
 }
 
 export function lastActivity(conversation: Conversation): string {

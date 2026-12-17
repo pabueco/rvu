@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { isRunning, type ActionRun } from '@core/actions/run'
-import { sessionOf } from '@core/actions/session'
 import { formatElapsed, runCard, sessionLine, statusText } from '@core/views/runList'
-import { AGENT_ICON, CONTINUE_ICON } from '~/lib/badges'
+import { AGENT_ICON } from '~/lib/badges'
 
 const props = defineProps<{ run: ActionRun; now: number }>()
 
 const { cancel, cancelling, states, hasNews, reportOf } = useActionRuns()
 const { runAgain, canRunAgain } = usePrActions()
-const { continueSession } = useSessionActions()
-const { agents } = usePreferences()
+const { runSession } = useSessionActions()
 const { isOwnCopy } = useWorktrees()
 
 const state = computed(() => states.value.get(props.run.id))
@@ -23,7 +21,7 @@ const status = computed(() =>
   cancelling.value.has(props.run.id) ? 'Cancelling…' : statusText(props.run, state.value, report.value),
 )
 const sessionText = computed(() => sessionLine(props.run))
-const session = computed(() => sessionOf(props.run, agents.value))
+const session = computed(() => runSession(props.run))
 const inOwnCopy = computed(() => isOwnCopy(props.run.folder))
 const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end.error : null))
 </script>
@@ -57,13 +55,13 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
           @click="openOnAgentTab(report.prKey, { kind: 'report', key: report.key })"
         />
       </AppTooltip>
-      <AppTooltip v-if="session" text="Continue">
+      <AppTooltip v-if="session" :text="session.label">
         <UButton
-          :icon="CONTINUE_ICON"
+          :icon="session.icon"
           variant="ghost"
           color="neutral"
-          aria-label="Continue"
-          @click="continueSession(session)"
+          :aria-label="session.label"
+          @click="session.onSelect()"
         />
       </AppTooltip>
       <AppTooltip v-if="canRunAgain(run)" text="Run again">

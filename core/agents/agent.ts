@@ -22,6 +22,23 @@ export interface RunAgent {
   sessionId: string | null
 }
 
+/** An agent's session, and the folder it can go on in. */
+export interface AgentSession {
+  agentId: string
+  sessionId: string
+  folder: string
+}
+
+/** The session of a run or a report, if rvu knows it. */
+export const agentSessionOf = ({
+  agent,
+  folder,
+}: {
+  agent: RunAgent | null
+  folder: string | null
+}): AgentSession | null =>
+  agent?.sessionId && folder ? { agentId: agent.id, sessionId: agent.sessionId, folder } : null
+
 type LaterCommand = 'forkCommand' | 'terminalStartCommand' | 'terminalContinueCommand'
 
 /** An agent saved before it could start in a terminal had one command, which only continued. */

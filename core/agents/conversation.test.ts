@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { previewOf } from '../domain/preview'
-import type { Agent } from './agent'
+import type { Agent, AgentSession } from './agent'
 import {
   answerTurn,
   askedCode,
@@ -21,6 +21,7 @@ import {
   withTurn,
   failTurn,
   updateTurn,
+  usableSession,
   type Answer,
   type Conversation,
   type Turn,
@@ -49,6 +50,16 @@ const subject = { kind: 'thread', threadKey: 'o/r#1:t:1' } as const
 /** The run works where the earlier ones did. */
 const inSameFolder = { folder: '/w', newSessionId: 'new' }
 
+const planOf = (
+  conversation: Conversation,
+  turnId: string,
+  {
+    by = agent,
+    at = inSameFolder,
+    origin = null,
+  }: { by?: Agent; at?: typeof inSameFolder; origin?: AgentSession | null } = {},
+) => planRun(conversation, turnId, by, usableSession(conversation, turnId, by, origin), at)
+
 const answered = (id: string, question: string, sessionId: string, agentId = 'a', text = `a-${id}`): Turn =>
   endTurn(
     answerTurn(startTurn(newTurn(id, question, '2026-12-01T09:00:00Z'), run(sessionId, agentId)), {
@@ -67,7 +78,7 @@ describe('planRun', () => {
   it('starts a session with the first message', () => {
     const conversation = conversationOf(newTurn('t1', 'q1', 'now'))
 
-    expect(planRun(conversation, 't1', agent, inSameFolder, null)).toEqual({
+    expect(planOf(conversation, 't1')).toEqual({
       kind: 'start',
       command: 'start',
       sessionId: 'new',
@@ -78,7 +89,7 @@ describe('planRun', () => {
   it('continues the answered session on the same agent', () => {
     const conversation = conversationOf(answered('t1', 'q1', 's1'), newTurn('t2', 'q2', 'now'))
 
-    expect(planRun(conversation, 't2', agent, inSameFolder, null)).toEqual({
+    expect(planOf(conversation, 't2')).toEqual({
       kind: 'continue',
       command: 'continue',
       sessionId: 's1',
@@ -89,14 +100,14 @@ describe('planRun', () => {
     const conversation = conversationOf(answered('t1', 'q1', 's1', 'a', 'a1'), newTurn('t2', 'q2', 'now'))
     const expected = { kind: 'start', sessionId: 'new', earlier: [{ question: 'q1', answer: 'a1' }] }
 
-    expect(planRun(conversation, 't2', { ...agent, continueCommand: null }, inSameFolder, null)).toMatchObject(expected)
-    expect(planRun(conversation, 't2', { ...agent, id: 'b' }, inSameFolder, null)).toMatchObject(expected)
+    expect(planOf(conversation, 't2', { by: { ...agent, continueCommand: null } })).toMatchObject(expected)
+    expect(planOf(conversation, 't2', { by: { ...agent, id: 'b' } })).toMatchObject(expected)
   })
 
   it('starts again with the conversation so far when the run works in another folder', () => {
     const conversation = conversationOf(answered('t1', 'q1', 's1', 'a', 'a1'), newTurn('t2', 'q2', 'now'))
 
-    expect(planRun(conversation, 't2', agent, { folder: '/own', newSessionId: 'new' }, null)).toEqual({
+    expect(planOf(conversation, 't2', { at: { folder: '/own', newSessionId: 'new' } })).toEqual({
       kind: 'start',
       command: 'start',
       sessionId: 'new',
@@ -111,35 +122,31 @@ describe('planRun', () => {
     )
     const conversation = conversationOf(reported, newTurn('t2', 'q2', 'now'))
 
-    expect(planRun(conversation, 't2', agent, inSameFolder, null)).toMatchObject({ kind: 'continue', sessionId: 't1' })
-    expect(latestSession(conversation)).toEqual({ sessionId: 't1', agentId: 'a', worktree: '/w' })
+    expect(planOf(conversation, 't2')).toMatchObject({ kind: 'continue', sessionId: 't1' })
+    expect(latestSession(conversation)).toEqual({ sessionId: 't1', agentId: 'a', folder: '/w' })
   })
 
-  it('continues past messages that never ran, were stopped or failed once, but not past a second failure', () => {
+  it('continues past messages that never ran or were stopped, but not past a failed one', () => {
     const ended = (id: string, stopped: boolean) =>
       endTurn(startTurn(newTurn(id, id, 'now'), run('s1')), { exitCode: 1, stopped })
     const refused = failTurn(newTurn('t2', 'q2', 'now'), 'no')
     const planAfter = (...turns: Turn[]) =>
-      planRun(
-        conversationOf(answered('t1', 'q1', 's1'), ...turns, newTurn('next', 'q', 'now')),
-        'next',
-        agent,
-        inSameFolder,
-        null,
-      )
+      planOf(conversationOf(answered('t1', 'q1', 's1'), ...turns, newTurn('next', 'q', 'now')), 'next')
     const sameSession = { kind: 'continue', sessionId: 's1' }
+    const newSession = { kind: 'start', sessionId: 'new' }
 
     expect(planAfter(refused)).toMatchObject(sameSession)
     expect(planAfter(ended('t2', true), ended('t3', true))).toMatchObject(sameSession)
-    expect(planAfter(ended('t2', false))).toMatchObject(sameSession)
-    expect(planAfter(ended('t2', false), ended('t3', false))).toMatchObject({ kind: 'start', sessionId: 'new' })
+    expect(planAfter(ended('t2', false))).toMatchObject(newSession)
+    expect(planAfter(ended('t2', false), ended('t3', true))).toMatchObject(newSession)
+    expect(planAfter(ended('t2', false), answered('t3', 'q3', 's2'))).toMatchObject({ ...sameSession, sessionId: 's2' })
   })
 
   it('never reuses a failed session on try again', () => {
     const failed = failTurn(startTurn(newTurn('t1', 'q1', 'now'), run('s1')), 'no')
     const conversation = conversationOf(retryTurn(failed))
 
-    expect(planRun(conversation, 't1', agent, inSameFolder, null)).toMatchObject({ kind: 'start', sessionId: 'new' })
+    expect(planOf(conversation, 't1')).toMatchObject({ kind: 'start', sessionId: 'new' })
   })
 
   describe('about an item', () => {
@@ -150,11 +157,11 @@ describe('planRun', () => {
     const fork = { kind: 'fork', command: 'fork', sessionId: 'new', forkedFrom: 'reported', earlier: [] }
 
     it('forks the session that reported it with the first message', () => {
-      expect(planRun(first, 't1', agent, inSameFolder, origin)).toEqual(fork)
+      expect(planOf(first, 't1', { origin })).toEqual(fork)
     })
 
     it('continues the fork with the second', () => {
-      const plan = planRun(second, 't2', agent, inSameFolder, origin)
+      const plan = planOf(second, 't2', { origin })
 
       expect(plan).toEqual({ kind: 'continue', command: 'continue', sessionId: 's1' })
     })
@@ -164,13 +171,13 @@ describe('planRun', () => {
     it('forks again when a failed first message is tried again', () => {
       const conversation = conversationOf(retryTurn(failed))
 
-      expect(planRun(conversation, 't1', agent, inSameFolder, origin)).toEqual(fork)
+      expect(planOf(conversation, 't1', { origin })).toEqual(fork)
     })
 
     it('starts a session with a new message after a failed one, as the one to fork may be gone', () => {
       const conversation = conversationOf(failed, newTurn('t2', 'q2', 'now'))
 
-      expect(planRun(conversation, 't2', agent, inSameFolder, origin)).toEqual({
+      expect(planOf(conversation, 't2', { origin })).toEqual({
         kind: 'start',
         command: 'start',
         sessionId: 'new',
@@ -179,7 +186,7 @@ describe('planRun', () => {
     })
 
     it('starts a session with the conversation so far when the fork can’t be continued', () => {
-      const plan = planRun(second, 't2', { ...agent, continueCommand: null }, inSameFolder, origin)
+      const plan = planOf(second, 't2', { by: { ...agent, continueCommand: null }, origin })
 
       expect(plan).toMatchObject({ kind: 'start', earlier: [{ question: 'q1', answer: 'a1' }] })
     })
@@ -187,9 +194,9 @@ describe('planRun', () => {
     it('starts a session in another folder, with another agent or without a fork command', () => {
       const start = { kind: 'start', command: 'start', sessionId: 'new', earlier: [] }
 
-      expect(planRun(first, 't1', agent, { ...inSameFolder, folder: '/own' }, origin)).toEqual(start)
-      expect(planRun(first, 't1', { ...agent, id: 'b' }, inSameFolder, origin)).toEqual(start)
-      expect(planRun(first, 't1', { ...agent, forkCommand: null }, inSameFolder, origin)).toEqual(start)
+      expect(planOf(first, 't1', { at: { ...inSameFolder, folder: '/own' }, origin })).toEqual(start)
+      expect(planOf(first, 't1', { by: { ...agent, id: 'b' }, origin })).toEqual(start)
+      expect(planOf(first, 't1', { by: { ...agent, forkCommand: null }, origin })).toEqual(start)
     })
   })
 

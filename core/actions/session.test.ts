@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Agent } from '../agents/agent'
-import { finishedRun } from '../testing/builders'
-import { sessionCommand, sessionOf } from './session'
+import { continuedBy, sessionCommand } from './session'
 
 const agent: Agent = {
   id: 'a',
@@ -13,37 +12,22 @@ const agent: Agent = {
   terminalContinueCommand: 'a resume "$RVU_SESSION_ID"',
 }
 
-const ended = finishedRun('r1', '2026-01-01T00:00:00Z', {
-  actionId: 'address',
-  actionName: 'Address comments',
-  command: agent.terminalStartCommand!,
-  mode: 'terminal',
-  folder: '/w/r',
-  agent: { id: 'a', name: 'Agent', sessionId: 'id-1' },
-})
+const session = { agentId: 'a', sessionId: 'id-1', folder: '/w/r' }
+const about = { prKey: 'o/r#1', name: 'Address comments', run: null }
 
-describe('sessionOf', () => {
-  it("is an ended run's session, with its agent's command to continue it", () => {
-    expect(sessionOf(ended, [agent])).toEqual({
-      agent: { id: 'a', name: 'Agent', sessionId: 'id-1' },
+describe('continuedBy', () => {
+  it("is the session with its agent's command to continue it", () => {
+    expect(continuedBy([agent], session, about)).toEqual({
+      ...about,
+      session,
+      agentName: 'Agent',
       command: 'a resume "$RVU_SESSION_ID"',
-      folder: '/w/r',
-      prKey: 'o/r#1',
-      name: 'Address comments',
-      run: ended,
     })
   })
 
-  it("is null while the run goes, and when the session or its folder isn't known", () => {
-    expect(sessionOf({ ...ended, end: null }, [agent])).toBeNull()
-    expect(sessionOf({ ...ended, agent: null }, [agent])).toBeNull()
-    expect(sessionOf({ ...ended, agent: { id: 'a', name: 'Agent', sessionId: null } }, [agent])).toBeNull()
-    expect(sessionOf({ ...ended, folder: null }, [agent])).toBeNull()
-  })
-
   it("is null once its agent is deleted or can't continue", () => {
-    expect(sessionOf(ended, [])).toBeNull()
-    expect(sessionOf(ended, [{ ...agent, terminalContinueCommand: null }])).toBeNull()
+    expect(continuedBy([], session, about)).toBeNull()
+    expect(continuedBy([{ ...agent, terminalContinueCommand: null }], session, about)).toBeNull()
   })
 })
 
@@ -51,14 +35,16 @@ describe('sessionCommand', () => {
   const values = { sessionId: 'id-1', mcpUrl: 'http://x', mcpConfig: '/runs/x/mcp.json', runDir: '/runs/x' }
 
   it('goes to the folder, and fills in the variables', () => {
-    const session = { folder: "/w/My Code's", command: 'a resume "$RVU_SESSION_ID" "$RVU_MCP_CONFIG"' }
+    const command = 'a resume "$RVU_SESSION_ID" "$RVU_MCP_CONFIG"'
 
-    expect(sessionCommand(session, values)).toBe(`cd '/w/My Code'\\''s' && a resume "id-1" "/runs/x/mcp.json"`)
+    expect(sessionCommand({ session: { ...session, folder: "/w/My Code's" }, command }, values)).toBe(
+      `cd '/w/My Code'\\''s' && a resume "id-1" "/runs/x/mcp.json"`,
+    )
   })
 
   it('leaves a plain folder unquoted', () => {
-    const session = { folder: '/w/r', command: 'a "$RVU_MCP_URL" "${RVU_RUN_DIR}"' }
+    const command = 'a "$RVU_MCP_URL" "${RVU_RUN_DIR}"'
 
-    expect(sessionCommand(session, values)).toBe('cd /w/r && a "http://x" "/runs/x"')
+    expect(sessionCommand({ session, command }, values)).toBe('cd /w/r && a "http://x" "/runs/x"')
   })
 })

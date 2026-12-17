@@ -1,5 +1,6 @@
-import { isRunning, type NewRun } from '@core/actions/run'
+import { isRunning, type ActionRun, type NewRun } from '@core/actions/run'
 import { continuedBy, sessionCommand, type TerminalSession } from '@core/actions/session'
+import { agentSessionOf } from '@core/agents/agent'
 import type { Report } from '@core/agents/reports'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
@@ -14,6 +15,7 @@ import { useRunPanel } from './useRunPanel'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { outsideValues } from './workspace/runProcess'
+import { findRun, openRunOf } from './workspace/runRecords'
 
 /** A menu item or a button: the ⋯ menus show these as items, the Agent tab's panes as buttons. */
 export interface SessionAction {
@@ -26,7 +28,7 @@ export interface SessionAction {
 export function useSessionActions() {
   const { actions, agents } = usePreferences()
   const { snapshots } = useWorkspace()
-  const { runs, launch } = useActionRuns()
+  const { launch } = useActionRuns()
   const { showGoing } = useRunPanel()
   const { isCheckedOutIn, isGone, isOwnCopy } = useWorktrees()
   const { isWorkingIn } = useAgentQuestions()
@@ -37,11 +39,8 @@ export function useSessionActions() {
 
   const refuse = (title: string) => toast.add({ title, color: 'error' })
 
-  const openRunOf = (sessionId: string) =>
-    runs.value.find(run => isRunning(run) && run.agent?.sessionId === sessionId) ?? null
-
   /** Asks before a session goes on in a folder of the viewer's that has another branch by now. */
-  async function mayContinueIn({ folder, run }: TerminalSession, pr: PullRequest): Promise<boolean> {
+  async function mayContinueIn({ session: { folder }, run }: TerminalSession, pr: PullRequest): Promise<boolean> {
     const checksOutPr = run && actions.value.find(action => action.id === run.actionId)?.checksOutPr
     // rvu's copy has no branch, and an action that checks the PR out started on another one.
     if (isOwnCopy(folder) || checksOutPr) return true
@@ -58,9 +57,10 @@ export function useSessionActions() {
    * Goes on with an agent's session in the run panel, in the folder it ran in, or shows it when it's still open
    * there.
    */
-  async function continueSession(session: TerminalSession) {
-    const { agent, command, folder, prKey, name, run } = session
-    if (isWorkingIn(agent.sessionId)) {
+  async function continueSession(terminalSession: TerminalSession) {
+    const { session, agentName, command, prKey, name, run } = terminalSession
+    const { agentId, sessionId, folder } = session
+    if (isWorkingIn(sessionId)) {
       refuse('The agent is still working in this session. Continue once it’s done.')
       return
     }
@@ -71,15 +71,16 @@ export function useSessionActions() {
       return
     }
 
-    if (!openRunOf(agent.sessionId) && !(await mayContinueIn(session, pr))) return
+    if (!openRunOf(sessionId) && !(await mayContinueIn(terminalSession, pr))) return
 
     // Looked up again, as a second click may have started it meanwhile.
-    const open = openRunOf(agent.sessionId)
+    const open = openRunOf(sessionId)
     if (open) {
       showGoing(open)
       return
     }
 
+    const agent = { id: agentId, name: agentName, sessionId }
     const continued: NewRun = {
       actionId: run?.actionId ?? 'session',
       actionName: name,
@@ -94,56 +95,66 @@ export function useSessionActions() {
       code: null,
     }
     await launch(continued, pr, begin =>
-      begin({ folder, code: null, items: continued.items, agent, sessionId: agent.sessionId, env: {}, prompt: null }),
+      begin({ folder, code: null, items: continued.items, agent, sessionId, env: {}, prompt: null }),
     )
   }
 
-  async function copySessionCommand(session: TerminalSession) {
+  async function copySessionCommand(terminalSession: TerminalSession) {
     await attempt(async () => {
-      const values = await outsideValues(session.agent.sessionId)
-      await copy(sessionCommand(session, values), 'session command')
+      const values = await outsideValues(terminalSession.session.sessionId)
+      await copy(sessionCommand(terminalSession, values), 'session command')
     })
   }
 
-  /** None without a session. */
-  function sessionItems(session: TerminalSession | null): SessionAction[] {
-    if (!session) return []
+  const continueAction = (session: TerminalSession): SessionAction => ({
+    label: 'Continue in terminal',
+    icon: CONTINUE_ICON,
+    onSelect: () => void continueSession(session),
+  })
 
-    return [
-      {
-        label: 'Copy session command',
-        icon: 'i-lucide-terminal',
-        onSelect: () => void copySessionCommand(session),
-      },
-      {
-        label: 'Continue in terminal',
-        icon: CONTINUE_ICON,
-        onSelect: () => void continueSession(session),
-      },
-    ]
-  }
+  const copyAction = (session: TerminalSession): SessionAction => ({
+    label: 'Copy session command',
+    icon: 'i-lucide-terminal',
+    onSelect: () => void copySessionCommand(session),
+  })
+
+  /** A question's. None without a session. */
+  const sessionItems = (session: TerminalSession | null): SessionAction[] =>
+    session ? [copyAction(session), continueAction(session)] : []
 
   /**
-   * Continues the session that made the report, or shows it while it's open. From what the report keeps, as its run may
-   * have been trimmed. None when rvu doesn't know its session, its folder or agent is gone, or the agent can't continue
-   * one. rvu's copy of a PR goes once it closed. None either while it goes on in the background, where there's nothing to
-   * type into.
+   * The session a run or a report comes from. Null when rvu doesn't know it, its folder or agent is gone, or the agent
+   * can't continue one. rvu's copy of a PR goes once it closed.
    */
-  function reportSession({ agent, folder, prKey, runId, actionName }: Report): SessionAction | null {
-    if (!agent?.sessionId || !folder) return null
+  function sessionBehind(made: ActionRun | Report, run: ActionRun | null): TerminalSession | null {
+    const session = agentSessionOf(made)
+    const { prKey, actionName } = made
+    if (!session || isGone(session.folder, repoOfPrKey(prKey))) return null
+    if (isOwnCopy(session.folder) && snapshots.value.get(prKey)?.pr.status !== 'open') return null
 
-    const open = openRunOf(agent.sessionId)
-    if (open?.mode === 'background') return null
-    if (open) return { label: 'Show session', icon: SHOW_SESSION_ICON, onSelect: () => showGoing(open) }
-    if (isGone(folder, repoOfPrKey(prKey))) return null
-    if (isOwnCopy(folder) && snapshots.value.get(prKey)?.pr.status !== 'open') return null
-
-    const run = runs.value.find(({ id }) => id === runId) ?? null
-    const session = continuedBy(agents.value, agent.id, agent.sessionId, { folder, prKey, name: actionName, run })
-    if (!session) return null
-
-    return { label: 'Continue in terminal', icon: CONTINUE_ICON, onSelect: () => void continueSession(session) }
+    return continuedBy(agents.value, session, { prKey, name: actionName, run })
   }
 
-  return { sessionItems, reportSession, copySessionCommand, continueSession }
+  /** Continues the session, or shows it while it's open. None while it works in the background, with nothing to type into. */
+  function goOn(made: ActionRun | Report, run: ActionRun | null): SessionAction | null {
+    const open = made.agent?.sessionId ? openRunOf(made.agent.sessionId) : null
+    if (open?.mode === 'background') return null
+    if (open) return { label: 'Show session', icon: SHOW_SESSION_ICON, onSelect: () => showGoing(open) }
+
+    const session = sessionBehind(made, run)
+    return session && continueAction(session)
+  }
+
+  /** None while the run goes, as it's on screen already. */
+  const runSession = (run: ActionRun) => (isRunning(run) ? null : goOn(run, run))
+
+  function copyRunSession(run: ActionRun): SessionAction | null {
+    const session = isRunning(run) ? null : sessionBehind(run, run)
+    return session && copyAction(session)
+  }
+
+  /** From what the report keeps, as its run may have been trimmed. */
+  const reportSession = (report: Report) => goOn(report, findRun(report.runId))
+
+  return { sessionItems, runSession, copyRunSession, reportSession }
 }

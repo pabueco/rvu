@@ -1,4 +1,4 @@
-import type { ActionRun } from '@core/actions/run'
+import { isRunning, type ActionRun } from '@core/actions/run'
 import { services } from './services'
 
 // On its own, as the run panel shows the runs and `useActionRuns` needs to know which of them it shows.
@@ -19,6 +19,10 @@ export async function save(changed: ActionRun[]) {
 }
 
 export const findRun = (id: string | null) => runs.value.find(run => run.id === id) ?? null
+
+/** The run that's going in an agent's session. */
+export const openRunOf = (sessionId: string) =>
+  runs.value.find(run => isRunning(run) && run.agent?.sessionId === sessionId) ?? null
 
 /** Changes the run as it is at that moment, which may have ended since it was read. */
 export async function changeRun(id: string, edit: (run: ActionRun) => ActionRun) {

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { isRunning, type ActionRun } from '@core/actions/run'
-import { sessionOf } from '@core/actions/session'
 import { runCard, STATUS_LABELS } from '@core/views/runList'
 import type { ContextMenuItem } from '@nuxt/ui'
-import { AGENT_ICON, CONTINUE_ICON, RUN_STATUS_BADGES } from '~/lib/badges'
+import { AGENT_ICON, RUN_STATUS_BADGES } from '~/lib/badges'
 
 const props = defineProps<{
   run: ActionRun
@@ -19,8 +18,7 @@ defineEmits<{ select: [] }>()
 
 const { cancel, dismiss, markRead, markUnread, cancelling, states, hasNews, reportOf } = useActionRuns()
 const { runAgain, canRunAgain } = usePrActions()
-const { copySessionCommand, continueSession } = useSessionActions()
-const { agents } = usePreferences()
+const { runSession, copyRunSession } = useSessionActions()
 const copy = useCopy()
 
 const report = computed(() => reportOf(props.run))
@@ -33,7 +31,8 @@ const detailClass = computed(() => (card.value.status === 'failed' ? 'text-error
 
 const menu = computed((): ContextMenuItem[][] => {
   const { run, inFolder } = props
-  const session = sessionOf(run, agents.value)
+  const session = runSession(run)
+  const copySession = copyRunSession(run)
 
   const goOn: ContextMenuItem[] = []
   if (report.value) {
@@ -44,9 +43,7 @@ const menu = computed((): ContextMenuItem[][] => {
       onSelect: () => openOnAgentTab(prKey, { kind: 'report', key }),
     })
   }
-  if (session) {
-    goOn.push({ label: 'Continue', icon: CONTINUE_ICON, onSelect: () => void continueSession(session) })
-  }
+  if (session) goOn.push(session)
   if (canRunAgain(run)) {
     goOn.push({ label: 'Run again', icon: 'i-lucide-rotate-cw', onSelect: () => void runAgain(run) })
   }
@@ -69,13 +66,7 @@ const menu = computed((): ContextMenuItem[][] => {
       onSelect: () => void copy(run.command, 'command', { showText: false }),
     })
   }
-  if (session) {
-    about.push({
-      label: 'Copy session command',
-      icon: 'i-lucide-terminal',
-      onSelect: () => void copySessionCommand(session),
-    })
-  }
+  if (copySession) about.push(copySession)
 
   const dismissing: ContextMenuItem[] = inFolder
     ? []

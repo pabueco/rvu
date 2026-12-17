@@ -206,6 +206,7 @@ describe('starting a run', () => {
 
 /** What `git` says once nothing has the PR checked out. */
 const NOT_CHECKED_OUT = [{ path: CHECKOUT, head: 'base', branch: 'main' }]
+const ON_ANOTHER_BRANCH = [...NOT_CHECKED_OUT, { path: '/src/r-1', head: 'base', branch: 'other' }]
 
 describe('what an action takes along', () => {
   it("a prompt starts its agent where the PR is checked out, with what's ticked", async () => {
@@ -414,7 +415,7 @@ describe('continuing an ended session', () => {
 
   it("asks first when the PR isn't checked out there any more", async () => {
     const { app, world, first } = await openEnded()
-    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+    world.git.setWorktrees(CHECKOUT, ON_ANOTHER_BRANCH)
 
     await app.continueRun(first.id)
     expect(app.confirmQuestion()).toEqual({
@@ -432,12 +433,36 @@ describe('continuing an ended session', () => {
 
   it("doesn't ask for an action that checks the PR out itself", async () => {
     const { app, world, first } = await openEnded({ ...address, checksOutPr: true })
-    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+    world.git.setWorktrees(CHECKOUT, ON_ANOTHER_BRANCH)
 
     await app.continueRun(first.id)
 
     expect(app.confirmQuestion()).toBeNull()
     expect(app.runs()).toHaveLength(2)
+  })
+
+  it('offers nothing once its folder is gone', async () => {
+    const { app, world, first } = await openEnded()
+    expect(app.runSession(first.id)).toBe('Continue in terminal')
+
+    world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
+    await app.refreshWorktrees()
+
+    expect(app.runSession(first.id)).toBeNull()
+  })
+
+  it('an ended run shows its session while that goes on in a later one', async () => {
+    const { app, first } = await openEnded()
+    await app.openPr(1)
+    await app.continueRun(first.id)
+    const [later] = app.runs()
+    expect(app.runSession(later!.id)).toBeNull()
+    expect(app.runSession(first.id)).toBe('Show session')
+
+    await app.continueRun(first.id)
+
+    expect(app.runs()).toHaveLength(2)
+    expect(app.runPanel().shown).toBe(later!.id)
   })
 
   it('continuing twice at once starts it once', async () => {

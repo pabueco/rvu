@@ -1,7 +1,6 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
-import { isRunning } from '@core/actions/run'
 import { continuedBy, type TerminalSession } from '@core/actions/session'
-import { defaultAgent } from '@core/agents/agent'
+import { agentSessionOf, defaultAgent } from '@core/agents/agent'
 import { ANSWER_TOOL, answerForGitHub, parseAnswer } from '@core/agents/answer'
 import {
   answerTurn,
@@ -24,7 +23,6 @@ import {
   type Conversation,
   type QuestionSubject,
   type RunPlan,
-  type SessionOrigin,
   type Turn,
   type TurnRun,
 } from '@core/agents/conversation'
@@ -50,6 +48,7 @@ import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
 import { startProcess, stopProcess } from './workspace/runProcess'
+import { openRunOf } from './workspace/runRecords'
 import { services, whenReady } from './workspace/services'
 
 /** What the side panel is about: the thread, the lines or the item it's beside. */
@@ -185,12 +184,6 @@ async function schedule(conversationId: string) {
   await schedule(conversationId)
 }
 
-/** From the store, as a question left from before a restart can start before the runs are in memory. */
-async function isOpenInTerminal(sessionId: string): Promise<boolean> {
-  const actionRuns = await services().store.listRuns()
-  return actionRuns.some(run => isRunning(run) && run.agent?.sessionId === sessionId)
-}
-
 /** The report whose item the conversation is about. Null for any other, and once it's deleted. */
 function reportAskedAbout({ prKey, subject }: Conversation): Report | null {
   if (subject.kind !== 'item') return null
@@ -198,11 +191,6 @@ function reportAskedAbout({ prKey, subject }: Conversation): Report | null {
   const { itemOf, reportOf } = useReports()
   const item = itemOf(prKey, subject.itemKey)
   return item && reportOf(prKey, item.reportKey)
-}
-
-/** The session that made the report, if rvu knows it. */
-function sessionOfReport({ agent, folder }: Report): SessionOrigin | null {
-  return agent?.sessionId && folder ? { agentId: agent.id, sessionId: agent.sessionId, folder } : null
 }
 
 /** Where the conversation goes on: where it was, as long as the PR is there, or else where the viewer wants it. */
@@ -232,10 +220,12 @@ async function startRun(conversation: Conversation, turn: Turn) {
   const pr = useWorkspace().snapshots.value.get(conversation.prKey)?.pr
   if (!pr) throw new Error('That PR isn’t stored any more.')
 
-  const origin = report && sessionOfReport(report)
+  const usable = usableSession(conversation, turn.id, agent, report && agentSessionOf(report))
   // A chat about an item stays where its session is, wherever the PR is by now.
-  const session = conversation.subject.kind === 'item' ? usableSession(conversation, turn.id, agent, origin) : null
-  const place = session ? await placeOfSession(session.folder, pr) : await choosePlaceFor(conversation, pr)
+  const place =
+    usable && conversation.subject.kind === 'item'
+      ? await placeOfSession(usable.session.folder, pr)
+      : await choosePlaceFor(conversation, pr)
   if (!place) {
     await changeTurn(conversation.id, turn.id, queued => endTurn(queued, { exitCode: null, stopped: true }))
     return
@@ -243,10 +233,9 @@ async function startRun(conversation: Conversation, turn: Turn) {
 
   await inAgentFolder(pr, place.folder, async at => {
     const { folder, code } = at
-    const here = { folder, newSessionId: crypto.randomUUID() }
-    const plan = planRun(conversation, turn.id, agent, here, origin)
+    const plan = planRun(conversation, turn.id, agent, usable, { folder, newSessionId: crypto.randomUUID() })
     // Run twice at once, a session fails or splits in two, depending on the agent. Forking one that's open is fine.
-    if (plan.kind === 'continue' && (await isOpenInTerminal(plan.sessionId))) throw new Error(SESSION_OPEN)
+    if (plan.kind === 'continue' && openRunOf(plan.sessionId)) throw new Error(SESSION_OPEN)
     const prompt = await promptFor(conversation, turn.question, plan, pr, at)
 
     // From here on nothing is awaited until the process is known, so one that's deleted can't be missed.
@@ -397,8 +386,7 @@ function terminalSession(conversationId: string): TerminalSession | null {
   const session = latestSession(conversation)
   if (!session) return null
 
-  return continuedBy(agents.value, session.agentId, session.sessionId, {
-    folder: session.worktree,
+  return continuedBy(agents.value, session, {
     prKey: conversation.prKey,
     name: `Question · ${placeOf(conversation)}`,
     run: null,

@@ -83,7 +83,7 @@ export const WithReport = meta.story({
 /** Nobody reads what a prompt in the background prints, so one that succeeded without a report says so. */
 export const EndedWithoutReport = meta.story({ args: { run: backgroundReview } })
 
-/** Ended, so it offers Continue beside Run again. */
+/** Ended, so it offers "Continue in terminal" beside Run again. */
 export const Continuable = meta.story({
   args: { run: { ...session, folder: checkouts[API], items, end: ended } },
 })

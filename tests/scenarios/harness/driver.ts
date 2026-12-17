@@ -10,7 +10,6 @@ import type { Item, ItemAnswer, Report } from '@core/agents/reports'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
-import { sessionOf, type TerminalSession } from '@core/actions/session'
 import type { AgentSelection } from '@core/domain/agentSelection'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
@@ -337,7 +336,9 @@ export interface App {
   runAgain(runId: string): Promise<void>
   /** Whether the run's card and header offer Run again. */
   canRunAgain(runId: string): boolean
-  /** Continue, on an ended run's card or header. */
+  /** What an ended run's card and header offer for its session: "Continue in terminal", "Show session", or null. */
+  runSession(runId: string): string | null
+  /** Picks it. */
   continueRun(runId: string): Promise<void>
   /** Copy session command in an ended run's menu. */
   copyRunSessionCommand(runId: string): Promise<void>
@@ -994,12 +995,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     }
   }
 
-  function sessionOfRun(runId: string): TerminalSession {
-    const session = sessionOf(runOf(runId), preferences.agents.value)
-    if (!session) throw new Error(`Run ${runId} has no session to continue`)
-    return session
-  }
-
   /** Picks a session action of the question's, as its ⋯ menu does. */
   async function runSessionAction(conversationId: string, label: string) {
     const items = sessionActions.sessionItems(agentQuestions.terminalSession(conversationId))
@@ -1466,13 +1461,17 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
+    runSession: runId => sessionActions.runSession(runOf(runId))?.label ?? null,
     async continueRun(runId) {
-      // Not awaited, as it can ask about the folder first.
-      void sessionActions.continueSession(sessionOfRun(runId))
+      const action = sessionActions.runSession(runOf(runId))
+      if (!action) throw new Error(`Run ${runId} has no session to go on with`)
+      action.onSelect()
       await settle()
     },
     async copyRunSessionCommand(runId) {
-      await sessionActions.copySessionCommand(sessionOfRun(runId))
+      const action = sessionActions.copyRunSession(runOf(runId))
+      if (!action) throw new Error(`Run ${runId} has no session to copy`)
+      action.onSelect()
       await settle()
     },
     async cancelRun(runId) {
