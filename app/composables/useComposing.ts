@@ -9,13 +9,16 @@ export function useComposing(box: Ref<HTMLElement | null>) {
   const outside = (target: EventTarget | null) =>
     target instanceof Element && !box.value?.contains(target) && !target.closest('[role="menu"]')
 
-  // WebKit doesn't focus a clicked button, so a click on the composer's own tools blurs the
-  // editor towards nothing. Only a click or focus that lands somewhere else closes it.
+  // WebKit doesn't focus a clicked button, so a click on the composer's own tools moves the focus
+  // to the nearest pane around it that takes it, or to nothing. Neither is leaving it: only a click
+  // or focus that lands somewhere else closes it.
   function onPointerDown(event: PointerEvent) {
     if (outside(event.target)) composing.value = false
   }
   function onFocusOut(event: FocusEvent) {
-    if (outside(event.relatedTarget)) composing.value = false
+    const next = event.relatedTarget
+    const isAround = next instanceof Node && next.contains(box.value)
+    if (!isAround && outside(next)) composing.value = false
   }
   function onEscape() {
     composing.value = false
