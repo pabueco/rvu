@@ -125,21 +125,22 @@ describe('linesAfter', () => {
     expect(after(20, 22)).toMatchObject({ start: 21, end: 23 })
   })
 
-  it('is null when any of them went, was rewritten or has new ones in between', () => {
-    expect(after(2, 2)).toBeNull()
-    expect(after(5, 6)).toBeNull()
-    expect(after(7, 8)).toBeNull()
+  it('is their file when any of them went, was rewritten or has new ones in between', () => {
+    const theFile = { kind: 'file', path: 'a.ts' }
+    expect(after(2, 2)).toEqual(theFile)
+    expect(after(5, 6)).toEqual(theFile)
+    expect(after(7, 8)).toEqual(theFile)
   })
 
   it('keeps the lines of a file that stayed the same, and follows a renamed one', () => {
-    expect(after(3, 5, 'b.ts')).toEqual({ path: 'b.ts', at: 'head', start: 3, end: 5 })
-    const renamed = fileChange('new.ts', { previousPath: 'old.ts', status: 'renamed', patch: '@@ -1 +1,2 @@\n+0\n 1' })
-    expect(linesAfter({ path: 'old.ts', at: 'head', start: 1, end: 1 }, [renamed])).toEqual({
-      path: 'new.ts',
-      at: 'head',
-      start: 2,
-      end: 2,
-    })
+    expect(after(3, 5, 'b.ts')).toEqual({ kind: 'lines', path: 'b.ts', at: 'head', start: 3, end: 5 })
+
+    const inOld = { path: 'old.ts', at: 'head', start: 1, end: 1 } as const
+    const renamed = (patch: string | null) => fileChange('new.ts', { previousPath: 'old.ts', status: 'renamed', patch })
+    const inNew = { kind: 'lines', path: 'new.ts', at: 'head' }
+    expect(linesAfter(inOld, [renamed('@@ -1 +1,2 @@\n+0\n 1')])).toEqual({ ...inNew, start: 2, end: 2 })
+    expect(linesAfter(inOld, [renamed(null)])).toEqual({ ...inNew, start: 1, end: 1 })
+    expect(linesAfter(inOld, [renamed('@@ -1 +1 @@\n-1\n+0')])).toEqual({ kind: 'file', path: 'new.ts' })
   })
 })
 

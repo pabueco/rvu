@@ -123,7 +123,8 @@ export function useSessionActions() {
   /**
    * Continues the session that made the report, or shows it while it's open. From what the report keeps, as its run may
    * have been trimmed. None when rvu doesn't know its session, its folder or agent is gone, or the agent can't continue
-   * one. None either while it goes on in the background, where there's nothing to type into.
+   * one. rvu's copy of a PR goes once it closed. None either while it goes on in the background, where there's nothing to
+   * type into.
    */
   function reportSession({ agent, folder, prKey, runId, actionName }: Report): SessionAction | null {
     if (!agent?.sessionId || !folder) return null
@@ -132,6 +133,7 @@ export function useSessionActions() {
     if (open?.mode === 'background') return null
     if (open) return { label: 'Show session', icon: SHOW_SESSION_ICON, onSelect: () => showGoing(open) }
     if (isGone(folder, repoOfPrKey(prKey))) return null
+    if (isOwnCopy(folder) && snapshots.value.get(prKey)?.pr.status !== 'open') return null
 
     const run = runs.value.find(({ id }) => id === runId) ?? null
     const session = continuedBy(agents.value, agent.id, agent.sessionId, { folder, prKey, name: actionName, run })

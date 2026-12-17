@@ -1,5 +1,5 @@
 import { commentPlace, commentTarget, itemForGitHub, type CommentTarget } from '@core/agents/itemText'
-import type { CodeLines, Reference } from '@core/agents/references'
+import type { CodeLines, LinesOrFile, Reference } from '@core/agents/references'
 import type { DraftRef, Item, Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
 import type { Draft } from '@core/drafts/drafts'
@@ -44,29 +44,24 @@ async function draftReply(threadKey: string, text: string): Promise<DraftRef> {
 
 /**
  * Where the item's lines are in what GitHub has. An agent in the viewer's folder read code that may differ from it, so
- * its line numbers mean nothing there. Null for lines that aren't in the PR as they were read.
+ * its line numbers mean nothing there. Only the file of lines that aren't in the PR as they were read.
  */
-async function linesOnPr({ code, prKey }: Item, lines: CodeLines): Promise<CodeLines | null> {
-  if (!code) return null
-  if (!code.snapshot) return lines
-
-  const pr = prOf(prKey)
-  return followLines(pr.repo, lines, code, await commitsOf(pr))
+async function linesOnPr({ code, prKey }: Item, lines: CodeLines): Promise<LinesOrFile> {
+  if (!code) return { kind: 'file', path: lines.path }
+  return code.snapshot ? followLines(prOf(prKey), lines, code) : { ...lines, kind: 'lines' }
 }
 
 /** The item as GitHub's readers can follow it: lines they don't have are only named by their file. */
 async function itemOnPr(item: Item): Promise<Item> {
-  const onPr = item.references.map(async (reference): Promise<Reference> => {
-    if (reference.kind !== 'lines') return reference
-
-    const lines = await linesOnPr(item, reference)
-    return lines ? { kind: 'lines', ...lines } : { kind: 'file', path: reference.path }
-  })
-
+  const onPr = item.references.map(async (reference): Promise<Reference> =>
+    reference.kind === 'lines' ? linesOnPr(item, reference) : reference,
+  )
   return { ...item, references: await Promise.all(onPr) }
 }
 
-async function draftComment(item: Item, path: string, lines: CodeLines | null, text: string): Promise<DraftRef> {
+async function draftComment(item: Item, target: LinesOrFile, text: string): Promise<DraftRef> {
+  const { path } = target
+  const lines = target.kind === 'lines' ? target : null
   const pr = prOf(item.prKey)
   // What the item was read at, or the PR as it is now if GitHub doesn't have that.
   const commits = item.code && !item.code.snapshot ? item.code : await commitsOf(pr)
@@ -86,12 +81,10 @@ async function startDraft(item: Item, target: CommentTarget): Promise<DraftRef> 
   switch (target.kind) {
     case 'reply':
       return draftReply(target.threadKey, text)
-    case 'lines': {
-      const lines = await linesOnPr(item, target.lines)
-      return draftComment(item, lines?.path ?? target.lines.path, lines, text)
-    }
+    case 'lines':
+      return draftComment(item, await linesOnPr(item, target.lines), text)
     case 'file':
-      return draftComment(item, target.path, null, text)
+      return draftComment(item, target, text)
   }
 }
 

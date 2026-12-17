@@ -380,6 +380,57 @@ describe('Comment on the PR', () => {
     expect(app.newComments(1, 'a.ts')[0]!.body).toMatch(/\[1\] `a\.ts`$/)
   })
 
+  it('follows a file renamed since the agent read it, with its lines or without', async () => {
+    const inOld = { ...around, path: 'old.ts' }
+    const { app, world } = await openTab([
+      {
+        report: reportBy(),
+        items: [
+          itemOn({ references: [{ ...inOld, start: 3, end: 3 }], code: neverPushed }),
+          told('i2', { references: [inOld], code: { ...neverPushed, head: 'snap2' } }),
+        ],
+      },
+    ])
+    const renamed = { previousPath: 'old.ts', status: 'renamed' } as const
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { older: [], base: ['older'], h1: ['base'], snap1: ['h1'], snap2: ['h1'] },
+      diffs: {
+        'base..h1': [fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })],
+        'snap1..h1': [fileChange('a.ts', { ...renamed, patch: null })],
+        'snap2..h1': [fileChange('a.ts', { ...renamed, patch: '@@ -1 +1 @@\n-// Mine\n+one' })],
+      },
+    })
+
+    await app.commentOnItem(1, 'i1')
+    await app.commentOnItem(1, 'i2')
+
+    const [onLines, onFile] = app.newComments(1, 'a.ts')
+    expect(onLines).toMatchObject({ place: onLine3, body: expect.stringMatching(/\[1\] `a\.ts:3`$/) as string })
+    expect(onFile).toMatchObject({
+      place: { subject: 'file' },
+      body: expect.stringMatching(/\[1\] `a\.ts`$/) as string,
+    })
+  })
+
+  it("is a reply also when git can't be asked about the lines it names, which go by their file then", async () => {
+    const references = [{ kind: 'comment', threadKey: 'o/r#1:t:T1' }, around] as const
+    const { app, world, answered } = await openApp([
+      { report: reportBy(), items: [itemOn({ references: [...references], code: neverPushed })] },
+    ])
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h1: ['base'] },
+      diffs: {},
+      gone: ['base', 'h1'],
+    })
+    await app.openPr(1)
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.draftText(answered.key)).toMatch(/\n\[2\] `a\.ts`$/)
+  })
+
   it("after a push, is written on the head the item's lines are from", async () => {
     const { app, world } = await openTab()
     world.github.push('o/r#1', 'h2')

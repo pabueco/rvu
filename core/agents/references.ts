@@ -28,6 +28,9 @@ export type Reference =
   | { kind: 'comment'; threadKey: string }
   | { kind: 'item'; itemKey: string }
 
+/** Lines, or only their file where the lines can't be named. */
+export type LinesOrFile = Extract<Reference, { kind: 'lines' | 'file' }>
+
 /** The schema of a tool's `references`. */
 export const REFERENCES_SCHEMA: Record<string, unknown> = {
   type: 'array',

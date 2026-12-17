@@ -7,7 +7,7 @@ import { fenced } from '../domain/threadForAgent'
 import type { CommentPlace } from '../domain/types'
 import { shortSha } from '../domain/words'
 import { answerForGitHub, type GitHubNames } from './answer'
-import { placeOfLines, type CodeLines, type LinesCode, type Reference } from './references'
+import { placeOfLines, type CodeLines, type LinesCode, type LinesOrFile, type Reference } from './references'
 import { ownNote, type Item } from './reports'
 
 function fencedCode(code: LinesCode, { start, end }: CodeLines): string {
@@ -92,15 +92,19 @@ export function commentPlace({ at, start, end }: CodeLines, patch: string | null
   return { subject: 'lines', side, startSide: side, start: Math.min(...numbers), end: Math.max(...numbers) }
 }
 
-/** Where the lines are once these changes are made. Null if they change any of them, or don't say. */
-export function linesAfter(lines: CodeLines, changes: readonly FileChange[]): CodeLines | null {
-  const { path, start, end } = lines
-  const file = changes.find(file => (file.previousPath ?? file.path) === path)
-  if (!file) return lines
-  if (file.patch === null || clipChanges(file.patch, 'old', start, end)) return null
+/** Where the lines are once these changes are made. Only their file if they change any of them, or don't say. */
+export function linesAfter(lines: CodeLines, changes: readonly FileChange[]): LinesOrFile {
+  const { start, end } = lines
+  const file = changes.find(file => (file.previousPath ?? file.path) === lines.path)
+  if (!file) return { ...lines, kind: 'lines' }
 
-  const movedTo = mapLine(start, { onlyOlder: [], onlyNewer: ownChanges(file.patch), anchors: [] })
-  return { ...lines, path: file.path, start: movedTo, end: movedTo + end - start }
+  const { path, patch, status } = file
+  // Git has no patch for a file that was only renamed.
+  if (patch === null && status === 'renamed') return { ...lines, kind: 'lines', path }
+  if (patch === null || clipChanges(patch, 'old', start, end)) return { kind: 'file', path }
+
+  const movedTo = mapLine(start, { onlyOlder: [], onlyNewer: ownChanges(patch), anchors: [] })
+  return { ...lines, kind: 'lines', path, start: movedTo, end: movedTo + end - start }
 }
 
 export type CommentTarget =
