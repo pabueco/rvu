@@ -23,6 +23,8 @@ let host: VueWrapper
 const element = (id: string) => document.getElementById(id)!
 const pointerOver = (id: string) => element(id).dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
 const pressOn = (id: string) => element(id).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+const press = (init: KeyboardEventInit) =>
+  element('text').dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
 const hoveredId = () => hover.hovered.value?.element.id ?? null
 
 /** Rests on a link until it opens. */
@@ -111,5 +113,38 @@ describe('hovering a link in markdown', () => {
     element('first').remove()
     vi.advanceTimersByTime(200)
     expect(hover.hovered.value).toBeNull()
+  })
+
+  it('closes when the pointer leaves the window', () => {
+    open('first')
+    document.documentElement.dispatchEvent(new MouseEvent('pointerleave'))
+    vi.advanceTimersByTime(150)
+    expect(hoveredId()).toBeNull()
+  })
+
+  it('never opens for a link crossed on the way out of the window', () => {
+    pointerOver('first')
+    document.documentElement.dispatchEvent(new MouseEvent('pointerleave'))
+    vi.advanceTimersByTime(1000)
+    expect(hoveredId()).toBeNull()
+  })
+
+  it('closes on a key, as a shortcut can take the link away', () => {
+    open('first')
+    press({ key: 'j' })
+    expect(hoveredId()).toBeNull()
+  })
+
+  it('stays while its text is copied', () => {
+    open('first')
+    press({ key: 'Meta', metaKey: true })
+    press({ key: 'c', metaKey: true })
+    expect(hoveredId()).toBe('first')
+  })
+
+  it("doesn't open while text is being selected", () => {
+    element('first').dispatchEvent(new MouseEvent('pointerover', { bubbles: true, buttons: 1 }))
+    vi.advanceTimersByTime(1000)
+    expect(hoveredId()).toBeNull()
   })
 })

@@ -430,10 +430,10 @@ export const currentProgress = computed<PrProgress | null>(() =>
   currentPr.value ? (progressByPr.value.get(currentPr.value.key) ?? null) : null,
 )
 
-/** A PR's progress as the lists show it, or worked out the same way for a PR that's in none. */
+/** A PR's progress as the lists show it, or worked out the same way for one they lack or haven't read yet. */
 export function progressOf(snapshot: PullSnapshot): PrProgress | null {
   const listed = progressByPr.value.get(snapshot.pr.key)
-  if (listed !== undefined) return listed
+  if (listed) return listed
 
   const me = viewer.value
   if (!me) return null

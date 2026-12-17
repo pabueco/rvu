@@ -66,6 +66,9 @@ export function useHoveredLink(): { hovered: Readonly<ShallowRef<HoveredLink | n
   }
 
   function onPointerOver(event: PointerEvent) {
+    // Text is being selected across the link.
+    if (event.buttons !== 0) return
+
     const element = event.target as Element
 
     if (isInPopover(element) || hovered.value?.element.contains(element)) {
@@ -80,6 +83,17 @@ export function useHoveredLink(): { hovered: Readonly<ShallowRef<HoveredLink | n
     closeSoon()
   }
 
+  /** Out of the window, where no other element reports the pointer. */
+  function onPointerLeave() {
+    stopOpening()
+    closeSoon()
+  }
+
+  /** A shortcut can take the link away without the pointer moving. Not with ⌘, which copies text from the popover. */
+  function onKeyDown(event: KeyboardEvent) {
+    if (!event.metaKey) close()
+  }
+
   /** Clicking a link opens the browser, and the popover shouldn't turn up behind it. */
   function onPointerDown(event: PointerEvent) {
     if (!isInPopover(event.target as Element)) close()
@@ -88,10 +102,14 @@ export function useHoveredLink(): { hovered: Readonly<ShallowRef<HoveredLink | n
   onMounted(() => {
     document.addEventListener('pointerover', onPointerOver)
     document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown, { capture: true })
+    document.documentElement.addEventListener('pointerleave', onPointerLeave)
   })
   onUnmounted(() => {
     document.removeEventListener('pointerover', onPointerOver)
     document.removeEventListener('pointerdown', onPointerDown)
+    document.removeEventListener('keydown', onKeyDown, { capture: true })
+    document.documentElement.removeEventListener('pointerleave', onPointerLeave)
     close()
   })
 

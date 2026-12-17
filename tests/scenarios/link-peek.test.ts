@@ -241,6 +241,14 @@ describe('the card of a hovered link', () => {
     expect(card.footer).toBe('Approved')
   })
 
+  it("a pr rvu knows but hasn't read shows its status", async () => {
+    const { world, hover } = await bootWithPrs()
+    world.github.seed(snapshot(pr(2, { title: 'Not read', signals })))
+
+    const card = await cardOf(await hover(UNREAD))
+    expect(card.footer).toContain('Approved')
+  })
+
   it("a merged pr rvu doesn't have has no footer", async () => {
     const { world, hover } = await bootWithPrs()
     world.github.seed(snapshot({ ...elsewhere, status: 'closed', merged: true }))
@@ -316,20 +324,15 @@ async function mountPopover() {
 }
 
 describe('the popover', () => {
-  it('closes when the viewer moves on to another thread', async () => {
-    const next = codeThread(own, 'T2')
-    const { app } = await bootWithPrs(world => {
-      const said = comment(next.key, own.key, anna, '2025-12-31T09:00:00Z')
-      world.github.seed(snapshot(own, { threads: [thread, next], events: [asked, said] }))
-    })
-    await app.openThread(thread.key)
+  it('shows the link’s card until a key moves the viewer on', async () => {
+    const { app } = await bootWithPrs()
     const { link, card } = await mountPopover()
 
     await link.trigger('pointerover')
     await app.passTime(300)
     expect(card().text()).toContain('Mine')
 
-    await app.openThread(next.key)
+    await link.trigger('keydown', { key: 'j' })
     expect(card().exists()).toBe(false)
   })
 })

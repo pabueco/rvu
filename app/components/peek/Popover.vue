@@ -5,10 +5,6 @@ import { usePeek } from './usePeek'
 /** What the hovered link in any rendered markdown points at. One for the whole app. */
 const { hovered, close } = useHoveredLink()
 const peek = usePeek(() => hovered.value?.target ?? null)
-
-// The keyboard moves on without the pointer leaving the link.
-const { selection, selectedThreadKey } = useWorkspace()
-watch([selection, selectedThreadKey], close)
 </script>
 
 <template>
