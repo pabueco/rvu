@@ -1,5 +1,5 @@
 import type { ActionRun } from '@core/actions/run'
-import { refused, unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { pointsAtLines, type CodeVersion, type Reference } from '@core/agents/references'
 import {
   changedItem,
@@ -9,6 +9,7 @@ import {
   newItem,
   newReport,
   reporterName,
+  type Item,
   type Report,
 } from '@core/agents/reports'
 import { parseDone, parseItem, parseReport, reportsText } from '@core/agents/reportTools'
@@ -17,7 +18,8 @@ import { nowIso } from '~/lib/time'
 import { useReports } from './useReports'
 import { useWorkspace } from './useWorkspace'
 
-// What rvu's tools do for an agent on a PR. What it reports is kept as it is: only a call's shape is checked.
+// What rvu's tools do for an agent on a PR. What it reports is kept as it is: only a call's shape is checked. What's
+// wrong with a call is thrown, for the agent to read.
 
 type CodeNow = () => Promise<CodeVersion | null>
 
@@ -26,8 +28,6 @@ interface Answered {
   /** It started, changed or marked something. */
   reported: boolean
 }
-
-const turnedAway = (...errors: string[]): Answered => ({ reply: refused(errors.join('\n')), reported: false })
 
 const recorded = (text: string): Answered => ({ reply: { text, isError: false }, reported: true })
 
@@ -68,81 +68,66 @@ const codeOfLines = async (references: Reference[] | undefined, codeNow: CodeNow
   pointsAtLines(references ?? []) ? codeNow() : null
 
 async function startOrChangeReport(run: ActionRun, args: unknown, codeNow: CodeNow): Promise<Answered> {
-  const parsed = parseReport(args)
-  if (!parsed.ok) return turnedAway(...parsed.errors)
-
+  const report = parseReport(args)
   const { saveReport, nextKeyOn } = useReports()
-  const { value } = parsed
-  if (value.kind === 'new') {
+
+  if (report.kind === 'new') {
     const code = await codeNow()
     const { id: runId, prKey, actionName, agent, folder } = run
     const key = nextKeyOn(prKey, 'r')
-    await saveReport(newReport(value.fields, { prKey, key, code, runId, actionName, agent, folder, at: nowIso() }))
+    await saveReport(newReport(report.fields, { prKey, key, code, runId, actionName, agent, folder, at: nowIso() }))
     return recorded(`Started ${key}. Add its items with report_item.`)
   }
 
-  const code = await codeOfLines(value.fields.references, codeNow)
-  const own = ownReport(run, value.key)
-  if (!own.ok) return turnedAway(own.error)
-
-  await saveReport(changedReport(own.report, value.fields, code))
-  return recorded(`Changed ${value.key}.`)
+  const code = await codeOfLines(report.fields.references, codeNow)
+  await saveReport(changedReport(ownReport(run, report.key), report.fields, code))
+  return recorded(`Changed ${report.key}.`)
 }
 
 async function addOrChangeItem(run: ActionRun, args: unknown, codeNow: CodeNow): Promise<Answered> {
-  const parsed = parseItem(args)
-  if (!parsed.ok) return turnedAway(...parsed.errors)
-
-  const { saveItem, itemOf, nextKeyOn } = useReports()
-  const { value } = parsed
+  const item = parseItem(args)
+  const { saveItem, nextKeyOn } = useReports()
   const { id: runId, prKey } = run
-  const code = await codeOfLines(value.fields.references, codeNow)
+  const code = await codeOfLines(item.fields.references, codeNow)
   const at = nowIso()
 
-  if (value.kind === 'new') {
-    const own = ownReport(run, value.reportKey)
-    if (!own.ok) return turnedAway(own.error)
-
+  if (item.kind === 'new') {
+    const { key: reportKey } = ownReport(run, item.reportKey)
     const key = nextKeyOn(prKey, 'i')
-    await saveItem(newItem(value.fields, { prKey, key, reportKey: value.reportKey, runId, code, at }))
-    return recorded(`Added ${key} to ${value.reportKey}.`)
+    await saveItem(newItem(item.fields, { prKey, key, reportKey, runId, code, at }))
+    return recorded(`Added ${key} to ${reportKey}.`)
   }
 
-  const item = itemOf(prKey, value.key)
-  if (!item) return turnedAway(noItem(value.key))
-  const own = ownReport(run, item.reportKey)
-  if (!own.ok) return turnedAway(own.error)
-
-  await saveItem(changedItem(item, value.fields, { runId, code, at }))
-  return recorded(`Changed ${value.key}.`)
+  const before = itemToChange(prKey, item.key)
+  ownReport(run, before.reportKey)
+  await saveItem(changedItem(before, item.fields, { runId, code, at }))
+  return recorded(`Changed ${item.key}.`)
 }
 
 /** In any report on the PR. */
 async function markItemDone(run: ActionRun, args: unknown): Promise<Answered> {
-  const parsed = parseDone(args)
-  if (!parsed.ok) return turnedAway(...parsed.errors)
+  const { key, note } = parseDone(args)
+  const item = itemToChange(run.prKey, key)
 
-  const { saveItem, itemOf } = useReports()
-  const { key, note } = parsed.value
-  const item = itemOf(run.prKey, key)
-  if (!item) return turnedAway(noItem(key))
-
-  const marked = markDone(item, { name: reporterName(run), note, at: nowIso() })
-  if (!marked.ok) return turnedAway(marked.error)
-
-  await saveItem(marked.item)
+  await useReports().saveItem(markDone(item, { name: reporterName(run), note, at: nowIso() }))
   return recorded(`Marked ${key} done.`)
 }
 
-const noItem = (key: string) => `There's no item ${key} on this PR.`
+/** The item as it is now. */
+function itemToChange(prKey: string, key: string): Item {
+  const item = useReports().itemOf(prKey, key)
+  if (!item) throw new Error(`There's no item ${key} on this PR.`)
+
+  return item
+}
 
 /** The report as it is now, if the run may change it. */
-function ownReport(run: ActionRun, key: string): { ok: true; report: Report } | { ok: false; error: string } {
-  const found = useReports().reportOf(run.prKey, key)
-  if (!found) return { ok: false, error: `There's no report ${key} on this PR.` }
-  if (!mayChange(found, { runId: run.id, sessionId: run.agent?.sessionId ?? null })) {
-    return { ok: false, error: `${key} belongs to another session. Start a report of your own.` }
+function ownReport(run: ActionRun, key: string): Report {
+  const report = useReports().reportOf(run.prKey, key)
+  if (!report) throw new Error(`There's no report ${key} on this PR.`)
+  if (!mayChange(report, { runId: run.id, sessionId: run.agent?.sessionId ?? null })) {
+    throw new Error(`${key} belongs to another session. Start a report of your own.`)
   }
 
-  return { ok: true, report: found }
+  return report
 }

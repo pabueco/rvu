@@ -1,6 +1,6 @@
 import type { Answer } from './conversation'
 import type { McpTool } from './mcp'
-import { fieldsOf, parseReferences, placeOfLines, REFERENCES_SCHEMA, type Reference } from './references'
+import { fieldsOf, isText, parseReferences, placeOfLines, REFERENCES_SCHEMA, type Reference } from './references'
 
 type AnswerInput = Omit<Answer, 'at'>
 
@@ -18,16 +18,12 @@ export const ANSWER_TOOL: McpTool = {
   },
 }
 
-export function parseAnswer(args: unknown): { ok: true; answer: AnswerInput } | { ok: false; error: string } {
-  const input = fieldsOf(args)
-  const text = typeof input.text === 'string' ? input.text : ''
-  const errors = text === '' ? ['text is missing: write your answer in markdown.'] : []
-  const { references, errors: referenceErrors } = parseReferences(input.references)
-  errors.push(...referenceErrors)
+/** Throws what's wrong with the call, for the agent to read. */
+export function parseAnswer(args: unknown): AnswerInput {
+  const { text, references } = fieldsOf(args)
+  if (!isText(text)) throw new Error('text is missing: write your answer in markdown.')
 
-  if (errors.length > 0) return { ok: false, error: errors.join('\n') }
-
-  return { ok: true, answer: { text, references } }
+  return { text, references: parseReferences(references) }
 }
 
 /** What GitHub's readers know a comment and an item by. Null for one that's gone. */

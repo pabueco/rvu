@@ -2,8 +2,9 @@
 import type { McpTool } from './mcp'
 import {
   fieldsOf,
+  isGiven,
+  isText,
   ITEM_REFERENCES_SCHEMA,
-  parseItemReferences,
   parseReferences,
   REFERENCES_SCHEMA,
   type ItemReference,
@@ -98,107 +99,73 @@ export const READING_TOOLS: readonly McpTool[] = [LIST_REPORTS_TOOL, LIST_COMMEN
 
 export const REPORTING_TOOLS: readonly McpTool[] = [REPORT_TOOL, REPORT_ITEM_TOOL, MARK_DONE_TOOL, ...READING_TOOLS]
 
-export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: string[] }
+// A call's problem is thrown, for the agent to read.
+
+type ReportCall = { kind: 'new'; fields: ReportFields } | { kind: 'change'; key: string; fields: Partial<ReportFields> }
+
+type ItemCall =
+  { kind: 'new'; reportKey: string; fields: ItemFields } | { kind: 'change'; key: string; fields: Partial<ItemFields> }
 
 type Call = Record<string, unknown>
-
-/** Some agents send null or an empty text for what they leave out. */
-const isGiven = (value: unknown) => value !== undefined && value !== null && value !== ''
-
-const isText = (value: unknown): value is string => typeof value === 'string'
 
 const isYesOrNo = (value: unknown): value is boolean => typeof value === 'boolean'
 
 const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText)
 
 /** The field if it's given. Anything else in its place is an error. */
-function read<T>(
-  value: unknown,
-  isRight: (value: unknown) => value is T,
-  problem: string,
-  errors: string[],
-): T | undefined {
+function read<T>(value: unknown, isRight: (value: unknown) => value is T, problem: string): T | undefined {
   if (!isGiven(value)) return undefined
-  if (isRight(value)) return value
+  if (!isRight(value)) throw new Error(problem)
 
-  errors.push(problem)
-  return undefined
+  return value
 }
 
-const readText = (call: Call, name: string, errors: string[]) =>
-  read(call[name], isText, `${name} must be text.`, errors)
+const readText = (call: Call, name: string) => read(call[name], isText, `${name} must be text.`)
 
-const readYesOrNo = (call: Call, name: string, errors: string[]) =>
-  read(call[name], isYesOrNo, `${name} must be true or false.`, errors)
+const readYesOrNo = (call: Call, name: string) => read(call[name], isYesOrNo, `${name} must be true or false.`)
 
-function readReferences<T extends Reference>(
-  call: Call,
-  parse: (value: unknown) => { references: T[]; errors: string[] },
-  errors: string[],
-): T[] | undefined {
-  if (!isGiven(call.references)) return undefined
+const readReferences = (call: Call) => (isGiven(call.references) ? parseReferences(call.references) : undefined)
 
-  const parsed = parse(call.references)
-  errors.push(...parsed.errors)
-  return parsed.references
+/** Names everything that's missing at once. */
+function missing(required: Record<string, unknown>): Error {
+  const names = Object.keys(required).filter(name => required[name] === undefined)
+  return new Error(names.map(name => `${name} is missing.`).join('\n'))
 }
-
-const missing = (required: Record<string, unknown>): string[] =>
-  Object.entries(required)
-    .filter(([, value]) => value === undefined)
-    .map(([name]) => `${name} is missing.`)
 
 /** What a change changes. A field that's there but undefined would take the stored one away. */
 const onlyGiven = <T extends object>(fields: T) =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>
 
 /** A call with an `id` changes that one. A new report needs a title and an introduction. */
-export function parseReport(
-  args: unknown,
-): Parsed<{ kind: 'new'; fields: ReportFields } | { kind: 'change'; key: string; fields: Partial<ReportFields> }> {
+export function parseReport(args: unknown): ReportCall {
   const call = fieldsOf(args)
-  const errors: string[] = []
-  const key = readText(call, 'id', errors)
-  const title = readText(call, 'title', errors)
-  const introduction = readText(call, 'introduction', errors)
-  const references = readReferences(call, parseReferences, errors)
-  if (errors.length > 0) return { ok: false, errors }
+  const key = readText(call, 'id')
+  const title = readText(call, 'title')
+  const introduction = readText(call, 'introduction')
+  const references = readReferences(call)
 
-  if (key !== undefined) {
-    return { ok: true, value: { kind: 'change', key, fields: onlyGiven({ title, introduction, references }) } }
-  }
-  if (title === undefined || introduction === undefined) {
-    return { ok: false, errors: missing({ title, introduction }) }
-  }
+  if (key !== undefined) return { kind: 'change', key, fields: onlyGiven({ title, introduction, references }) }
+  if (title === undefined || introduction === undefined) throw missing({ title, introduction })
 
-  return { ok: true, value: { kind: 'new', fields: { title, introduction, references: references ?? [] } } }
+  return { kind: 'new', fields: { title, introduction, references: references ?? [] } }
 }
 
 /** A new item needs its report, a title and a text. */
-export function parseItem(
-  args: unknown,
-): Parsed<
-  { kind: 'new'; reportKey: string; fields: ItemFields } | { kind: 'change'; key: string; fields: Partial<ItemFields> }
-> {
+export function parseItem(args: unknown): ItemCall {
   const call = fieldsOf(args)
-  const errors: string[] = []
-  const key = readText(call, 'id', errors)
-  const report = readText(call, 'report', errors)
-  const title = readText(call, 'title', errors)
-  const text = readText(call, 'text', errors)
-  const references = readReferences(call, parseItemReferences, errors)
-  const labels = read(call.labels, isTexts, 'labels must be a list of text.', errors)
-  const needsYou = readYesOrNo(call, 'needs_you', errors)
-  const important = readYesOrNo(call, 'important', errors)
-  if (errors.length > 0) return { ok: false, errors }
+  const key = readText(call, 'id')
+  const report = readText(call, 'report')
+  const title = readText(call, 'title')
+  const text = readText(call, 'text')
+  const references = readReferences(call)
+  const labels = read(call.labels, isTexts, 'labels must be a list of text.')
+  const needsYou = readYesOrNo(call, 'needs_you')
+  const important = readYesOrNo(call, 'important')
 
   if (key !== undefined) {
-    const fields = onlyGiven({ title, text, references, labels, needsYou, important })
-    return { ok: true, value: { kind: 'change', key, fields } }
+    return { kind: 'change', key, fields: onlyGiven({ title, text, references, labels, needsYou, important }) }
   }
-  if (report === undefined || title === undefined || text === undefined) {
-    return { ok: false, errors: missing({ report, title, text }) }
-  }
+  if (report === undefined || title === undefined || text === undefined) throw missing({ report, title, text })
 
   const fields: ItemFields = {
     title,
@@ -208,18 +175,16 @@ export function parseItem(
     needsYou: needsYou ?? false,
     important: important ?? false,
   }
-  return { ok: true, value: { kind: 'new', reportKey: report, fields } }
+  return { kind: 'new', reportKey: report, fields }
 }
 
-export function parseDone(args: unknown): Parsed<{ key: string; note: string }> {
+export function parseDone(args: unknown): { key: string; note: string } {
   const call = fieldsOf(args)
-  const errors: string[] = []
-  const item = readText(call, 'item', errors)
-  const note = readText(call, 'note', errors)
-  if (errors.length > 0) return { ok: false, errors }
-  if (item === undefined || note === undefined) return { ok: false, errors: missing({ item, note }) }
+  const item = readText(call, 'item')
+  const note = readText(call, 'note')
+  if (item === undefined || note === undefined) throw missing({ item, note })
 
-  return { ok: true, value: { key: item, note } }
+  return { key: item, note }
 }
 
 /** As an agent gives it in a call. */

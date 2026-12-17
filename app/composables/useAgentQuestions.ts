@@ -27,7 +27,7 @@ import {
   type Turn,
   type TurnRun,
 } from '@core/agents/conversation'
-import { refused, unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText, type SubjectContext } from '@core/agents/prompt'
 import type { Report } from '@core/agents/reports'
 import { READING_TOOLS } from '@core/agents/reportTools'
@@ -336,10 +336,8 @@ async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Prom
 async function answerCall(conversationId: string, turnId: string, call: ToolCall): Promise<ToolReply> {
   if (call.tool !== ANSWER_TOOL.name) return unknownTool(call)
 
-  const parsed = parseAnswer(call.arguments)
-  if (!parsed.ok) return refused(parsed.error)
-
-  await changeTurn(conversationId, turnId, running => answerTurn(running, { ...parsed.answer, at: nowIso() }))
+  const answer = parseAnswer(call.arguments)
+  await changeTurn(conversationId, turnId, running => answerTurn(running, { ...answer, at: nowIso() }))
   return { text: 'Answer received.', isError: false }
 }
 

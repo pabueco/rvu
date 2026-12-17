@@ -1,25 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import {
-  markedFirst,
-  parseItemReferences,
-  parseReferences,
-  placeOfLines,
-  pointsAtLines,
-  type ItemReference,
-} from './references'
+import { markedFirst, parseReferences, placeOfLines, pointsAtLines, type ItemReference } from './references'
 
 describe('parseReferences', () => {
   it('reads lines, where the end is the start and the version the head unless given', () => {
-    expect(parseReferences([{ path: 'a.ts', start: 3 }]).references).toEqual([
+    expect(parseReferences([{ path: 'a.ts', start: 3 }])).toEqual([
       { kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3 },
     ])
-    expect(parseReferences([{ path: 'a.ts', start: 3, end: 200, at: 'base' }]).references).toEqual([
+    expect(parseReferences([{ path: 'a.ts', start: 3, end: 200, at: 'base' }])).toEqual([
       { kind: 'lines', path: 'a.ts', at: 'base', start: 3, end: 200 },
     ])
   })
 
   it('reads a file, a comment and an item', () => {
-    expect(parseReferences([{ path: 'a.ts' }, { comment: 't1' }, { item: 'i2' }]).references).toEqual([
+    expect(parseReferences([{ path: 'a.ts' }, { comment: 't1' }, { item: 'i2' }])).toEqual([
       { kind: 'file', path: 'a.ts' },
       { kind: 'comment', threadKey: 't1' },
       { kind: 'item', itemKey: 'i2' },
@@ -27,51 +20,32 @@ describe('parseReferences', () => {
   })
 
   it('left out is none', () => {
-    expect(parseReferences(undefined)).toEqual({ references: [], errors: [] })
+    expect(parseReferences(undefined)).toEqual([])
   })
 
-  it('names what is wrong with the shape', () => {
-    expect(parseReferences('a.ts').errors).toEqual(['references must be a list.'])
-    expect(parseReferences([{}]).errors).toEqual(['references[0] needs a path, a comment or an item.'])
-    expect(parseReferences([{ path: 'a.ts', start: 0 }]).errors).toEqual([
-      'references[0].start must be a line number from 1.',
-    ])
-    expect(parseReferences([{ path: 'a.ts' }, { path: 'a.ts', start: 1, end: 'x', at: 'main' }]).errors).toEqual([
-      'references[1].end must be a line number from 1.',
-      'references[1].at must be "base" or "head".',
-    ])
-  })
-})
-
-describe('parseItemReferences', () => {
-  it('reads show_here on an item’s reference', () => {
-    const parsed = parseItemReferences([
+  it('reads a mark, and leaves out one that says no', () => {
+    const asked = [
       { path: 'a.ts', start: 3, show_here: true },
       { path: 'b.ts', show_here: false },
       { comment: 'T1', show_here: null },
-    ])
+    ]
 
-    expect(parsed).toStrictEqual({
-      references: [
-        { kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3, showHere: true },
-        { kind: 'file', path: 'b.ts' },
-        { kind: 'comment', threadKey: 'T1' },
-      ],
-      errors: [],
-    })
-  })
-
-  it('refuses a show_here that isn’t a boolean', () => {
-    expect(parseItemReferences([{ path: 'a.ts', show_here: 'yes' }]).errors).toEqual([
-      'references[0].show_here must be true or false.',
+    expect(parseReferences(asked)).toStrictEqual([
+      { kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3, showHere: true },
+      { kind: 'file', path: 'b.ts' },
+      { kind: 'comment', threadKey: 'T1' },
     ])
   })
 
-  it('names what else is wrong with the shape', () => {
-    expect(parseItemReferences('a.ts').errors).toEqual(['references must be a list.'])
-    expect(parseItemReferences([{ show_here: true }]).errors).toEqual([
-      'references[0] needs a path, a comment or an item.',
-    ])
+  it.each([
+    ['a.ts', 'references must be a list.'],
+    [[{ show_here: true }], 'references[0] needs a path, a comment or an item.'],
+    [[{ path: 'a.ts', start: 0 }], 'references[0].start must be a line number from 1.'],
+    [[{ path: 'a.ts' }, { path: 'a.ts', start: 1, end: 'x' }], 'references[1].end must be a line number from 1.'],
+    [[{ path: 'a.ts', start: 1, at: 'main' }], 'references[0].at must be "base" or "head".'],
+    [[{ path: 'a.ts', show_here: 'yes' }], 'references[0].show_here must be true or false.'],
+  ])('names what is wrong with the shape of %j', (value, problem) => {
+    expect(() => parseReferences(value)).toThrow(problem)
   })
 })
 

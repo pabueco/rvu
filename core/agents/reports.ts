@@ -131,19 +131,16 @@ export function withDraft(item: Item, { threadKey, createdAt }: DraftRef, before
   return { ...(agrees ? toggleAnswer(item, 'agree', at) : item), draft: { threadKey, createdAt } }
 }
 
-/** An agent's word that it's done, which keeps the user's note. What the user marked done themselves stays theirs. */
-export function markDone(
-  item: Item,
-  by: { name: string; note: string; at: string },
-): { ok: true; item: Item } | { ok: false; error: string } {
+/**
+ * An agent's word that it's done, which keeps the user's note. What the user marked done themselves stays theirs, and
+ * what they dismissed is an error for the agent to read.
+ */
+export function markDone(item: Item, { name, note, at }: { name: string; note: string; at: string }): Item {
   const { answer } = item
-  if (answer?.kind === 'dismiss') {
-    return { ok: false, error: `The developer dismissed ${item.key}. Leave it as it is.` }
-  }
-  if (answer?.kind === 'done' && answer.by === null) return { ok: true, item }
+  if (answer?.kind === 'dismiss') throw new Error(`The developer dismissed ${item.key}. Leave it as it is.`)
+  if (answer?.kind === 'done' && answer.by === null) return item
 
-  const { name, note, at } = by
-  return { ok: true, item: { ...item, answer: { kind: 'done', note: noteOf(item), at, by: { name, note } } } }
+  return { ...item, answer: { kind: 'done', note: noteOf(item), at, by: { name, note } } }
 }
 
 export const isIn = (item: Item, { prKey, key }: Report): boolean => item.prKey === prKey && item.reportKey === key

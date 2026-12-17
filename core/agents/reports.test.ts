@@ -164,20 +164,19 @@ describe('markDone', () => {
   const by = { name: 'Codex', note: 'Fixed in 4f2a1c9', at: AT }
 
   it("replaces an agreement, keeps the user's note, and says who did it", () => {
-    expect(markDone(item({ answer: agreed('soon') }), by)).toEqual({ ok: true, item: item({ answer: doneByAgent }) })
+    expect(markDone(item({ answer: agreed('soon') }), by)).toEqual(item({ answer: doneByAgent }))
   })
 
   it('fails on a dismissed item', () => {
-    expect(markDone(item({ key: 'i3', answer: dismissed }), by)).toEqual({
-      ok: false,
-      error: 'The developer dismissed i3. Leave it as it is.',
-    })
+    const turnedDown = item({ key: 'i3', answer: dismissed })
+
+    expect(() => markDone(turnedDown, by)).toThrow('The developer dismissed i3. Leave it as it is.')
   })
 
   it('leaves what the user marked done as theirs', () => {
     const byUser = item({ answer: { kind: 'done', note: 'by hand', at: AT, by: null } })
 
-    expect(markDone(byUser, by)).toEqual({ ok: true, item: byUser })
+    expect(markDone(byUser, by)).toEqual(byUser)
   })
 })
 

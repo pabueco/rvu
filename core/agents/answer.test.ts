@@ -7,18 +7,18 @@ describe('parseAnswer', () => {
     const many = Array.from({ length: 20 }, (_, index) => ({ path: 'a.ts', start: index + 1 }))
 
     expect(parseAnswer({ text: 'hi [1]', references: [{ path: 'a.ts', start: 1, end: 2 }] })).toEqual({
-      ok: true,
-      answer: { text: 'hi [1]', references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }] },
+      text: 'hi [1]',
+      references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }],
     })
-    expect(parseAnswer({ text: 'hi', references: many })).toMatchObject({ ok: true })
-    expect(parseAnswer({ text: 'hi' })).toEqual({ ok: true, answer: { text: 'hi', references: [] } })
+    expect(parseAnswer({ text: 'hi', references: many }).references).toHaveLength(20)
+    expect(parseAnswer({ text: 'hi' })).toEqual({ text: 'hi', references: [] })
   })
 
-  it('names each problem', () => {
-    expect(parseAnswer({ text: '', references: [{}] })).toEqual({
-      ok: false,
-      error: 'text is missing: write your answer in markdown.\nreferences[0] needs a path, a comment or an item.',
-    })
+  it('turns away an answer without text, or that points at nothing', () => {
+    expect(() => parseAnswer({ text: '' })).toThrow('text is missing: write your answer in markdown.')
+    expect(() => parseAnswer({ text: 'hi', references: [{}] })).toThrow(
+      'references[0] needs a path, a comment or an item.',
+    )
   })
 })
 

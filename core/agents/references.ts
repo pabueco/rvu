@@ -73,37 +73,23 @@ export const ITEM_REFERENCES_SCHEMA = referencesSchema({
 export const fieldsOf = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
 
-/** Left out is none. Only the shape is checked. */
-export function parseReferences(value: unknown): { references: Reference[]; errors: string[] } {
-  const entries = value ?? []
-  if (!Array.isArray(entries)) return { references: [], errors: ['references must be a list.'] }
+/** Some agents send null or an empty text for what they leave out. */
+export const isGiven = (value: unknown) => value !== undefined && value !== null && value !== ''
 
-  const references: Reference[] = []
-  const errors: string[] = []
-  entries.forEach((entry: unknown, index) => {
-    const parsed = parseReference(fieldsOf(entry), `references[${index}]`)
-    if (parsed.ok) references.push(parsed.reference)
-    else errors.push(...parsed.errors)
+export const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+
+/** Left out is none. Only the shape is checked: it throws what's wrong with it, for the agent to read. */
+export function parseReferences(value: unknown): ItemReference[] {
+  if (!isGiven(value)) return []
+  if (!Array.isArray(value)) throw new Error('references must be a list.')
+
+  return value.map((entry: unknown, index) => {
+    const fields = fieldsOf(entry)
+    const name = `references[${index}]`
+    const reference = parseReference(fields, name)
+
+    return isMarked(fields, name) ? { ...reference, showHere: true } : reference
   })
-
-  return { references, errors }
-}
-
-/** As `parseReferences`, with each one's mark. */
-export function parseItemReferences(value: unknown): { references: ItemReference[]; errors: string[] } {
-  const parsed = parseReferences(value)
-  if (parsed.errors.length > 0) return parsed
-
-  // Without errors there's one reference per entry.
-  const marks = ((value ?? []) as unknown[]).map(entry => fieldsOf(entry).show_here ?? false)
-  const errors = marks.flatMap((mark, index) =>
-    typeof mark === 'boolean' ? [] : [`references[${index}].show_here must be true or false.`],
-  )
-  const references = parsed.references.map((reference, index) =>
-    marks[index] === true ? { ...reference, showHere: true as const } : reference,
-  )
-
-  return { references, errors }
 }
 
 /** What `pick` finds among the marked references, else among all of them. */
@@ -114,43 +100,38 @@ export function markedFirst<T>(
   return pick(references.filter(({ showHere }) => showHere)) ?? pick(references)
 }
 
-type ParsedReference = { ok: true; reference: Reference } | { ok: false; errors: string[] }
-
-// Some agents send null for what they leave out.
-const isGiven = (value: unknown) => value !== undefined && value !== null
-
-const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
-
 const isLineNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1
 
-function parseReference(fields: Record<string, unknown>, name: string): ParsedReference {
+function parseReference(fields: Record<string, unknown>, name: string): Reference {
   const { path, comment, item } = fields
 
   if (isText(path)) {
     const namesLines = isGiven(fields.start) || isGiven(fields.end)
-    return namesLines ? parseLines(path, fields, name) : { ok: true, reference: { kind: 'file', path } }
+    return namesLines ? parseLines(path, fields, name) : { kind: 'file', path }
   }
-  if (isText(comment)) return { ok: true, reference: { kind: 'comment', threadKey: comment } }
-  if (isText(item)) return { ok: true, reference: { kind: 'item', itemKey: item } }
+  if (isText(comment)) return { kind: 'comment', threadKey: comment }
+  if (isText(item)) return { kind: 'item', itemKey: item }
 
-  return { ok: false, errors: [`${name} needs a path, a comment or an item.`] }
+  throw new Error(`${name} needs a path, a comment or an item.`)
 }
 
-function parseLines(path: string, fields: Record<string, unknown>, name: string): ParsedReference {
+function parseLines(path: string, fields: Record<string, unknown>, name: string): Reference {
   const { start } = fields
   const end = fields.end ?? start
   const at = fields.at ?? 'head'
-  if (isLineNumber(start) && isLineNumber(end) && (at === 'base' || at === 'head')) {
-    return { ok: true, reference: { kind: 'lines', path, at, start, end } }
-  }
+  if (!isLineNumber(start)) throw new Error(`${name}.start must be a line number from 1.`)
+  if (!isLineNumber(end)) throw new Error(`${name}.end must be a line number from 1.`)
+  if (at !== 'base' && at !== 'head') throw new Error(`${name}.at must be "base" or "head".`)
 
-  const errors: string[] = []
-  if (!isLineNumber(start)) errors.push(`${name}.start must be a line number from 1.`)
-  else if (!isLineNumber(end)) errors.push(`${name}.end must be a line number from 1.`)
-  if (at !== 'base' && at !== 'head') errors.push(`${name}.at must be "base" or "head".`)
+  return { kind: 'lines', path, at, start, end }
+}
 
-  return { ok: false, errors }
+function isMarked(fields: Record<string, unknown>, name: string): boolean {
+  const mark = fields.show_here ?? false
+  if (typeof mark !== 'boolean') throw new Error(`${name}.show_here must be true or false.`)
+
+  return mark
 }
 
 export const pointsAtLines = (references: readonly Reference[]): boolean =>

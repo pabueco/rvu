@@ -7,30 +7,27 @@ describe('parseReport', () => {
 
   it('starts a report', () => {
     expect(parseReport(full)).toEqual({
-      ok: true,
-      value: { kind: 'new', fields: { ...full, references: [{ kind: 'file', path: 'a.ts' }] } },
+      kind: 'new',
+      fields: { ...full, references: [{ kind: 'file', path: 'a.ts' }] },
     })
   })
 
   it('names what a new report is missing, also when it’s empty', () => {
-    expect(parseReport({ introduction: 'Exports stream now.' })).toEqual({ ok: false, errors: ['title is missing.'] })
-    expect(parseReport({ title: '', introduction: null })).toEqual({
-      ok: false,
-      errors: ['title is missing.', 'introduction is missing.'],
-    })
+    expect(() => parseReport({ introduction: 'Exports stream now.' })).toThrow(/^title is missing\.$/)
+    expect(() => parseReport({ title: '', introduction: null })).toThrow('title is missing.\nintroduction is missing.')
   })
 
   it('changes only what the call has', () => {
     const parsed = parseReport({ id: 'r1', title: 'Second look', introduction: null })
 
-    expect(parsed).toStrictEqual({ ok: true, value: { kind: 'change', key: 'r1', fields: { title: 'Second look' } } })
+    expect(parsed).toStrictEqual({ kind: 'change', key: 'r1', fields: { title: 'Second look' } })
   })
 
   it('turns away what isn’t text, or points at nothing', () => {
-    expect(parseReport({ id: 'r1', title: 7, references: [{}] })).toEqual({
-      ok: false,
-      errors: ['title must be text.', 'references[0] needs a path, a comment or an item.'],
-    })
+    expect(() => parseReport({ id: 'r1', title: 7 })).toThrow('title must be text.')
+    expect(() => parseReport({ id: 'r1', references: [{}] })).toThrow(
+      'references[0] needs a path, a comment or an item.',
+    )
   })
 })
 
@@ -39,59 +36,49 @@ describe('parseItem', () => {
 
   it('adds an item, which needs nobody unless it says so', () => {
     expect(parseItem(full)).toEqual({
-      ok: true,
-      value: {
-        kind: 'new',
-        reportKey: 'r1',
-        fields: {
-          title: full.title,
-          text: full.text,
-          references: [],
-          labels: [],
-          needsYou: false,
-          important: false,
-        },
+      kind: 'new',
+      reportKey: 'r1',
+      fields: {
+        title: full.title,
+        text: full.text,
+        references: [],
+        labels: [],
+        needsYou: false,
+        important: false,
       },
     })
   })
 
   it('names everything a new item is missing', () => {
-    expect(parseItem({})).toEqual({
-      ok: false,
-      errors: ['report is missing.', 'title is missing.', 'text is missing.'],
-    })
+    expect(() => parseItem({})).toThrow('report is missing.\ntitle is missing.\ntext is missing.')
   })
 
   it('changes only what the call has', () => {
     const parsed = parseItem({ id: 'i1', needs_you: false })
 
-    expect(parsed).toStrictEqual({ ok: true, value: { kind: 'change', key: 'i1', fields: { needsYou: false } } })
+    expect(parsed).toStrictEqual({ kind: 'change', key: 'i1', fields: { needsYou: false } })
   })
 
   it('an empty list takes the labels and references away', () => {
     const parsed = parseItem({ id: 'i1', labels: [], references: [] })
 
-    expect(parsed).toStrictEqual({
-      ok: true,
-      value: { kind: 'change', key: 'i1', fields: { labels: [], references: [] } },
-    })
+    expect(parsed).toStrictEqual({ kind: 'change', key: 'i1', fields: { labels: [], references: [] } })
   })
 
-  it('turns away labels that aren’t text, and answers that aren’t yes or no', () => {
-    expect(parseItem({ ...full, labels: ['Bug', 7], needs_you: 'yes' })).toEqual({
-      ok: false,
-      errors: ['labels must be a list of text.', 'needs_you must be true or false.'],
-    })
+  it('turns away what has the wrong type, and names the first', () => {
+    expect(() => parseItem({ report: 'r1', title: 3, text: 'x', labels: 'Bug' })).toThrow(/^title must be text\.$/)
+    expect(() => parseItem({ ...full, labels: ['Bug', 7] })).toThrow('labels must be a list of text.')
+    expect(() => parseItem({ ...full, needs_you: 'yes' })).toThrow('needs_you must be true or false.')
   })
 })
 
 describe('parseDone', () => {
   it('needs the item and a note', () => {
     expect(parseDone({ item: 'i1', note: 'Fixed in a1b2c3d' })).toEqual({
-      ok: true,
-      value: { key: 'i1', note: 'Fixed in a1b2c3d' },
+      key: 'i1',
+      note: 'Fixed in a1b2c3d',
     })
-    expect(parseDone({})).toEqual({ ok: false, errors: ['item is missing.', 'note is missing.'] })
+    expect(() => parseDone({})).toThrow('item is missing.\nnote is missing.')
   })
 })
 
@@ -135,35 +122,22 @@ describe('reportsText', () => {
 
   it('an item keeps its marks, and list_reports gives them back as show_here: true', () => {
     const asked = [{ path: 'a.ts', show_here: true }, { path: 'b.ts' }]
-    const parsed = parseItem({ report: 'r1', title: 'Drops rows', text: 'Never sent.', references: asked })
-    if (!parsed.ok || parsed.value.kind !== 'new') throw new Error('not taken')
+    const { fields } = parseItem({ id: 'i1', references: asked })
 
-    expect(parsed.value.fields.references).toStrictEqual([
+    expect(fields.references).toStrictEqual([
       { kind: 'file', path: 'a.ts', showHere: true },
       { kind: 'file', path: 'b.ts' },
     ])
-    const [{ items }] = read([report()], [item(parsed.value.fields)]) as [{ items: [{ references: unknown }] }]
+    const [{ items }] = read([report()], [item(fields)]) as [{ items: [{ references: unknown }] }]
     expect(items[0].references).toStrictEqual(asked)
   })
 
-  it('a report’s own references have no show_here, in its schema or read from a call', () => {
+  it('only an item’s references have show_here in their schema', () => {
     const schemaOf = (tool: string) =>
       JSON.stringify(REPORTING_TOOLS.find(({ name }) => name === tool)!.inputSchema.properties)
-    const parsed = parseReport({
-      title: 'Review',
-      introduction: 'Fine.',
-      references: [{ path: 'a.ts', show_here: true }],
-    })
 
     expect(schemaOf('report_item')).toContain('show_here')
     expect(schemaOf('report')).not.toContain('show_here')
-    expect(parsed).toStrictEqual({
-      ok: true,
-      value: {
-        kind: 'new',
-        fields: { title: 'Review', introduction: 'Fine.', references: [{ kind: 'file', path: 'a.ts' }] },
-      },
-    })
   })
 
   it('says who answered each item, and how', () => {
