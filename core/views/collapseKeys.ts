@@ -25,6 +25,8 @@ export const collapseKeys = {
   unchangedFiles: (prKey: string) => `files-unchanged:${prKey}`,
   /** The threads quiet since the starting point, folded by default. */
   quietThreads: (prKey: string) => `threads-quiet:${prKey}`,
+  /** A report on a PR's Agent tab. */
+  report: (key: string, prKey: string) => `reports:${key}:${prKey}`,
   /** A section of a PR's findings on its Agent tab. */
   findingSection: (section: FindingSection, prKey: string) => `findings:${section}:${prKey}`,
   /** A group of the map on a PR's Agent tab. */

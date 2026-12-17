@@ -11,6 +11,7 @@ describe('collapseOwner', () => {
     expect(collapseOwner(collapseKeys.fileFolder('o/r#3', 'app/components'))).toEqual({ repo: 'o/r', prKey: 'o/r#3' })
     expect(collapseOwner(collapseKeys.overviewStack('o/r#4'))).toEqual({ repo: 'o/r', prKey: 'o/r#4' })
     expect(collapseOwner(collapseKeys.findingSection('dismissed', 'o/r#5'))).toEqual({ repo: 'o/r', prKey: 'o/r#5' })
+    expect(collapseOwner(collapseKeys.report('r1', 'o/r#5'))).toEqual({ repo: 'o/r', prKey: 'o/r#5' })
   })
 
   it('reads the repo of a repo’s own sections', () => {

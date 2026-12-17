@@ -1,9 +1,10 @@
 import { isRunning, type NewRun } from '@core/actions/run'
-import { sessionCommand, type TerminalSession } from '@core/actions/session'
+import { continuedBy, sessionCommand, type TerminalSession } from '@core/actions/session'
 import type { Finding } from '@core/agents/findings'
+import type { Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
-import { CONTINUE_ICON } from '~/lib/badges'
+import { CONTINUE_ICON, SHOW_SESSION_ICON } from '~/lib/badges'
 import { useActionRuns } from './useActionRuns'
 import { useAgentFindings } from './useAgentFindings'
 import { useAgentQuestions } from './useAgentQuestions'
@@ -16,7 +17,7 @@ import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { outsideValues } from './workspace/runProcess'
 
-/** A menu item or a button: the ⋯ menus show these as items, Agent › Questions as buttons. */
+/** A menu item or a button: the ⋯ menus show these as items, the Agent tab's panes as buttons. */
 export interface SessionAction {
   label: string
   icon: string
@@ -25,7 +26,7 @@ export interface SessionAction {
 
 /** What can be done with an agent's session: continue it in rvu's own terminal, or copy its command for another. */
 export function useSessionActions() {
-  const { actions } = usePreferences()
+  const { actions, agents } = usePreferences()
   const { snapshots } = useWorkspace()
   const { runs, launch, showGoing } = useActionRuns()
   const { checkedOutIn, gitPath, isOwnCopy } = useWorktrees()
@@ -38,6 +39,9 @@ export function useSessionActions() {
   const attempt = useAttempt()
 
   const refuse = (title: string) => toast.add({ title, color: 'error' })
+
+  const openRunOf = (sessionId: string) =>
+    runs.value.find(run => isRunning(run) && run.agent?.sessionId === sessionId) ?? null
 
   /** Asks before a session goes on in a folder of the viewer's that has another branch by now. */
   async function mayContinueIn({ folder, run }: TerminalSession, pr: PullRequest): Promise<boolean> {
@@ -70,11 +74,10 @@ export function useSessionActions() {
       return false
     }
 
-    const openRun = () => runs.value.find(other => isRunning(other) && other.agent?.sessionId === agent.sessionId)
-    if (!openRun() && !(await mayContinueIn(session, pr))) return false
+    if (!openRunOf(agent.sessionId) && !(await mayContinueIn(session, pr))) return false
 
     // Looked up again, as a second click may have started it meanwhile.
-    const open = openRun()
+    const open = openRunOf(agent.sessionId)
     if (open) {
       showGoing(open)
       return true
@@ -122,11 +125,28 @@ export function useSessionActions() {
     ]
   }
 
+  /**
+   * Continues the session that made the report, or shows it while it's open. From what the report keeps, as its run may
+   * have been trimmed. None when rvu doesn't know its session, or its agent is gone or can't continue one.
+   */
+  function reportSession({ agent, folder, prKey, runId, actionName }: Report): SessionAction | null {
+    if (!agent?.sessionId || !folder) return null
+
+    const open = openRunOf(agent.sessionId)
+    if (open) return { label: 'Show session', icon: SHOW_SESSION_ICON, onSelect: () => showGoing(open) }
+
+    const run = runs.value.find(({ id }) => id === runId) ?? null
+    const session = continuedBy(agents.value, agent.id, agent.sessionId, { folder, prKey, name: actionName, run })
+    if (!session) return null
+
+    return { label: 'Continue in terminal', icon: CONTINUE_ICON, onSelect: () => void continueSession(session) }
+  }
+
   /** Continues the session of the finding's review, and agrees once it goes on. */
   async function continueInTerminal(finding: Finding) {
     const session = terminalSession(finding.found.reviewId)
     if (session && (await continueSession(session))) await agreeWith(finding, null)
   }
 
-  return { sessionItems, copySessionCommand, continueSession, continueInTerminal }
+  return { sessionItems, reportSession, copySessionCommand, continueSession, continueInTerminal }
 }

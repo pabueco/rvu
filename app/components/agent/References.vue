@@ -4,6 +4,7 @@ import { subjectLabel } from '@core/agents/subject'
 import { pathWithLines } from '@core/domain/codeLocation'
 import { repoOfPrKey } from '@core/domain/types'
 import { changesIn } from '~/composables/workspace/history'
+import { AGENT_ICON } from '~/lib/badges'
 
 /** What an agent points at, under the numbers its text names them by: code as snippets, the rest as links. */
 const props = defineProps<{
@@ -15,6 +16,7 @@ const props = defineProps<{
 
 const { findThread, openThread } = useWorkspace()
 const { openFileIn } = useFiles()
+const { itemOf } = useReports()
 
 const repo = computed(() => repoOfPrKey(props.prKey))
 
@@ -38,6 +40,18 @@ type Shown =
   | { kind: 'link'; icon: string; label: string; open: () => void }
   /** Nothing to open. */
   | { kind: 'text'; text: string }
+
+function itemLink(key: string): Shown {
+  const item = itemOf(props.prKey, key)
+  if (!item) return { kind: 'text', text: 'An item that isn’t there any more' }
+
+  return {
+    kind: 'link',
+    icon: AGENT_ICON,
+    label: item.title,
+    open: () => openOnAgentTab(props.prKey, { kind: 'item', key }),
+  }
+}
 
 function shownOf(reference: Reference): Shown {
   switch (reference.kind) {
@@ -69,7 +83,7 @@ function shownOf(reference: Reference): Shown {
     }
 
     case 'item':
-      return { kind: 'text', text: `Item ${reference.itemKey}` }
+      return itemLink(reference.itemKey)
   }
 }
 

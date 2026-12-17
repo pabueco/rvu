@@ -3,7 +3,6 @@ import { sectionOf, type Finding } from '@core/agents/findings'
 import type { ReviewType } from '@core/agents/reviewType'
 import type { Actor, PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import type { AgentSegment } from '@core/views/selection'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { describe, expect, it } from 'vitest'
 import { boot, type App } from './harness/driver'
@@ -574,22 +573,6 @@ describe('follow-ups on a finding', () => {
     expect(app.questions(1)[0]!.turns.map(turn => turn.question)).toEqual(['Is this real?', 'And if it is 41?'])
   })
 
-  it("follow-ups aren't listed under Questions, and don't count in the tab", async () => {
-    const { app } = await openApp()
-    await app.focus(false)
-    await app.openPr(1)
-
-    const { id, runId } = await askedAboutFinding(app)
-    await call(app, runId, 'answer', answerOnLine)
-    await end(app, runId, 0)
-
-    // Only the finding to check counts: a follow-up never does.
-    expect(app.agentTabCount()).toBe(1)
-    expect(app.questions(1).map(conversation => conversation.id)).toEqual([id])
-    expect(app.questionList()).toEqual([])
-    expect(app.selectedQuestion()).toBeNull()
-  })
-
   it('a question on a PR with findings gets how the review went and the finding titles', async () => {
     const { app, world, first } = await openApp()
     await reviewed(app, [finding()])
@@ -600,43 +583,6 @@ describe('follow-ups on a finding', () => {
     expect(stdin).toContain('## What the last review found')
     expect(stdin).toContain('It changes the answer.')
     expect(stdin).toContain('- f1 (Regression, to check):')
-  })
-
-  it("a follow-up's answer while away notifies, and opening it shows the finding", async () => {
-    const { app, world } = await openApp()
-    await app.focus(false)
-    await app.openPr(1)
-
-    const { runId } = await askedAboutFinding(app)
-    await call(app, runId, 'answer', answerOnLine)
-    await end(app, runId, 0)
-
-    // The review's own news came first.
-    expect(world.notifications.at(-1)).toMatchObject({ title: 'Agent answered · a.ts:3' })
-
-    await app.clickNotification(world.notifications.length - 1)
-
-    expect(app.agentSegment()).toBe('findings')
-    expect(app.selectedFinding()).toBe('f1')
-    expect(app.prTab()).toBe('agent')
-  })
-
-  it("an answer on the finding being shown is read at once and doesn't notify", async () => {
-    const { app, world } = await openApp()
-    await app.focus(true)
-    await app.openPr(1)
-    await reviewed(app, [finding()])
-    await app.showTab('agent')
-    const id = await app.askAgent(1, { findingKey: 'f1' }, 'Is this real?')
-    const shown = await app.showAgentDetail()
-    const runId = runIdOf(app, app.world.agents.started.length - 1)
-
-    await call(app, runId, 'answer', answerOnLine)
-    await end(app, runId, 0)
-
-    expect(app.questions(1).find(conversation => conversation.id === id)?.readAt).not.toBeNull()
-    expect(world.notifications.map(({ title }) => title)).not.toContainEqual(expect.stringContaining('answered'))
-    shown?.unmount()
   })
 })
 
@@ -745,68 +691,6 @@ describe('deciding on findings', () => {
     ])
   })
 
-  it("pressing a decision's key again undoes it; the finding stays selected", async () => {
-    const { app, bot } = await openApp({ reviewing: true })
-    await reviewed(app, [finding({ thread: bot.key })])
-    await onFindings(app)
-    expect(app.selectedFinding()).toBe('f1')
-
-    await app.shortcut('agree')
-
-    expect(sectionOf(app.findings(1)[0]!)).toBe('agreed')
-    expect(app.selectedFinding()).toBe('f1')
-
-    await app.shortcut('agree')
-
-    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
-
-    await app.shortcut('markDone')
-
-    expect(sectionOf(app.findings(1)[0]!)).toBe('dismissed')
-    expect(app.selectedFinding()).toBe('f1')
-
-    await app.shortcut('markDone')
-
-    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
-
-    await app.shortcut('reply')
-
-    expect(draftOf(app.findings(1)[0]!)).toMatchObject({ kind: 'reply' })
-
-    await app.shortcut('reply')
-
-    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
-  })
-
-  it('decision keys leave an addressed finding alone', async () => {
-    const { app, pullRequest } = await openApp({ reviewing: true })
-    await reviewed(app, [finding()])
-    await pushTo(app, pullRequest, 'h2')
-    await app.runReview(1, 't')
-    const update = { key: 'f1', note: 'The new line fixes it.', regions: [fixLine] }
-    await call(app, runIdOf(app, 1), 'mark_addressed', update)
-    await onFindings(app)
-    expect(app.selectedFinding()).toBe('f1')
-
-    await app.shortcut('agree')
-    await app.shortcut('markDone')
-    await app.shortcut('reply')
-
-    expect(app.findings(1)[0]!.decision).toBeNull()
-    expect(app.newComments(1, 'a.ts')).toEqual([])
-  })
-
-  it('on your own PR, R R does nothing', async () => {
-    const { app } = await openApp()
-    await reviewed(app, [checkToEnd()])
-    await onFindings(app)
-
-    await app.shortcut('reply')
-
-    expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
-    expect(app.newComments(1, 'b.ts')).toEqual([])
-  })
-
   it("continue in terminal on your own PR goes on with the review's session, and agrees", async () => {
     const { app, world, pullRequest } = await openApp()
     checkedOutHere(app, pullRequest)
@@ -870,7 +754,7 @@ describe('deciding on findings', () => {
     await reviewed(app, [finding()])
     await onFindings(app)
 
-    await app.shortcut('copyForAgent')
+    await app.copyFindingForAgent(1, 'f1')
 
     const f1 = app.findings(1)[0]!
     expect(world.copied).toHaveLength(1)
@@ -919,77 +803,16 @@ describe('deciding on findings', () => {
     expect(world.toasts.map(toast => toast.title)).toEqual(['The clipboard is busy'])
   })
 
-  it("on someone else's PR, C A copies without deciding", async () => {
+  it("on someone else's PR, it copies without deciding", async () => {
     const { app, world } = await openApp({ reviewing: true })
     await reviewed(app, [finding()])
     await onFindings(app)
 
-    await app.shortcut('copyForAgent')
+    await app.copyFindingForAgent(1, 'f1')
 
     expect(world.copied).toHaveLength(1)
     expect(world.copied[0]).toMatch(/^Regression: The answer is off by one \(PR #1, found at h1\)/)
     expect(sectionOf(app.findings(1)[0]!)).toBe('to-check')
-  })
-})
-
-describe('the agent tab', () => {
-  it('the agent tab counts findings to check and unread questions, and spins while a review runs', async () => {
-    const { app, first } = await openApp()
-    await app.focus(false)
-    await app.openPr(1)
-    await reviewed(app, [finding(), checkFinding()])
-    await app.askAgent(1, { threadKey: first.key }, 'Why this import?')
-    const runId = runIdOf(app, app.world.agents.started.length - 1)
-    await call(app, runId, 'answer', answerOnLine)
-    await end(app, runId, 0)
-
-    expect(app.agentTabCount()).toBe(3)
-    expect(app.agentTabBusy()).toBe(false)
-
-    await app.runReview(1, 't')
-
-    expect(app.agentTabBusy()).toBe(true)
-  })
-
-  it('the tab remembers its segment', async () => {
-    const { app, world } = await openApp()
-    world.github.seed(snapshot(pr(2, { title: 'Other', author: me })))
-    await app.passTime(FOCUSED_INTERVAL_MS)
-    await app.openPr(1)
-    await app.showTab('agent')
-
-    await app.showAgentSegment('questions')
-    await app.openPr(2)
-    await app.showTab('agent')
-
-    expect(app.agentSegment()).toBe('questions')
-
-    await app.openPr(1)
-
-    expect(app.agentSegment()).toBe('questions')
-  })
-
-  it('j and k step through findings in section order, skipping folded sections', async () => {
-    const { app } = await openApp({ reviewing: true })
-    await reviewed(app, [finding(), checkFinding()])
-    await app.dismissFinding(1, 'f1', 'wrong', '')
-    await onFindings(app)
-    expect(app.selectedFinding()).toBe('f2')
-    // Dismissing opened Dismissed, so it stayed in view.
-    await app.toggleFindingSection(1, 'dismissed')
-
-    await app.shortcut('nextThread')
-
-    expect(app.selectedFinding()).toBe('f2')
-
-    await app.toggleFindingSection(1, 'dismissed')
-    await app.shortcut('nextThread')
-
-    expect(app.selectedFinding()).toBe('f1')
-
-    await app.shortcut('previousThread')
-
-    expect(app.selectedFinding()).toBe('f2')
   })
 })
 
@@ -1208,7 +1031,7 @@ describe('breakdown', () => {
     expect(app.shownParts(1)).toEqual(['p3'])
   })
 
-  it('Mechanical and Tests start folded, and j and k skip them', async () => {
+  it('Mechanical and Tests start folded', async () => {
     const { app } = await openWithMaps()
     await app.runReview(1, 'h')
     const runId = runIdOf(app, 0)
@@ -1218,48 +1041,10 @@ describe('breakdown', () => {
 
     expect(app.shownParts(1)).toEqual(['p1'])
     expect(app.partGroupFolded(1, 'mechanical')).toBe(true)
-    expect(app.selectedPart()).toBe('p1')
-
-    await app.shortcut('nextThread')
-
-    expect(app.selectedPart()).toBe('p1')
 
     await app.togglePartGroup(1, 'mechanical')
 
     expect(app.shownParts(1)).toEqual(['p1', 'p2'])
-
-    await app.shortcut('nextThread')
-
-    expect(app.selectedPart()).toBe('p2')
-  })
-
-  it('the selection stays with its map: another map opens on its first part', async () => {
-    const { app, world } = await openWithMaps()
-    world.github.seed(snapshot(pr(2, { title: 'Other', author: me })))
-    await app.passTime(FOCUSED_INTERVAL_MS)
-    const unmentioned = { id: 'p2', kind: 'unmentioned', title: 'Passes', changes: [checkLine] }
-    await app.runReview(1, 'm')
-    await call(app, runIdOf(app, 0), 'report_part', claim())
-    await call(app, runIdOf(app, 0), 'report_part', unmentioned)
-    await app.runReview(2, 'm')
-    await call(app, runIdOf(app, 1), 'report_part', claim())
-    await call(app, runIdOf(app, 1), 'report_part', { ...unmentioned, changes: [fixLine] })
-    await onBreakdown(app)
-    await app.shortcut('nextThread')
-    expect(app.selectedPart()).toBe('p2')
-
-    await app.openPr(2)
-
-    expect(app.selectedPart()).toBe('p1')
-
-    await app.shortcut('nextThread')
-    expect(app.selectedPart()).toBe('p2')
-    await end(app, runIdOf(app, 1), 0)
-    await app.runReview(2, 'm')
-    await call(app, runIdOf(app, 2), 'report_part', claim())
-    await call(app, runIdOf(app, 2), 'report_part', { ...unmentioned, changes: [fixLine] })
-
-    expect(app.selectedPart()).toBe('p1')
   })
 
   it('a part lists the findings found on its lines', async () => {
@@ -1296,53 +1081,6 @@ describe('breakdown', () => {
     expect(again).toBe(id)
     expect(app.questions(1)).toHaveLength(1)
     expect(app.questions(1)[0]!.turns.map(turn => turn.question)).toEqual(['Why 42?', 'And if it is 41?'])
-  })
-
-  /** A Mapping review of PR 1 with p1, done, and Agent › <segment> showing the PR. */
-  async function mappedAndShowing(app: App, segment: AgentSegment) {
-    await app.focus(true)
-    await app.openPr(1)
-    await app.runReview(1, 'm')
-    const mapRun = runIdOf(app, 0)
-    await call(app, mapRun, 'report_part', claim())
-    await call(app, mapRun, 'map_done', {})
-    await call(app, mapRun, 'finish_review', finish)
-    await end(app, mapRun, 0)
-    await app.showTab('agent')
-    await app.showAgentSegment(segment)
-  }
-
-  /** Asks about p1, and the agent answers. Gives the conversation. */
-  async function answeredOnPart(app: App) {
-    const id = await app.askAgent(1, { partId: 'p1' }, 'Why 42?')
-    const runId = runIdOf(app, app.world.agents.started.length - 1)
-    await call(app, runId, 'answer', answerOnLine)
-    await end(app, runId, 0)
-    return app.questions(1).find(conversation => conversation.id === id)!
-  }
-
-  it('an answer on the part Breakdown shows is read at once and doesn’t notify', async () => {
-    const { app, world } = await openWithMaps()
-    await mappedAndShowing(app, 'breakdown')
-    expect(app.selectedPart()).toBe('p1')
-    const shown = await app.showAgentDetail()
-
-    const asked = await answeredOnPart(app)
-
-    expect(asked.readAt).not.toBeNull()
-    expect(world.notifications.map(({ title }) => title)).not.toContainEqual(expect.stringContaining('answered'))
-    shown?.unmount()
-  })
-
-  it('an answer on a part stays unread while Findings shows', async () => {
-    const { app } = await openWithMaps()
-    await mappedAndShowing(app, 'findings')
-    const shown = await app.showAgentDetail()
-
-    const asked = await answeredOnPart(app)
-
-    expect(asked.readAt).toBeNull()
-    shown?.unmount()
   })
 
   it('a map-only review’s notification opens Breakdown, even with a newer review going', async () => {

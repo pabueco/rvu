@@ -1,17 +1,13 @@
 import type { Finding, ReviewPoint } from '@core/agents/findings'
 import type { Region } from '@core/agents/regions'
 import type { Review } from '@core/agents/review'
-import type { FileChange } from '@core/domain/prFiles'
 import type { CommentPlace, PullSnapshot } from '@core/domain/types'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
-import type { StoryHistory } from '../platform/tauri'
 import { agents } from './agents'
-import { prFiles } from './files'
-import { coderabbit, jonas } from './people'
+import { coderabbit } from './people'
 import { codeThread, prs, said, snapshotOf } from './prs'
-import { questionsHistory } from './questions'
 import { reviewTypes } from './reviewTypes'
-import { pushHistory } from './summary'
+import { laterHead, pushedLater } from './pushes'
 import { hoursAgo, minutesAgo } from './time'
 
 // One Thorough review of the rate-limit PR, and what it found on the PR's files.
@@ -316,46 +312,8 @@ export const f1Commented: Finding = {
   },
 }
 
-// A later push, 9be012a, which jonas made after the review: it streams the rows, changing f1's lines.
-
-export const laterHead = '9be012a5c31'
-
-const prChanges = prFiles.remote.status === 'ready' ? prFiles.remote.value : []
-const reworkedFiles: FileChange[] = prChanges.map(file =>
-  file.path === EXPORT
-    ? {
-        ...file,
-        additions: file.additions + 1,
-        deletions: 1,
-        blobSha: `blob:${EXPORT}:streamed`,
-        patch:
-          file.patch?.replace(
-            '\n   return new Response(toCsv(rows), {',
-            '\n-  return new Response(toCsv(rows), {\n+  return new Response(toCsvStream(rows), {',
-          ) ?? null,
-      }
-    : file,
-)
-
-/** The PR's history with the later head on the same base. */
-export const laterHistory: StoryHistory = {
-  parents: { ...questionsHistory.parents, [laterHead]: [baseOid] },
-  diffs: { ...questionsHistory.diffs, [`${baseOid}..${laterHead}`]: reworkedFiles },
-}
-
-const laterPushes = pushHistory({ ...pr, headOid: laterHead }, [
-  { after: headOid, before: null, at: hoursAgo(20), actor: jonas },
-  { after: laterHead, before: headOid, at: minutesAgo(5), actor: jonas },
-])
-
 /** The PR at the later head, which jonas pushed after the review. */
-export const pushedSnapshot: PullSnapshot = {
-  ...findingsSnapshot,
-  pr: { ...pr, headOid: laterHead },
-  events: [...findingsSnapshot.events, ...laterPushes.events],
-  pushActivity: laterPushes.pushActivity,
-  pushActivityHead: laterPushes.pushActivityHead,
-}
+export const pushedSnapshot: PullSnapshot = pushedLater(findingsSnapshot)
 
 const laterPoint: ReviewPoint = { ...found, reviewId: 'review-later', head: laterHead, at: minutesAgo(2) }
 

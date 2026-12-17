@@ -8,14 +8,12 @@ useDisplaySize()
 useChangeToasts()
 
 const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, goForward } = useWorkspace()
-const { sidebarHidden, setSidebarHidden, agentSegment } = usePreferences()
+const { sidebarHidden, setSidebarHidden } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
 const { panelVisible } = useActionRuns()
 const { prsShown: stackPrsShown } = useStacks()
-const { selectedQuestion } = useAgentQuestions()
-const { selectedFinding } = useAgentFindings()
-const { selectedPart, shownMap } = useAgentParts()
+const { selected: onAgentTab } = useAgentTab()
 const { active: onboardingActive } = useOnboarding()
 const { openDocumentId } = useDocuments()
 
@@ -114,15 +112,9 @@ const list = computed(() => {
               />
             </template>
             <template v-else-if="list === 'agent'">
-              <template v-if="agentSegment === 'breakdown'">
-                <AgentPart v-if="selectedPart && shownMap" :part="selectedPart" :review="shownMap" />
-              </template>
-              <template v-else-if="agentSegment === 'findings'">
-                <AgentFinding v-if="selectedFinding" :finding="selectedFinding" />
-              </template>
-              <template v-else-if="agentSegment === 'questions'">
-                <AgentQuestionDetail v-if="selectedQuestion" :conversation="selectedQuestion" />
-              </template>
+              <AgentReport v-if="onAgentTab?.kind === 'report'" :report="onAgentTab.report" />
+              <AgentItem v-else-if="onAgentTab?.kind === 'item'" :item="onAgentTab.item" />
+              <AgentQuestionDetail v-else-if="onAgentTab" :conversation="onAgentTab.conversation" />
             </template>
             <DetailThreadDetail v-else />
           </UDashboardPanel>

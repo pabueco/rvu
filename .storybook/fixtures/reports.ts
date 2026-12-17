@@ -1,7 +1,17 @@
-import { newItem, newReport, type Item, type ItemFields, type Report, type ReportFields } from '@core/agents/reports'
+import {
+  newItem,
+  newReport,
+  withDraft,
+  type Item,
+  type ItemFields,
+  type Report,
+  type ReportFields,
+} from '@core/agents/reports'
 import type { CodeVersion, Reference } from '@core/agents/references'
+import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import { agents } from './agents'
 import { prs, threads } from './prs'
+import { answeredTurn, prConversation, runningTurn } from './questions'
 import { minutesAgo } from './time'
 
 // What agents reported on the rate-limit PR: a review with something to decide, an explanation with nothing to, and a
@@ -132,3 +142,71 @@ export const items = {
     references: [{ kind: 'item', itemKey: 'i6' }],
   }),
 }
+
+// A long one: what Explain says about a bigger PR, with nothing to decide.
+
+const longExplain = reportBy('r4', 'Explain', 6, {
+  title: 'How the limit, the docs and the retries work together',
+  introduction: 'Read the limiter first, then the endpoint. The rest follows from those two.',
+  references: [],
+})
+
+const longTitles = [
+  'The limiter keeps one bucket per token',
+  'A bucket refills evenly, not once a minute',
+  'A request over the limit answers 429 before any rows are read',
+  'Retry-After is in whole seconds, rounded up',
+  'The limit lives in memory, so every server process counts on its own, and a restart clears the counts',
+  'The endpoint makes its limiter once, when the module loads',
+  'Requests without a token share one bucket',
+  'The CSV is written as before',
+  'The headers of a successful export stay the same',
+  'The limiter knows nothing about exports, so another endpoint can use it',
+  'Time comes in as a function, which the tests replace',
+  'Buckets nobody used for a minute are dropped',
+  'The config has no setting for the limit yet',
+  'The nightly job makes six exports, so it stays below ten',
+  'The client already waits on a 429',
+  'The error text isn’t shown to users',
+  'The test covers one export, and not the limit',
+  'Nothing else imports the limiter',
+  'The changelog names the new limit',
+  'A rollback needs no migration',
+]
+
+export const longReport = {
+  report: longExplain,
+  items: longTitles.map((title, index) =>
+    itemOf(longExplain, `i${index + 20}`, {
+      title,
+      text: 'The limiter decides this in one place [1].',
+      references: [lines('server/rateLimit.ts', (index % 12) + 2, (index % 12) + 4)],
+    }),
+  ),
+}
+
+/** Asked about the item, and answered by a fork of the session that reported it. */
+export const itemChat = prConversation('q-item', { kind: 'item', itemKey: items.cutOff.key }, [
+  answeredTurn(
+    runningTurn('t-item', 'Can it still answer 500 once the first rows are out?', 6),
+    'No, the status goes out with the first row. What works is destroying the response, so the download fails instead of looking complete.',
+    [lines('server/export.ts', 17, 17)],
+    5,
+  ),
+])
+
+/** The comment drafted from an item, and the item with it. */
+export const itemDraft: Draft = {
+  ...newCommentDraft(
+    prKey,
+    'from-item',
+    {
+      path: 'server/export.ts',
+      place: { subject: 'lines', side: 'new', startSide: 'new', start: 16, end: 19 },
+      commit: headOid,
+    },
+    minutesAgo(3),
+  ),
+  body: 'A failure halfway saves a cut-off file. Rows go out with 200 before the query ends.',
+}
+export const draftedItem = withDraft(items.cutOff, itemDraft, minutesAgo(3))

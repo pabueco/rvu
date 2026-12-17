@@ -482,7 +482,10 @@ describe('SqliteStore', () => {
     const keysOf = (records: { prKey: string; key: string }[]) => records.map(({ prKey, key }) => `${prKey} ${key}`)
 
     it('a report and an item come back as they were, and saving again replaces them', async () => {
-      const savedItem = item({ answer: { kind: 'agree', note: 'soon', at: '2026-12-12T11:00:00Z' }, draftKey: 'd1' })
+      const savedItem = item({
+        answer: { kind: 'agree', note: 'soon', at: '2026-12-12T11:00:00Z' },
+        draft: { threadKey: 'd1', createdAt: '2026-12-12T11:00:00Z' },
+      })
       await store.saveReport(report())
       await store.saveItem(savedItem)
 

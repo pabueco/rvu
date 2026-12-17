@@ -1,3 +1,4 @@
+import type { AgentSelection } from '../domain/agentSelection'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import { previewOf } from '../domain/preview'
 import type { NewCommentAnchor } from '../domain/types'
@@ -308,16 +309,16 @@ export function lastActivity(conversation: Conversation): string {
   return times.reduce((newest, time) => (time > newest ? time : newest), conversation.createdAt)
 }
 
-/** Newest activity first: the order Agent › Questions lists them in, and steps through. */
-export const newestFirst = (conversations: readonly Conversation[]): Conversation[] =>
-  [...conversations].sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))
-
 export function isUnread(conversation: Conversation): boolean {
   const answer = lastAnswer(conversation)
   if (!answer) return false
 
   return conversation.readAt === null || answer.at > conversation.readAt
 }
+
+/** Where the Agent tab shows it: a chat with its item, any other on its own. */
+const entryOf = ({ id, subject }: Conversation): AgentSelection =>
+  subject.kind === 'item' ? { kind: 'item', key: subject.itemKey } : { kind: 'question', id }
 
 /** Only an answer or a run that ended without one is news. Stopping and interrupting are the viewer's own doing. */
 export function questionNotification(
@@ -326,7 +327,7 @@ export function questionNotification(
   place: string,
   setting: NotificationSettings['runs'],
 ): NotificationContent | null {
-  const target = { kind: 'question', conversationId: conversation.id } as const
+  const target = { kind: 'agent', prKey: conversation.prKey, entry: entryOf(conversation) } as const
 
   if (turn.status === 'answered' && setting === 'always') {
     return { title: `Agent answered · ${place}`, body: previewOf(turn.answer?.text), target }

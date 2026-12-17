@@ -40,6 +40,7 @@ export default defineNuxtConfig({
         'lucide:square-arrow-out-up-right',
         'lucide:download',
         'lucide:message-circle-question',
+        'lucide:check-check',
       ],
     },
   },

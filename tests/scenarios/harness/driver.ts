@@ -14,6 +14,7 @@ import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
 import { sessionOf, type TerminalSession } from '@core/actions/session'
+import type { AgentSelection } from '@core/domain/agentSelection'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import {
@@ -31,6 +32,7 @@ import type { StartingPointChoice } from '@core/domain/startingPoint'
 import type { ThreadState } from '@core/domain/threadState'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
+import { visibleRows } from '@core/views/agentList'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { entryKey } from '@core/views/runList'
 import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
@@ -49,8 +51,8 @@ import type { DocumentContent } from '~/composables/useDocuments'
 import type FindingListComponent from '~/components/agent/FindingList.vue'
 import type NoReviewComponent from '~/components/agent/NoReview.vue'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
-import type FindingComponent from '~/components/agent/Finding.vue'
-import type PartComponent from '~/components/agent/Part.vue'
+import type ItemComponent from '~/components/agent/Item.vue'
+import type ReportComponent from '~/components/agent/Report.vue'
 import type QuestionDetailComponent from '~/components/agent/QuestionDetail.vue'
 import { addSettingToDb, createWorld, setWorld, type World } from './world'
 
@@ -201,10 +203,8 @@ export interface App {
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
   tabCounts(): { conversation: number | undefined; files: string | undefined }
-  /** The count beside the PR's Agent tab: findings to check and questions with an answer not yet seen. */
+  /** The count beside the PR's Agent tab: the items that need the viewer. */
   agentTabCount(): number | undefined
-  /** Whether the PR's Agent tab spins, as it does while a review is going. */
-  agentTabBusy(): boolean
   /** The pill before the starting point picker, offering the reference something came back since. Null while none shows. */
   pill(): { label: string; color: 'primary' | 'neutral' } | null
   /** Clicks the pill, which picks its reference. */
@@ -391,24 +391,26 @@ export interface App {
    */
   openAgentPanel(threadKey: string): Promise<VueWrapper>
   /**
-   * Mounts what the Agent tab's detail pane shows for the selection: the finding, the part or the question, by
-   * the segment. Null when nothing is selected. Unmounting it is the pane going away.
+   * Mounts what the Agent tab's detail pane shows for the selection: the report, the item or the question. Null
+   * when nothing is selected. Unmounting it is the pane going away.
    */
   showAgentDetail(): Promise<VueWrapper | null>
   /** Sends the next message of a question. */
   askAgain(conversationId: string, question: string): Promise<void>
   /** PR `o/r#<number>`'s questions, with their messages. */
   questions(number: number): Conversation[]
-  /** The questions Agent › Questions lists for the open PR, by id. */
-  questionList(): string[]
+  /** The rows of the open PR's Agent tab, in the list's order: the keys of reports and items, and the ids of questions. */
+  agentList(): string[]
+  /** The key or id of the row selected there. Null while the tab isn't on screen. */
+  agentSelection(): string | null
+  /** Clicks a row of the Agent tab. */
+  selectOnAgentTab(entry: AgentSelection): Promise<void>
+  /** Clicks the chevron of a report's heading on the open PR, which folds or opens it. */
+  toggleReport(key: string): Promise<void>
   stopQuestion(conversationId: string, turnId: string): Promise<void>
   tryAgainQuestion(conversationId: string, turnId: string): Promise<void>
   /** Why Ask agent can't be used on PR `o/r#<number>`, or null when it can. */
   askBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
-  /** The question selected in Agent › Questions. */
-  selectedQuestion(): string | null
-  /** The key of the finding selected in Agent › Findings. */
-  selectedFinding(): string | null
   /** An answer's Use in a reply, on a question about a thread. */
   useInReply(conversationId: string, turnId: string): Promise<void>
   /** An answer's Use in a comment, on a question about lines. */
@@ -442,6 +444,17 @@ export interface App {
   items(number: number): Item[]
   /** The viewer answers the item, with a note if there's one. */
   answerItem(number: number, key: string, kind: ItemAnswer['kind'], note?: string): Promise<void>
+  /** Comment on the PR, or Open your draft once there's one. */
+  commentOnItem(number: number, key: string): Promise<void>
+  /** The unsent comment or reply drafted from the item, by its draft's key. */
+  itemDraft(number: number, key: string): string | null
+  /** "Code changed since the report" on an item: who pushed which head, or null. */
+  itemChange(number: number, key: string): Promise<{ by: string | null; head: string; at: string } | null>
+  /** What a report offers for its session: "Continue in terminal", "Show session", or null. */
+  reportSession(number: number, key: string): string | null
+  /** Picks it. */
+  openReportSession(number: number, key: string): Promise<void>
+  /** Delete in a report's ⋯ menu, and yes to the question it asks. */
   deleteReport(number: number, key: string): Promise<void>
   /** PR `o/r#<number>`'s findings, in the order they were reported. */
   findings(number: number): Finding[]
@@ -481,8 +494,6 @@ export interface App {
   findingsShowNoReview(): Promise<boolean>
   /** The ids of PR `o/r#<number>`'s newest map, as Agent › Breakdown lists them, leaving out folded groups. */
   shownParts(number: number): string[]
-  /** The id of the part selected in Agent › Breakdown. */
-  selectedPart(): string | null
   /** Clicks a group's header in Agent › Breakdown of PR `o/r#<number>`, which folds or opens it. */
   togglePartGroup(number: number, group: PartGroup): Promise<void>
   /** Whether a group of PR `o/r#<number>`'s parts is folded. */
@@ -551,6 +562,8 @@ export interface App {
   /** Clicks a pending review's comment. */
   openPendingComment(number: number, commentId: string): Promise<void>
   // Bulk changes
+  /** Whether the Overview or a stack page is selecting PRs. */
+  selectingPrs(): boolean
   /** Turns on selecting on the Overview and picks exactly these PRs. */
   bulkSelect(numbers: number[]): Promise<void>
   /** The numbers of the PRs picked. */
@@ -734,6 +747,8 @@ type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigat
 type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
+type AgentTab = ReturnType<typeof import('~/composables/useAgentTab').useAgentTab>
+type ItemActions = ReturnType<typeof import('~/composables/useItemActions').useItemActions>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type AgentPanel = import('~/composables/useAgentQuestions').AgentPanel
 type ReplyActionsOf = typeof import('~/components/detail/useReplyActions').useReplyActions
@@ -923,6 +938,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let worktreesPage: WorktreesPage
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
+  let agentTab: AgentTab
+  let itemActions: ItemActions
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
   let onScreen: OnScreen
@@ -958,6 +975,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
+    agentTab = (await import('~/composables/useAgentTab')).useAgentTab()
+    itemActions = (await import('~/composables/useItemActions')).useItemActions()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
     if (options.updates) updatesHost = await mountUpdates()
     await settle()
@@ -1022,42 +1041,40 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (!found) throw new Error(`No item ${key} on PR ${number}`)
     return found
   }
+  const reportOf = (number: number, key: string) => {
+    const found = reports.reportOf(snapshotOf(number).pr.key, key)
+    if (!found) throw new Error(`No report ${key} on PR ${number}`)
+    return found
+  }
+  const idOf = (entry: AgentSelection) => (entry.kind === 'question' ? entry.id : entry.key)
   const findingOf = (number: number, key: string) => {
     const found = agentFindings.findingOf(snapshotOf(number).pr.key, key)
     if (!found) throw new Error(`No finding ${key} on PR ${number}`)
     return found
   }
   /**
-   * Mounts what the Agent tab's detail pane shows for the segment and its selection. From this boot's module graph,
-   * as openAgentPanel's, and shallow: only whether it's on screen counts.
+   * Mounts what the Agent tab's detail pane shows. From this boot's module graph, as openAgentPanel's, and shallow:
+   * only whether it's on screen counts.
    */
   async function mountAgentDetail(): Promise<VueWrapper | null> {
-    const prKey = workspace.currentPr.value?.key
-    if (!prKey) return null
-
-    switch (preferences.agentSegment.value) {
-      case 'findings': {
-        const key = agentFindings.selectedKey.value
-        const finding = key ? agentFindings.findingOf(prKey, key) : null
-        if (!finding) return null
-        const component = (await import('~/components/agent/Finding.vue')) as { default: typeof FindingComponent }
-        return mount(component.default, { props: { finding }, shallow: true })
+    const shown = agentTab.selected.value
+    switch (shown?.kind) {
+      case 'report': {
+        const component = (await import('~/components/agent/Report.vue')) as { default: typeof ReportComponent }
+        return mount(component.default, { props: { report: shown.report }, shallow: true })
       }
-      case 'breakdown': {
-        const review = agentParts.shownMap.value
-        const part = review?.parts.find(({ id }) => id === agentParts.selectedPartId.value)
-        if (!review || !part) return null
-        const component = (await import('~/components/agent/Part.vue')) as { default: typeof PartComponent }
-        return mount(component.default, { props: { review, part }, shallow: true })
+      case 'item': {
+        const component = (await import('~/components/agent/Item.vue')) as { default: typeof ItemComponent }
+        return mount(component.default, { props: { item: shown.item }, shallow: true })
       }
-      case 'questions': {
-        const conversation = agentQuestions.selectedQuestion.value
-        if (!conversation) return null
+      case 'question': {
         const component = (await import('~/components/agent/QuestionDetail.vue')) as {
           default: typeof QuestionDetailComponent
         }
-        return mount(component.default, { props: { conversation }, shallow: true })
+        return mount(component.default, { props: { conversation: shown.conversation }, shallow: true })
       }
+      default:
+        return null
     }
   }
 
@@ -1307,7 +1324,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     tabCounts: () => ({ conversation: tabCounts.conversation.value, files: tabCounts.files.value }),
     agentTabCount: () => tabCounts.agent.value,
-    agentTabBusy: () => tabCounts.agentBusy.value,
     pill: () => sincePill.pill.value,
     async takePill() {
       sincePill.take()
@@ -1644,7 +1660,23 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     questions: number =>
       agentQuestions.conversations.value.filter(conversation => conversation.prKey === snapshotOf(number).pr.key),
-    questionList: () => agentQuestions.prQuestions.value.map(conversation => conversation.id),
+    agentList: () => visibleRows(agentTab.entries.value, agentTab.isCollapsed).map(idOf),
+    agentSelection() {
+      const shown = agentTab.selected.value
+      if (!shown) return null
+      if (shown.kind === 'question') return shown.conversation.id
+      return shown.kind === 'item' ? shown.item.key : shown.report.key
+    },
+    async selectOnAgentTab(entry) {
+      agentTab.select(entry)
+      await settle()
+    },
+    async toggleReport(key) {
+      const entry = agentTab.entries.value.find(each => each.kind === 'report' && each.report.key === key)
+      if (entry?.kind !== 'report') throw new Error(`No report ${key} in the list`)
+      agentTab.toggle(entry)
+      await settle()
+    },
     async stopQuestion(conversationId, turnId) {
       await agentQuestions.stop(conversationId, turnId)
       await settle()
@@ -1654,8 +1686,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     askBlocker: number => agentQuestions.blocker(snapshotOf(number).pr),
-    selectedQuestion: () => agentQuestions.selectedId.value,
-    selectedFinding: () => agentFindings.selectedKey.value,
     async useInReply(conversationId, turnId) {
       await agentQuestions.useInReply(conversationId, turnId)
       await settle()
@@ -1700,9 +1730,31 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async deleteReport(number, key) {
-      const report = reports.reportOf(snapshotOf(number).pr.key, key)
-      if (!report) throw new Error(`No report ${key} on PR ${number}`)
-      await reports.remove(report)
+      const deleted = itemActions.deleteReport(reportOf(number, key))
+      dialogs.confirmRequest.value?.answer(true)
+      await deleted
+      await settle()
+    },
+    async commentOnItem(number, key) {
+      await itemActions.commentOnPr(itemOf(number, key))
+      await settle()
+    },
+    itemDraft: (number, key) => itemActions.draftOf(itemOf(number, key))?.threadKey ?? null,
+    async itemChange(number, key) {
+      // After boot, so it's the booted app's own module. The item's pane watches it, so it needs a scope.
+      const { useCodeChange } = await import('~/composables/useCodeChange')
+      const scope = effectScope()
+      const { changed } = scope.run(() => useCodeChange(itemOf(number, key)))!
+      await settle()
+      const result = changed.value
+      scope.stop()
+      return result
+    },
+    reportSession: (number, key) => sessionActions.reportSession(reportOf(number, key))?.label ?? null,
+    async openReportSession(number, key) {
+      const action = sessionActions.reportSession(reportOf(number, key))
+      if (!action) throw new Error(`Report ${key} has no session to go on with`)
+      action.onSelect()
       await settle()
     },
     findings: number => agentFindings.findingsOf(snapshotOf(number).pr.key),
@@ -1783,7 +1835,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const parts = agentParts.mapReviewOf(prKey)?.parts ?? []
       return partOrder(parts, group => agentParts.isFolded(prKey, group)).map(part => part.id)
     },
-    selectedPart: () => agentParts.selectedPartId.value,
     async togglePartGroup(number, group) {
       agentParts.toggleGroup(snapshotOf(number).pr.key, group)
       await settle()
@@ -1903,6 +1954,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     // Bulk changes
+    selectingPrs: () => prSelection.selecting.value,
     async bulkSelect(numbers) {
       workspace.select({ kind: 'overview' })
       // Leaving a screen ends selecting, so that has to have run before selecting starts.

@@ -14,8 +14,8 @@ import {
 } from '~/platform/tauri'
 import { NOTIFY_DEBOUNCE_MS } from '~/lib/time'
 import { notificationsPreference } from './preferences/settings'
+import { openOnAgentTab } from './agentSelection'
 import { openRun } from './useActionRuns'
-import { openQuestion } from './useAgentQuestions'
 import { openReview } from './useAgentReviews'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
@@ -95,7 +95,7 @@ function openClicked(id: number | undefined) {
   const target = (id !== undefined && targets.get(id)) || lastTarget
   void showMainWindow()
   if (target.kind === 'run') void openRun(target.runId)
-  else if (target.kind === 'question') openQuestion(target.conversationId)
+  else if (target.kind === 'agent') openOnAgentTab(target.prKey, target.entry)
   else if (target.kind === 'review') openReview(target.prKey, target.reviewId)
   else void useWorkspace().openFromOutside(target.kind === 'thread' ? target.threadKey : null)
 }

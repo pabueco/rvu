@@ -1,5 +1,5 @@
 // An item as text for an agent and for GitHub, and where a comment made from it goes.
-import { fileLines } from '../domain/codeLocation'
+import { fileLines, fileName, pathWithLines } from '../domain/codeLocation'
 import { parseDiffHunk, splitHunks } from '../domain/diffHunk'
 import { fenced } from '../domain/threadForAgent'
 import type { CommentPlace } from '../domain/types'
@@ -55,6 +55,18 @@ export function itemForAgent(
     ...item.references.map((reference, index) => `[${index + 1}] ${referenceForAgent(reference, codeOf)}`),
     ...(note ? [`The developer's note: ${note}`] : []),
   ].join('\n\n')
+}
+
+/** The first lines or file an item points at: "export.ts:20", and "before this PR" for lines at base. */
+export function itemPlace({ references }: Pick<Item, 'references'>): string | null {
+  const lines = references.find(reference => reference.kind === 'lines')
+  if (lines) {
+    const place = pathWithLines(fileName(lines.path), lines)
+    return lines.at === 'base' ? `${place} before this PR` : place
+  }
+
+  const file = references.find(reference => reference.kind === 'file')
+  return file ? fileName(file.path) : null
 }
 
 export const asSentence = (title: string): string => (/[.!?]$/.test(title) ? title : `${title}.`)

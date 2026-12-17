@@ -1,0 +1,583 @@
+import type { Agent } from '@core/agents/agent'
+import type { Item, Report } from '@core/agents/reports'
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { fileChange, item, pr, report, snapshot } from '@core/testing/builders'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, h } from 'vue'
+import type ReferencesComponent from '~/components/agent/References.vue'
+import { CHECKOUT, claude, openCommentedApp } from './harness/commentedPr'
+import { SAVE_DELAY_MS, type App } from './harness/driver'
+
+const PR_FOLDER = '/src/r-1'
+
+const reporter: Agent = {
+  ...claude,
+  startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
+  forkCommand: 'claude -p --fork "$RVU_FORKED_SESSION_ID" --session-id "$RVU_SESSION_ID"',
+  terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
+}
+
+/** Line 3 of `a.ts`, which the PR changes, and the lines around it, which it doesn't. */
+const around = { kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 5 } as const
+const pushed = { base: 'base', head: 'h1', snapshot: false }
+const neverPushed = { base: 'older', head: 'snap1', snapshot: true }
+
+/** By Claude Code's session `s1`, in the folder the PR is checked out in, read at `h1`. Its run isn't there any more. */
+const reportBy = (extra: Partial<Report> = {}) =>
+  report({
+    agent: { id: 'claude', name: 'Claude Code', sessionId: 's1' },
+    folder: PR_FOLDER,
+    code: pushed,
+    at: '2025-12-31T10:00:00Z',
+    ...extra,
+  })
+
+/** Item `i1` of `r1`, which needs the viewer, on lines 1–5 of `a.ts`. */
+const itemOn = (extra: Partial<Item> = {}) => item({ references: [around], code: pushed, ...extra })
+
+const told = (key: string, extra: Partial<Item> = {}) =>
+  itemOn({ key, title: `Item ${key}`, needsYou: false, ...extra })
+
+const agreed = { kind: 'agree', note: '', at: '2025-12-31T11:00:00Z' } as const
+
+/** Anna's PR 1 with the reports, and what git knows of it: one changed line, at its head, after a push and in a snapshot. */
+async function openApp(reported: { report: Report; items: Item[] }[] = [{ report: reportBy(), items: [itemOn()] }]) {
+  const opened = await openCommentedApp({}, { reported })
+  const changed = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })
+  const moved = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 43' })
+  const inFolder = fileChange('a.ts', { patch: '@@ -1,5 +1,5 @@\n-1\n-2\n-3\n-4\n-5\n+a\n+b\n+c\n+d\n+e' })
+  opened.world.git.setHistory(CHECKOUT, {
+    repo: 'o/r',
+    parents: { older: [], base: ['older'], h1: ['base'], h2: ['h1'], snap1: ['h1'] },
+    diffs: { 'base..h1': [changed], 'base..h2': [moved], 'older..snap1': [inFolder] },
+  })
+  await opened.app.defineAgents([reporter])
+  return opened
+}
+
+/** The same, with PR 1's Agent tab on screen. */
+async function openTab(...args: Parameters<typeof openApp>) {
+  const opened = await openApp(...args)
+  await opened.app.openPr(1)
+  await opened.app.showTab('agent')
+  return opened
+}
+
+const item1 = (app: App, key = 'i1') => app.items(1).find(each => each.key === key)!
+const answerOf = (app: App, key = 'i1') => item1(app, key).answer?.kind ?? null
+
+/** The newest agent run calls `answer`, and ends. */
+async function answerChat(app: App) {
+  const { runId } = app.world.agents.started.at(-1)!
+  const reply = app.world.agents.call(runId, 'answer', { text: 'Yes, I am.' })
+  await app.settle()
+  app.world.agents.end(runId, 0)
+  await app.settle()
+  return reply
+}
+
+describe('the list', () => {
+  it('the tab counts the items that need the user, and not the answered ones', async () => {
+    const items = [itemOn(), itemOn({ key: 'i2', answer: agreed }), told('i3'), itemOn({ key: 'i4' })]
+    const { app, waiting } = await openTab([{ report: reportBy(), items }])
+    // An unread answer keeps its dot in the list, and isn't in the count.
+    await app.askAgent(1, { threadKey: waiting.key }, 'Why rename it?')
+    await answerChat(app)
+
+    expect(app.agentTabCount()).toBe(2)
+
+    await app.answerItem(1, 'i1', 'done')
+
+    expect(app.agentTabCount()).toBe(1)
+  })
+
+  it('a PR opens on the first item that needs the user', async () => {
+    const { app } = await openTab([
+      { report: reportBy({ key: 'r1', at: '2026-01-01T08:00:00Z' }), items: [told('i1'), itemOn({ key: 'i2' })] },
+      { report: reportBy({ key: 'r2', at: '2026-01-01T09:00:00Z' }), items: [told('i3', { reportKey: 'r2' })] },
+    ])
+
+    // r2 has nothing to decide, so it starts collapsed.
+    expect(app.agentList()).toEqual(['r2', 'r1', 'i1', 'i2'])
+    expect(app.agentSelection()).toBe('i2')
+  })
+
+  it('else on the first entry', async () => {
+    const { app } = await openTab([{ report: reportBy(), items: [told('i1')] }])
+
+    expect(app.agentList()).toEqual(['r1'])
+    expect(app.agentSelection()).toBe('r1')
+  })
+
+  it('another PR opens on its own item, also one with the same key', async () => {
+    const second = reportBy({ prKey: 'o/r#2' })
+    const { app, world } = await openApp([
+      { report: reportBy(), items: [itemOn(), itemOn({ key: 'i2' })] },
+      { report: second, items: [told('i2', { prKey: 'o/r#2' }), itemOn({ prKey: 'o/r#2', key: 'i3' })] },
+    ])
+    world.github.seed(snapshot(pr(2)))
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.openPr(1)
+    await app.showTab('agent')
+    await app.selectOnAgentTab({ kind: 'item', key: 'i2' })
+
+    await app.openPr(2)
+    await app.showTab('agent')
+
+    expect(app.agentSelection()).toBe('i3')
+  })
+
+  it('j and k step through headings, the items of open reports, and questions', async () => {
+    const { app, waiting } = await openTab([{ report: reportBy(), items: [itemOn(), told('i2')] }])
+    await app.passTime(1000)
+    const question = await app.askAgent(1, { threadKey: waiting.key }, 'Why rename it?')
+    expect(app.agentList()).toEqual([question, 'r1', 'i1', 'i2'])
+    expect(app.agentSelection()).toBe('i1')
+
+    const seen: (string | null)[] = []
+    for (const key of ['nextThread', 'previousThread', 'previousThread', 'previousThread'] as const) {
+      await app.shortcut(key)
+      seen.push(app.agentSelection())
+    }
+
+    expect(seen).toEqual(['i2', 'i1', 'r1', question])
+  })
+
+  it('collapsing a report takes the selection from its item to its heading', async () => {
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn()] }])
+
+    await app.toggleReport('r1')
+
+    expect(app.agentList()).toEqual(['r1'])
+    expect(app.agentSelection()).toBe('r1')
+
+    await app.toggleReport('r1')
+
+    expect(app.agentList()).toEqual(['r1', 'i1'])
+    expect(app.agentSelection()).toBe('r1')
+  })
+
+  it('an agent reporting more leaves the selection where it is', async () => {
+    const { app, world } = await openTab([{ report: reportBy(), items: [itemOn()] }])
+    await app.runAction('address', 1, { fresh: true })
+    const runId = app.runs()[0]!.id
+
+    for (const [tool, args] of [
+      ['report', { title: 'More', introduction: 'One more.' }],
+      ['report_item', { report: 'r2', title: 'Another', text: 'Look.', needs_you: true }],
+    ] as const) {
+      const reply = world.agents.call(runId, tool, args)
+      await app.settle()
+      expect((await reply).isError).toBe(false)
+    }
+
+    expect(app.agentList()).toEqual(['r2', 'i2', 'r1', 'i1'])
+    expect(app.agentSelection()).toBe('i1')
+  })
+})
+
+describe('answering an item', () => {
+  it('answering the last open item leaves its report open, with the item selected', async () => {
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn(), told('i2')] }])
+
+    await app.shortcut('agree')
+
+    expect(app.agentTabCount()).toBe(0)
+    expect(app.agentList()).toEqual(['r1', 'i1', 'i2'])
+    expect(app.agentSelection()).toBe('i1')
+  })
+
+  it('so does an agent that marks it done', async () => {
+    const { app, world } = await openTab()
+    await app.runAction('address', 1, { fresh: true })
+
+    const reply = world.agents.call(app.runs()[0]!.id, 'mark_done', { item: 'i1', note: 'Fixed.' })
+    await app.settle()
+
+    expect((await reply).isError).toBe(false)
+    expect(item1(app).answer).toMatchObject({ kind: 'done', by: 'Claude Code' })
+    expect(app.agentSelection()).toBe('i1')
+    expect(app.agentList()).toEqual(['r1', 'i1'])
+  })
+
+  it('A, D and X answer the item, and again take it back', async () => {
+    const { app } = await openTab()
+
+    for (const [key, kind] of [
+      ['agree', 'agree'],
+      ['markDone', 'done'],
+      ['toggleSelecting', 'dismiss'],
+    ] as const) {
+      await app.shortcut(key)
+      expect(answerOf(app)).toBe(kind)
+
+      await app.shortcut(key)
+      expect(answerOf(app)).toBeNull()
+    }
+  })
+
+  it('they leave the item alone away from the tab, and with a heading selected', async () => {
+    const { app, answered } = await openTab()
+    await app.selectOnAgentTab({ kind: 'report', key: 'r1' })
+    const press = async () => {
+      for (const key of ['agree', 'markDone', 'toggleSelecting', 'reply', 'copyForAgent'] as const) {
+        await app.shortcut(key)
+      }
+    }
+
+    await press()
+    await app.selectOnAgentTab({ kind: 'item', key: 'i1' })
+    await app.openThread(answered.key)
+    await app.showTab('conversation')
+    const state = app.threadState(answered.key)
+    await press()
+
+    expect(item1(app)).toMatchObject({ answer: null, draft: null })
+    expect(state).not.toBe('done')
+    expect(app.threadState(answered.key)).toBe('done')
+  })
+
+  it('X still selects PRs on the Overview', async () => {
+    const { app } = await openTab()
+    await app.select('overview')
+    expect(app.selectingPrs()).toBe(false)
+
+    await app.shortcut('toggleSelecting')
+
+    expect(app.selectingPrs()).toBe(true)
+    expect(answerOf(app)).toBeNull()
+  })
+
+  it('C A copies the item, without agreeing', async () => {
+    const { app, world } = await openTab()
+
+    await app.shortcut('copyForAgent')
+
+    expect(world.copied).toHaveLength(1)
+    expect(world.copied[0]).toContain('i1: Drops rows (PR #1, read at h1)')
+    expect(answerOf(app)).toBeNull()
+  })
+})
+
+describe('Comment on the PR', () => {
+  const text = 'Drops rows.\n\nThe last page is never sent [1].\n\n[1] `a.ts:1-5`'
+  const onLine3 = { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 3 }
+
+  it("drafts it on the item's lines and agrees", async () => {
+    const { app } = await openTab()
+
+    await app.shortcut('reply')
+
+    expect(app.newComments(1, 'a.ts')).toEqual([{ place: onLine3, body: text, commit: 'h1' }])
+    expect(answerOf(app)).toBe('agree')
+    expect(app.agentTabCount()).toBe(0)
+  })
+
+  it('keeps the note of an item already agreed with', async () => {
+    const { app } = await openTab()
+    await app.answerItem(1, 'i1', 'agree', 'But keep it short')
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(item1(app).answer).toMatchObject({ kind: 'agree', note: 'But keep it short' })
+  })
+
+  it('replies if the item references a comment', async () => {
+    const about = (threadKey: string) => itemOn({ references: [around, { kind: 'comment', threadKey }] })
+    const { app, answered } = await openTab([{ report: reportBy(), items: [about('o/r#1:t:T1')] }])
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.draftText(answered.key)).toContain('Drops rows.')
+    expect(app.newComments(1, 'a.ts')).toEqual([])
+    expect(app.itemDraft(1, 'i1')).toBe(answered.key)
+    expect(answerOf(app)).toBe('agree')
+  })
+
+  it('goes after a reply already being written', async () => {
+    const references = [{ kind: 'comment', threadKey: 'o/r#1:t:T1' }] as const
+    const { app, answered } = await openTab([{ report: reportBy(), items: [itemOn({ references: [...references] })] }])
+    app.type(answered.key, 'One thing:')
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.draftText(answered.key)).toMatch(/^One thing:\n\nDrops rows\./)
+    expect(app.itemDraft(1, 'i1')).toBe(answered.key)
+  })
+
+  it('says so when that comment is gone, and leaves the item as it is', async () => {
+    const references = [{ kind: 'comment', threadKey: 'o/r#1:t:gone' }] as const
+    const { app, world } = await openTab([{ report: reportBy(), items: [itemOn({ references: [...references] })] }])
+
+    await app.shortcut('reply')
+
+    expect(world.toasts.map(toast => toast.title)).toEqual(['That comment isn’t there any more.'])
+    expect(answerOf(app)).toBeNull()
+  })
+
+  it("is placed on the PR's head when the item's code was never pushed", async () => {
+    const { app } = await openTab([{ report: reportBy(), items: [itemOn({ code: neverPushed })] }])
+
+    await app.commentOnItem(1, 'i1')
+
+    // Only line 3 is in the PR's own diff, between its merge base and head.
+    expect(app.newComments(1, 'a.ts')).toEqual([{ place: onLine3, body: text, commit: 'h1' }])
+  })
+
+  it("goes on the whole file when its lines aren't in the PR's diff", async () => {
+    const elsewhere = { ...around, start: 40, end: 42 }
+    const { app } = await openTab([
+      { report: reportBy(), items: [itemOn({ references: [elsewhere], code: neverPushed })] },
+    ])
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.newComments(1, 'a.ts')).toMatchObject([{ place: { subject: 'file' }, commit: 'h1' }])
+  })
+
+  it('says so when the PR doesn’t change the file', async () => {
+    const { app, world } = await openTab([
+      { report: reportBy(), items: [itemOn({ references: [{ kind: 'file', path: 'other.ts' }] })] },
+    ])
+
+    await app.shortcut('reply')
+
+    expect(world.toasts.map(toast => toast.title)).toEqual(['This PR doesn’t change other.ts, so it can’t go there.'])
+    expect(answerOf(app)).toBeNull()
+  })
+
+  it('does nothing for an item that points at nothing', async () => {
+    const { app, world } = await openTab([{ report: reportBy(), items: [itemOn({ references: [] })] }])
+
+    await app.shortcut('reply')
+
+    expect(answerOf(app)).toBeNull()
+    expect(world.toasts).toEqual([])
+  })
+
+  it('pressing it again opens the draft, and once that was sent it starts another', async () => {
+    const { app } = await openTab()
+    await app.commentOnItem(1, 'i1')
+    const first = app.itemDraft(1, 'i1')!
+
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.prTab()).toBe('files')
+    expect(app.newComments(1, 'a.ts')).toHaveLength(1)
+    expect(app.itemDraft(1, 'i1')).toBe(first)
+
+    await app.sendComment(first)
+    expect(app.itemDraft(1, 'i1')).toBeNull()
+    await app.commentOnItem(1, 'i1')
+
+    expect(app.newComments(1, 'a.ts')).toHaveLength(1)
+    expect(app.itemDraft(1, 'i1')).not.toBe(first)
+  })
+
+  it('a later reply in the same thread isn’t the item’s', async () => {
+    const references = [{ kind: 'comment', threadKey: 'o/r#1:t:T1' }] as const
+    const { app, answered } = await openTab([{ report: reportBy(), items: [itemOn({ references: [...references] })] }])
+    await app.commentOnItem(1, 'i1')
+    await app.send(answered.key)
+    expect(app.itemDraft(1, 'i1')).toBeNull()
+
+    app.type(answered.key, 'Something else')
+    await app.passTime(SAVE_DELAY_MS)
+
+    expect(app.draftText(answered.key)).toBe('Something else')
+    expect(app.itemDraft(1, 'i1')).toBeNull()
+  })
+
+  it('pressed twice at once, it drafts one comment', async () => {
+    const { app } = await openTab()
+
+    await Promise.all([app.commentOnItem(1, 'i1'), app.commentOnItem(1, 'i1')])
+
+    expect(app.newComments(1, 'a.ts')).toHaveLength(1)
+    expect(answerOf(app)).toBe('agree')
+  })
+})
+
+describe('code changed since the report', () => {
+  it("says who pushed over the item's lines", async () => {
+    const { app, world } = await openTab()
+    expect(await app.itemChange(1, 'i1')).toBeNull()
+
+    world.github.push('o/r#1', 'h2')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(await app.itemChange(1, 'i1')).toMatchObject({ head: 'h2' })
+  })
+
+  it('says nothing about code that was never pushed', async () => {
+    const { app, world } = await openTab([{ report: reportBy(), items: [itemOn({ code: neverPushed })] }])
+
+    world.github.push('o/r#1', 'h2')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+
+    expect(await app.itemChange(1, 'i1')).toBeNull()
+  })
+})
+
+describe("a report's session", () => {
+  it("Continue goes on with the report's session, also after its run was trimmed", async () => {
+    const { app, world } = await openTab()
+    expect(app.runs()).toEqual([])
+    expect(app.reportSession(1, 'r1')).toBe('Continue in terminal')
+
+    await app.openReportSession(1, 'r1')
+
+    expect(app.runs()).toMatchObject([{ status: 'running', agent: { id: 'claude', sessionId: 's1' } }])
+    expect(world.runs.started.at(-1)).toMatchObject({ command: reporter.terminalContinueCommand, cwd: PR_FOLDER })
+  })
+
+  it('Show session shows it while it’s open', async () => {
+    const { app, world } = await openTab()
+    await app.openReportSession(1, 'r1')
+    const [open] = app.runs()
+    const started = world.runs.started.length
+
+    expect(app.reportSession(1, 'r1')).toBe('Show session')
+    await app.openReportSession(1, 'r1')
+
+    expect(app.runPanel().shown).toBe(open!.id)
+    expect(world.runs.started).toHaveLength(started)
+  })
+
+  it('there’s nothing to go on with when the agent is gone, can’t continue, or its session isn’t known', async () => {
+    const { app } = await openTab([
+      { report: reportBy(), items: [itemOn()] },
+      { report: reportBy({ key: 'r2', agent: null }), items: [told('i2', { reportKey: 'r2' })] },
+      {
+        report: reportBy({ key: 'r3', agent: { id: 'claude', name: 'Claude Code', sessionId: null } }),
+        items: [told('i3', { reportKey: 'r3' })],
+      },
+    ])
+
+    expect(app.reportSession(1, 'r2')).toBeNull()
+    expect(app.reportSession(1, 'r3')).toBeNull()
+
+    await app.defineAgents([claude])
+    expect(app.reportSession(1, 'r1')).toBeNull()
+
+    await app.defineAgents([])
+    expect(app.reportSession(1, 'r1')).toBeNull()
+  })
+})
+
+describe('deleting a report', () => {
+  const two = [
+    { report: reportBy({ at: '2026-01-01T09:00:00Z' }), items: [itemOn(), itemOn({ key: 'i2' })] },
+    {
+      report: reportBy({ key: 'r2', at: '2026-01-01T08:00:00Z' }),
+      items: [told('i3', { reportKey: 'r2' }), itemOn({ key: 'i4', reportKey: 'r2' })],
+    },
+  ]
+
+  it('takes its items and their chats', async () => {
+    const { app, waiting } = await openTab(two)
+    await app.askAgent(1, { itemKey: 'i1' }, 'Are you sure?')
+    await answerChat(app)
+    const other = await app.askAgent(1, { itemKey: 'i4' }, 'And here?')
+    const question = await app.askAgent(1, { threadKey: waiting.key }, 'Why rename it?')
+
+    await app.deleteReport(1, 'r1')
+
+    const expectGone = (shown: App) => {
+      expect(shown.reports(1).map(({ key }) => key)).toEqual(['r2'])
+      expect(shown.items(1).map(({ key }) => key)).toEqual(['i3', 'i4'])
+      expect(shown.questions(1).map(({ id }) => id)).toEqual([other, question])
+    }
+    expectGone(app)
+    // Like any list that loses what it shows.
+    expect(app.agentSelection()).toBe('i4')
+    expectGone(await app.restart())
+  })
+
+  it('stops a chat being answered, and nothing it does later brings it back', async () => {
+    const { app, world } = await openTab(two)
+    await app.askAgent(1, { itemKey: 'i1' }, 'Are you sure?')
+    const { runId } = world.agents.started[0]!
+
+    await app.deleteReport(1, 'r1')
+    expect(world.agents.cancelled).toEqual([runId])
+    world.agents.end(runId, 0)
+    await app.settle()
+
+    expect(app.questions(1)).toEqual([])
+    const again = await app.restart()
+    expect(again.questions(1)).toEqual([])
+    expect(again.items(1).map(({ key }) => key)).toEqual(['i3', 'i4'])
+  })
+
+  it('a chat whose answer is being prepared never starts', async () => {
+    const { app, world } = await openTab(two)
+    const release = world.agents.holdSnapshot()
+    await app.askAgent(1, { itemKey: 'i1' }, 'Are you sure?')
+
+    await app.deleteReport(1, 'r1')
+    release()
+    await app.settle()
+
+    expect(world.agents.started).toEqual([])
+    expect(world.agents.open.size).toBe(0)
+    expect(app.questions(1)).toEqual([])
+    expect((await app.restart()).questions(1)).toEqual([])
+  })
+})
+
+describe("an item's chat", () => {
+  it('an answer while away opens the item, in its report', async () => {
+    const { app, world } = await openApp([{ report: reportBy(), items: [told('i1'), told('i2')] }])
+    await app.focus(false)
+    await app.askAgent(1, { itemKey: 'i2' }, 'Are you sure?')
+    await answerChat(app)
+    expect(world.notifications).toMatchObject([{ title: 'Agent answered · Item i2' }])
+
+    await app.clickNotification(0)
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('agent')
+    expect(app.agentSelection()).toBe('i2')
+    expect(app.agentList()).toEqual(['r1', 'i1', 'i2'])
+  })
+
+  it('an answer on the item on screen is read at once, and doesn’t notify', async () => {
+    const { app, world } = await openTab()
+    await app.focus(true)
+    await app.askAgent(1, { itemKey: 'i1' }, 'Are you sure?')
+    const shown = await app.showAgentDetail()
+
+    await answerChat(app)
+
+    expect(app.questions(1)[0]!.readAt).not.toBeNull()
+    expect(world.notifications).toEqual([])
+    shown?.unmount()
+  })
+})
+
+describe('a reference to another item', () => {
+  const LinkButton = defineComponent({
+    props: { label: { type: String, required: true } },
+    setup: props => () => h('button', props.label),
+  })
+
+  it('opens that item, also from another tab', async () => {
+    const { app } = await openApp([{ report: reportBy(), items: [itemOn(), told('i2')] }])
+    await app.openPr(1)
+    const module = (await import('~/components/agent/References.vue')) as { default: typeof ReferencesComponent }
+    const list = mount(module.default, {
+      props: { references: [{ kind: 'item', itemKey: 'i2' }], prKey: 'o/r#1', code: null },
+      shallow: true,
+      global: { stubs: { UButton: LinkButton } },
+    })
+    expect(list.text()).toBe('[1]Item i2')
+
+    await list.find('button').trigger('click')
+    await app.settle()
+
+    expect(app.prTab()).toBe('agent')
+    expect(app.agentSelection()).toBe('i2')
+  })
+})

@@ -36,7 +36,7 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-/** Each story shows one of the PR's questions, seeded as Agent › Questions has it. */
+/** Each story shows one of the PR's questions, seeded as the Agent tab has it. */
 const showing = (conversation: Conversation) => ({
   args: { conversation },
   decorators: [withWorkspace({ questions: [conversation] })],

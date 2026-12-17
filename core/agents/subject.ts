@@ -1,9 +1,7 @@
-import { lineSpan, pathWithLines } from '../domain/codeLocation'
+import { fileName, lineSpan, pathWithLines } from '../domain/codeLocation'
 import type { ThreadView } from '../domain/threadView'
 import type { ThreadRecord } from '../domain/types'
 import type { QuestionSubject } from './conversation'
-
-const fileName = (path: string) => path.split('/').pop() ?? path
 
 /**
  * 'plans.ts:12', the file's name and the first line; null for a thread not on code. A finding's is

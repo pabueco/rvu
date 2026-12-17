@@ -1,0 +1,101 @@
+import { computed, effectScope, watch } from 'vue'
+import { selectionId, type AgentSelection } from '@core/domain/agentSelection'
+import {
+  agentEntries,
+  firstToShow,
+  shownEntry,
+  startsCollapsed,
+  visibleRows,
+  type AgentEntry,
+  type ReportEntry,
+} from '@core/views/agentList'
+import { collapseKeys } from '@core/views/collapseKeys'
+import { stepItem } from '@core/views/navigation'
+import { agentSelection, selectOnAgentTab } from './agentSelection'
+import { useAgentQuestions } from './useAgentQuestions'
+import { useCollapsed } from './useCollapsed'
+import { useReports } from './useReports'
+import { useWorkspace } from './useWorkspace'
+
+/** The PR whose Agent tab is on screen. */
+const prOnTab = computed(() => {
+  const { selection, currentPr, prTab } = useWorkspace()
+  const onTab = selection.value.kind === 'pr' && prTab.value === 'agent'
+  return onTab ? (currentPr.value?.key ?? null) : null
+})
+
+const entries = computed<AgentEntry[]>(() => {
+  const prKey = prOnTab.value
+  if (prKey === null) return []
+
+  const { reportsOf, itemsOf } = useReports()
+  const conversations = useAgentQuestions().conversations.value.filter(conversation => conversation.prKey === prKey)
+  return agentEntries(reportsOf(prKey), itemsOf(prKey), conversations)
+})
+
+/** What the tab shows beside its list. Null while it isn't on screen. */
+const selected = computed(() => {
+  const selection = agentSelection.value
+  return selection && selection.prKey === prOnTab.value ? shownEntry(entries.value, selection.entry) : null
+})
+
+const collapseArgs = ({ report, items }: ReportEntry) =>
+  [collapseKeys.report(report.key, report.prKey), startsCollapsed(items)] as const
+
+const isCollapsed = (entry: AgentEntry): boolean =>
+  entry.kind === 'report' && useCollapsed().isCollapsed(...collapseArgs(entry))
+
+function select(entry: AgentSelection) {
+  if (prOnTab.value !== null) selectOnAgentTab(prOnTab.value, entry)
+}
+
+/** The selection never stays on an item that's out of view: it goes to its report. */
+function toggle(entry: ReportEntry) {
+  useCollapsed().toggle(...collapseArgs(entry))
+
+  const shown = selected.value
+  const isIn = shown?.kind === 'item' && shown.report.key === entry.report.key
+  if (isIn && isCollapsed(entry)) select({ kind: 'report', key: entry.report.key })
+}
+
+function step(direction: 1 | -1) {
+  const current = agentSelection.value
+  const next = stepItem(
+    {
+      items: visibleRows(entries.value, isCollapsed),
+      keyOf: selectionId,
+      currentKey: current && selectionId(current.entry),
+      lastIndex: 0,
+    },
+    direction,
+  )
+  if (next) select(next)
+}
+
+let initialized = false
+
+function init() {
+  if (initialized) return
+  initialized = true
+  // Here and not only in `entries`, which would otherwise start them while it's being computed.
+  useReports()
+  useAgentQuestions()
+  // For the app's life, not the first caller's.
+  effectScope(true).run(() => {
+    watch(
+      [entries, selected],
+      () => {
+        if (selected.value) return
+        const first = firstToShow(entries.value, isCollapsed)
+        if (first) select(first)
+      },
+      { immediate: true },
+    )
+  })
+}
+
+/** The Agent tab of the PR on screen: what agents reported and the viewer asked, and which of it shows. */
+export function useAgentTab() {
+  init()
+  return { entries, selected, select, step, isCollapsed, toggle }
+}

@@ -592,33 +592,6 @@ describe('asking about an item', () => {
       env: { RVU_SESSION_ID: 'codex-fork-1' },
     })
   })
-
-  it('a report deleted while the chat about it gets ready stays deleted', async () => {
-    const { app, world } = await openReported()
-    const release = world.agents.holdSnapshot()
-    const id = await app.askAgent(2, about, 'Are you sure?')
-
-    await app.deleteReport(2, 'r1')
-    release()
-    await app.settle()
-    await callAnswer(app, runIdOf(app, 0), goodAnswer)
-    await end(app, runIdOf(app, 0), 0)
-
-    expect(world.agents.started[0]!.stdin).toContain('An item that is no longer on the PR.')
-    expect(turns(app, id)[0]!.status).toBe('answered')
-    expect(app.reports(2)).toEqual([])
-    expect(app.items(2)).toEqual([])
-  })
-
-  it("isn't listed among the questions", async () => {
-    const { app } = await openReported()
-    await app.openPr(2)
-
-    await app.askAgent(2, about, 'Are you sure?')
-
-    expect(app.questions(2)).toHaveLength(1)
-    expect(app.questionList()).toEqual([])
-  })
 })
 
 describe('the conversation box', () => {
@@ -726,7 +699,7 @@ describe('notifications', () => {
 
     expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
     expect(app.prTab()).toBe('agent')
-    expect(app.selectedQuestion()).toBe(id)
+    expect(app.agentSelection()).toBe(id)
     const shown = await app.showAgentDetail()
     expect(app.questions(1)[0]!.readAt).toBeNull()
 
@@ -747,12 +720,12 @@ describe('what the viewer is looking at', () => {
 
     await answered(app, { threadKey: first.key })
 
-    expect(app.agentTabCount()).toBe(0)
+    expect(app.questions(1)[0]!.readAt).not.toBeNull()
     expect(world.notifications).toEqual([])
     panel.unmount()
   })
 
-  it('an answer whose panel stayed with another thread counts and notifies', async () => {
+  it('an answer whose panel stayed with another thread is unread and notifies', async () => {
     const { app, world, first, second } = await openApp()
     await app.focus(true)
     await app.openPr(1)
@@ -766,7 +739,6 @@ describe('what the viewer is looking at', () => {
     await callAnswer(app, runIdOf(app, 0), goodAnswer)
     await end(app, runIdOf(app, 0), 0)
 
-    expect(app.agentTabCount()).toBe(1)
     expect(app.questions(1).find(c => c.id === id)?.readAt).toBeNull()
     expect(world.notifications).toMatchObject([{ title: 'Agent answered · a.ts:3' }])
   })
@@ -1128,25 +1100,19 @@ describe('the agent editor', () => {
 })
 
 describe('the agent tab', () => {
-  it('the agent tab counts unread answers, and G E opens it', async () => {
+  it('G E opens the agent tab, which reads the answer it shows', async () => {
     const { app, first } = await openApp()
     await app.focus(true)
     await app.openPr(1)
-    await answered(app, { threadKey: first.key })
-
-    expect(app.agentTabCount()).toBe(1)
+    const { id } = await answered(app, { threadKey: first.key })
+    expect(app.questions(1)[0]!.readAt).toBeNull()
 
     await app.shortcut('goAgent')
-
-    expect(app.prTab()).toBe('agent')
-    // It opens on Findings, where the question doesn't show.
-    expect(app.agentTabCount()).toBe(1)
-
-    await app.showAgentSegment('questions')
     const shown = await app.showAgentDetail()
 
-    // The newest question shows, which reads it.
-    expect(app.agentTabCount()).toBe(0)
+    expect(app.prTab()).toBe('agent')
+    expect(app.agentSelection()).toBe(id)
+    expect(app.questions(1)[0]!.readAt).not.toBeNull()
     shown?.unmount()
   })
 
@@ -1165,26 +1131,6 @@ describe('the agent tab', () => {
     await app.back()
 
     expect(app.prTab()).toBe('agent')
-  })
-
-  it("j and k step through the questions in the list's order", async () => {
-    const { app, first, second } = await openApp()
-    const older = await answered(app, { threadKey: first.key }, 0)
-    await app.passTime(60_000)
-    const newer = await answered(app, { threadKey: second.key }, 1)
-    await app.openPr(1)
-    await app.shortcut('goAgent')
-    await app.showAgentSegment('questions')
-
-    expect(app.selectedQuestion()).toBe(newer.id)
-
-    await app.shortcut('nextThread')
-
-    expect(app.selectedQuestion()).toBe(older.id)
-
-    await app.shortcut('previousThread')
-
-    expect(app.selectedQuestion()).toBe(newer.id)
   })
 
   it('deleting a question stops its run and forgets it', async () => {
@@ -1375,7 +1321,7 @@ describe('references', () => {
     expect(app.prTab()).toBe('files')
   })
 
-  it('a comment that is gone, and an item, are only text', async () => {
+  it('a comment and an item that are gone are only text', async () => {
     const { app } = await openApp()
     const list = await mountReferences(
       app,
@@ -1388,7 +1334,7 @@ describe('references', () => {
 
     expect(list.findAll('li').map(item => item.text())).toEqual([
       '[1]A comment that isn’t there any more',
-      '[2]Item i2',
+      '[2]An item that isn’t there any more',
     ])
     expect(list.findAll('button')).toEqual([])
   })

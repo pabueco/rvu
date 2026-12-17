@@ -1,13 +1,11 @@
 import { fenced } from '../domain/threadForAgent'
-import { pathWithLines } from '../domain/codeLocation'
+import { fileName, pathWithLines } from '../domain/codeLocation'
 import { shortSha } from '../domain/words'
 import type { Finding } from './findings'
 import { asSentence } from './itemText'
 import type { Region } from './regions'
 
 export type RegionCode = { kind: 'diff' | 'code'; text: string }
-
-const fileName = (path: string) => path.split('/').pop() ?? path
 
 function regionForAgent(region: Region, code: RegionCode | null): string {
   const place = pathWithLines(region.path, { start: region.start, end: region.end })

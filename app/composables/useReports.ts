@@ -5,7 +5,9 @@ import {
   awaitsYou,
   nextKey,
   toggleAnswer,
+  withDraft,
   withNote,
+  type DraftRef,
   type Item,
   type ItemAnswer,
   type Report,
@@ -83,6 +85,9 @@ const answer = (item: Item, kind: ItemAnswer['kind']) =>
 
 const setNote = (item: Item, note: string) => changeItem(item, current => withNote(current, note))
 
+/** Agrees with the item too. */
+const setDraft = (item: Item, draft: DraftRef) => changeItem(item, current => withDraft(current, draft, nowIso()))
+
 async function markRead({ prKey, key }: Report) {
   const current = reportOf(prKey, key)
   if (current) await saveReport({ ...current, readAt: nowIso() })
@@ -149,6 +154,7 @@ export function useReports() {
     saveItem,
     answer,
     setNote,
+    setDraft,
     markRead,
     needsYouCount,
     remove,

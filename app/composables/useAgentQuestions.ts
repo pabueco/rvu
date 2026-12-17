@@ -10,7 +10,6 @@ import {
   isUnread,
   latestSession,
   newConversation,
-  newestFirst,
   newTurn,
   nextToRun,
   planRun,
@@ -37,12 +36,10 @@ import { READING_TOOLS } from '@core/agents/reportTools'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
 import { forkEnv } from '@core/agents/variables'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
-import { stepItem } from '@core/views/navigation'
-import { isQuestion } from '@core/views/questionList'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { answerReading } from './reportCalls'
-import { openFinding, useAgentFindings } from './useAgentFindings'
+import { useAgentFindings } from './useAgentFindings'
 import { allReviews, useAgentReviews } from './useAgentReviews'
 import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
 import { useDrafts } from './useDrafts'
@@ -63,14 +60,12 @@ export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
 const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
 const SESSION_OPEN = 'This session is open in the terminal. Go on there, or quit it first.'
 
-const { agents, defaultAgentId, checkouts, notificationSettings, setAgentSegment } = usePreferences()
+const { agents, defaultAgentId, checkouts, notificationSettings } = usePreferences()
 const runs = useAgentRuns()
 // Shared and cheap to start, and `isWatched` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
 
 const conversations = shallowRef<Conversation[]>([])
-/** One for the whole app: the question Agent › Questions shows. */
-const selectedId = ref<string | null>(null)
 const panel = shallowRef<AgentPanel | null>(null)
 /**
  * The conversations components on screen show, once for each component: one beside another pane can mount
@@ -136,17 +131,6 @@ const changeTurn = (id: string, turnId: string, edit: (turn: Turn) => Turn) =>
 
 const turnOf = (id: string, turnId: string) => find(id)?.turns.find(turn => turn.id === turnId) ?? null
 
-/** The current PR's questions, most recent activity first. */
-const prQuestions = computed(() => {
-  const prKey = useWorkspace().currentPr.value?.key
-  return newestFirst(
-    conversations.value.filter(conversation => conversation.prKey === prKey && isQuestion(conversation)),
-  )
-})
-
-/** The current PR's question Agent › Questions shows. */
-const selectedQuestion = computed(() => prQuestions.value.find(c => c.id === selectedId.value) ?? null)
-
 /** The question a panel shows, or null before a thread's first message. */
 function panelConversation(open: AgentPanel): Conversation | null {
   return open.kind === 'thread' ? conversationOfThread(open.threadKey) : find(open.conversationId)
@@ -205,10 +189,7 @@ async function schedule(conversationId: string) {
   await schedule(conversationId)
 }
 
-/**
- * From the store, where a run is saved before it starts: importing `useActionRuns` would be a cycle, as its
- * notifications open questions.
- */
+/** From the store, as a question left from before a restart can start before the runs are in memory. */
 async function isOpenInTerminal(sessionId: string): Promise<boolean> {
   const actionRuns = await services().store.listRuns()
   return actionRuns.some(run => isRunning(run) && run.agent?.sessionId === sessionId)
@@ -447,7 +428,6 @@ async function remove(conversationId: string) {
 
   // Out of the list before its run stops, so the run's end can't save it again.
   conversations.value = conversations.value.filter(c => c.id !== conversationId)
-  if (selectedId.value === conversationId) selectedId.value = null
   const running = conversation.turns.find(turn => turn.status === 'running')
   if (running?.runId) await runs.stopRun(running.runId)
   await services().store.deleteConversation(conversationId)
@@ -490,35 +470,6 @@ function answerOf(conversationId: string, turnId: string) {
   return conversation && answer?.text ? { conversation, text: answer.text, references: answer.references } : null
 }
 
-const unreadCount = (prKey: string) =>
-  conversations.value.filter(
-    conversation => conversation.prKey === prKey && isQuestion(conversation) && isUnread(conversation),
-  ).length
-
-function step(direction: 1 | -1) {
-  const next = stepItem(
-    { items: prQuestions.value, keyOf: conversation => conversation.id, currentKey: selectedId.value, lastIndex: 0 },
-    direction,
-  )
-  if (next) selectedId.value = next.id
-}
-
-/** From a notification or a panel: Agent › Questions on its PR, with it selected. A follow-up opens its finding. */
-export function openQuestion(conversationId: string) {
-  const conversation = find(conversationId)
-  if (!conversation) return
-  if (conversation.subject.kind === 'finding') {
-    openFinding(conversation.prKey, conversation.subject.findingKey)
-    return
-  }
-
-  const { openPr, prTab } = useWorkspace()
-  openPr(conversation.prKey)
-  prTab.value = 'agent'
-  void setAgentSegment('questions')
-  selectedId.value = conversationId
-}
-
 /** Puts these in place of the questions in memory, without storing them. For stories. */
 export function setQuestions(seeded: Conversation[]) {
   conversations.value = seeded
@@ -544,14 +495,6 @@ async function load() {
     runs.stopRun(runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
   }
 
-  // A PR's questions open with its newest one, and so does deleting the one shown.
-  watch(
-    [prQuestions, selectedId],
-    ([list, selected]) => {
-      if (!list.some(conversation => conversation.id === selected)) selectedId.value = list[0]?.id ?? null
-    },
-    { immediate: true },
-  )
   // Coming into view is reading it.
   watch(watchedUnread, seen => {
     for (const conversation of seen) void change(conversation.id, c => ({ ...c, readAt: nowIso() }))
@@ -601,9 +544,6 @@ export function useAgentQuestions() {
 
   return {
     conversations: shallowReadonly(conversations),
-    prQuestions,
-    selectedId,
-    selectedQuestion,
     panel: shallowReadonly(panel),
     panelConversation,
     conversationOfThread,
@@ -618,8 +558,6 @@ export function useAgentQuestions() {
     remove,
     openPanel,
     closePanel,
-    unreadCount,
-    step,
     useInReply,
     useInComment,
     terminalSession,

@@ -6,7 +6,7 @@ import { previewOf } from '@core/domain/preview'
 import type { Actor } from '@core/domain/types'
 import { PART_ICONS } from '~/lib/badges'
 
-/** Agent › Questions' right pane: what the question is about, quoted, then its conversation. */
+/** A question on the Agent tab: what it's about, quoted, then its conversation. */
 const props = defineProps<{ conversation: Conversation }>()
 
 const { remove, terminalSession } = useAgentQuestions()

@@ -1,5 +1,15 @@
 import preview from '../../../.storybook/preview'
-import { changedLines, fileTexts, prs, questionsHistory, snapshots, threads, API } from '../../../.storybook/fixtures'
+import {
+  changedLines,
+  fileTexts,
+  items,
+  prs,
+  questionsHistory,
+  reports,
+  snapshots,
+  threads,
+  API,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import References from './References.vue'
@@ -10,7 +20,14 @@ const meta = preview.meta({
   component: References,
   decorators: [
     inFrame('w-[560px] p-4'),
-    withWorkspace({ repos: [API], snapshots, files: fileTexts, history: questionsHistory }),
+    withWorkspace({
+      repos: [API],
+      snapshots,
+      reports: Object.values(reports),
+      items: Object.values(items),
+      files: fileTexts,
+      history: questionsHistory,
+    }),
   ],
   args: { prKey: key, code: { base: baseOid, head: headOid }, references: [] },
 })
@@ -27,12 +44,13 @@ export const AllKinds = meta.story({
   },
 })
 
-/** Lines that aren't in the file, and a comment that was deleted. */
+/** Lines that aren't in the file, and a comment and an item that were deleted. */
 export const Gone = meta.story({
   args: {
     references: [
       { kind: 'lines', ...changedLines, start: 400, end: 410 },
       { kind: 'comment', threadKey: `${key}:t:gone` },
+      { kind: 'item', itemKey: 'gone' },
     ],
   },
 })

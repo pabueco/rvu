@@ -10,7 +10,6 @@ import {
   isUnread,
   latestSession,
   newConversation,
-  newestFirst,
   newTurn,
   nextToRun,
   planRun,
@@ -246,22 +245,6 @@ describe('interruptTurns', () => {
   })
 })
 
-describe('newestFirst', () => {
-  it('puts the newest activity first, an answer counting as activity', () => {
-    const old = newConversation('old', 'o/r#1', subject, newTurn('t1', 'q', '2026-12-01T10:00:00Z'))
-    const fresh = newConversation('new', 'o/r#1', subject, newTurn('t2', 'q', '2026-12-02T10:00:00Z'))
-    const askedFirst = startTurn(newTurn('t3', 'q', '2026-11-30T10:00:00Z'), run('s'))
-    const answeredLater = newConversation(
-      'answered',
-      'o/r#1',
-      subject,
-      answerTurn(askedFirst, answer('2026-12-03T10:00:00Z')),
-    )
-
-    expect(newestFirst([old, fresh, answeredLater]).map(c => c.id)).toEqual(['answered', 'new', 'old'])
-  })
-})
-
 describe('isUnread', () => {
   const read = (readAt: string | null): Conversation => ({
     ...conversationOf(answered('t1', 'q', 's1')),
@@ -282,7 +265,7 @@ describe('isUnread', () => {
 describe('questionNotification', () => {
   const conversation = conversationOf(answered('t1', 'q', 's1'))
   const turn = conversation.turns[0] as Turn
-  const target = { kind: 'question', conversationId: 'c' }
+  const target = { kind: 'agent', prKey: 'o/r#1', entry: { kind: 'question', id: 'c' } }
 
   it('says an answer arrived', () => {
     expect(questionNotification(conversation, turn, 'plans.ts:12', 'always')).toEqual({
@@ -291,6 +274,16 @@ describe('questionNotification', () => {
       target,
     })
     expect(questionNotification(conversation, turn, 'plans.ts:12', 'failures')).toBeNull()
+  })
+
+  it("opens an item's chat at the item", () => {
+    const chat = { ...conversation, subject: { kind: 'item', itemKey: 'i1' } } as const
+
+    expect(questionNotification(chat, turn, 'The answer is wrong', 'always')?.target).toEqual({
+      kind: 'agent',
+      prKey: 'o/r#1',
+      entry: { kind: 'item', key: 'i1' },
+    })
   })
 
   it('says a run stopped without answering', () => {

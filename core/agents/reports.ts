@@ -1,4 +1,5 @@
 // What agents report on a PR: reports with items, and the answers to them. rvu keeps what they say and checks none of it.
+import type { Draft } from '../drafts/drafts'
 import type { RunAgent } from './agent'
 import { pointsAtLines, type CodeVersion, type Reference } from './references'
 
@@ -47,8 +48,11 @@ export interface Item extends ItemFields {
   at: string
   answer: ItemAnswer | null
   /** The comment or reply drafted from it. It may be sent or dropped since. */
-  draftKey: string | null
+  draft: DraftRef | null
 }
+
+/** A thread's replies all have the thread's key, so when it was started says which one it is. */
+export type DraftRef = Pick<Draft, 'threadKey' | 'createdAt'>
 
 /** Who reported it: the agent, or the action for a command, whose agent rvu doesn't know. */
 export const reporterName = ({ agent, actionName }: Pick<Report, 'agent' | 'actionName'>): string =>
@@ -78,7 +82,7 @@ export function newItem(
   fields: ItemFields,
   from: Pick<Item, 'prKey' | 'key' | 'reportKey' | 'runId' | 'code' | 'at'>,
 ): Item {
-  return { ...fields, ...from, answer: null, draftKey: null }
+  return { ...fields, ...from, answer: null, draft: null }
 }
 
 /** As `changedReport`, and the user's answer stays. */
@@ -100,7 +104,7 @@ export const awaitsYou = (item: Item): boolean => item.needsYou && item.answer =
 export const isSettled = ({ answer }: Item): boolean => answer?.kind === 'done' || answer?.kind === 'dismiss'
 
 /** The user's answer, as opposed to an agent's word that it's done. */
-function ownAnswer({ answer }: Item): ItemAnswer | null {
+export function ownAnswer({ answer }: Item): ItemAnswer | null {
   return answer?.kind === 'done' && answer.by !== null ? null : answer
 }
 
@@ -120,6 +124,13 @@ export function withNote(item: Item, note: string): Item {
   const answer = ownAnswer(item)
 
   return answer ? { ...item, answer: { ...answer, note } } : item
+}
+
+/** A comment drafted from it agrees with it too. */
+export function withDraft(item: Item, { threadKey, createdAt }: DraftRef, at: string): Item {
+  const agreed = item.answer?.kind === 'agree' ? item : toggleAnswer(item, 'agree', at)
+
+  return { ...agreed, draft: { threadKey, createdAt } }
 }
 
 /** An agent's word that it's done. What the user marked done themselves stays theirs. */

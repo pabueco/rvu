@@ -2,10 +2,12 @@ import { comment } from '@core/testing/builders'
 import type { FileChange } from '@core/domain/prFiles'
 import type { ConvEvent, PullSnapshot } from '@core/domain/types'
 import type { StoryHistory } from '../platform/tauri'
+import { prFiles } from './files'
 import { jonas, sam } from './people'
 import { hoursAgo, minutesAgo } from './time'
 import { prs, snapshotOf, threads } from './prs'
-import { onBase } from './summary'
+import { questionsHistory } from './questions'
+import { onBase, pushHistory } from './summary'
 
 // jonas's rate-limit PR as sam left a comment on line 11 and jonas pushed after it.
 // The comments and pushes carry the commits the history has.
@@ -90,3 +92,44 @@ export const outdatedByARestack: PullSnapshot = {
   ...onlyRestacked,
   threads: onlyRestacked.threads.map(t => (t.key === thread.key ? { ...t, isOutdated: true, place: null } : t)),
 }
+
+// A later push, 9be012a, which jonas made after the agents read the PR: it streams the rows, changing line 17 of export.ts.
+
+export const laterHead = '9be012a5c31'
+
+const prChanges = prFiles.remote.status === 'ready' ? prFiles.remote.value : []
+const reworkedFiles: FileChange[] = prChanges.map(file =>
+  file.path === 'server/export.ts'
+    ? {
+        ...file,
+        additions: file.additions + 1,
+        deletions: 1,
+        blobSha: 'blob:server/export.ts:streamed',
+        patch:
+          file.patch?.replace(
+            '\n   return new Response(toCsv(rows), {',
+            '\n-  return new Response(toCsv(rows), {\n+  return new Response(toCsvStream(rows), {',
+          ) ?? null,
+      }
+    : file,
+)
+
+/** The PR's history with the later head on the same base. */
+export const laterHistory: StoryHistory = {
+  parents: { ...questionsHistory.parents, [laterHead]: [baseOid] },
+  diffs: { ...questionsHistory.diffs, [`${baseOid}..${laterHead}`]: reworkedFiles },
+}
+
+const laterPushes = pushHistory({ ...prs.rateLimit, headOid: laterHead }, [
+  { after: prs.rateLimit.headOid, before: null, at: hoursAgo(20), actor: jonas },
+  { after: laterHead, before: prs.rateLimit.headOid, at: minutesAgo(5), actor: jonas },
+])
+
+/** The PR at the later head. */
+export const pushedLater = (snapshot: PullSnapshot): PullSnapshot => ({
+  ...snapshot,
+  pr: { ...snapshot.pr, headOid: laterHead },
+  events: [...snapshot.events, ...laterPushes.events],
+  pushActivity: laterPushes.pushActivity,
+  pushActivityHead: laterPushes.pushActivityHead,
+})

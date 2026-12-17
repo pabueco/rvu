@@ -1,6 +1,7 @@
 // PR 1 with things to address, for the scenarios about what an action takes along.
 import type { ItemRef } from '@core/actions/items'
 import type { Agent } from '@core/agents/agent'
+import type { Item, Report } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
 import {
   anna,
@@ -44,9 +45,13 @@ const informingItem = item({ key: 'i2', title: 'Reads from the replica', needsYo
 
 /**
  * PR 1 by anna, checked out, with a comment that needs the viewer and one that waits for anna. `agreed` adds a report
- * with an item the viewer agreed with, and `informing` one more that only informs. `address` is a prompt for `claude`, and `count` a command that takes everything.
+ * with an item the viewer agreed with, and `informing` one more that only informs. `reported` adds reports of the
+ * scenario's own. `address` is a prompt for `claude`, and `count` a command that takes everything.
  */
-export async function openCommentedApp(extra: Partial<PullRequest> = {}, { agreed = false, informing = false } = {}) {
+export async function openCommentedApp(
+  extra: Partial<PullRequest> = {},
+  { agreed = false, informing = false, reported = [] as { report: Report; items: Item[] }[] } = {},
+) {
   const world = createWorld()
   const pullRequest = pr(1, { title: 'Fix login', ...extra })
   const answered = codeThread(pullRequest, 'T1', { path: 'a.ts' })
@@ -67,6 +72,9 @@ export async function openCommentedApp(extra: Partial<PullRequest> = {}, { agree
   await addRepoToDb(world, 'o/r')
   if (agreed) await addReportToDb(world, report(), agreedItem)
   if (informing) await addReportToDb(world, report(), informingItem)
+  for (const { report, items } of reported) {
+    for (const item of items) await addReportToDb(world, report, item)
+  }
 
   const app = await boot(world)
   await app.setCheckout('o/r', CHECKOUT)

@@ -17,6 +17,8 @@ import type { Draft } from '@core/drafts/drafts'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection, StackTab } from '@core/views/selection'
+import { agentSelection } from '~/composables/agentSelection'
+import { overrides as collapsed } from '~/composables/collapsed/overrides'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
 import { setFindings, useAgentFindings } from '~/composables/useAgentFindings'
@@ -164,12 +166,12 @@ export function resetWorkspace() {
   actionRuns.openedFor.value = new Set()
   resetPrActions()
   setQuestions([])
-  const questions = useAgentQuestions()
-  questions.selectedId.value = null
-  questions.closePanel()
+  useAgentQuestions().closePanel()
   setReviews([])
   setFindings([])
   setReports([], [])
+  agentSelection.value = null
+  collapsed.value = {}
   useAgentFindings().selectedKey.value = null
   useAgentParts().selectedPartId.value = null
   useWorktrees().worktrees.value = {}

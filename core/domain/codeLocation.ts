@@ -15,6 +15,9 @@ export function lineSpan(range: ThreadRecord['lineRange']): LineSpan | null {
   return { start: range.start ?? range.end, end: range.end }
 }
 
+/** A path's last part. */
+export const fileName = (path: string): string => path.split('/').pop() ?? path
+
 /** How the lines are shown: `L17`, or `L17–22`. */
 export function lineLabel(span: LineSpan): string {
   return span.start === span.end ? `L${span.end}` : `L${span.start}–${span.end}`

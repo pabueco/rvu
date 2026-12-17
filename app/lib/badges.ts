@@ -2,6 +2,7 @@ import type { BadgeProps } from '@nuxt/ui'
 import type { RunStatus } from '@core/actions/runState'
 import type { TurnStatus } from '@core/agents/conversation'
 import type { DismissReason } from '@core/agents/findings'
+import type { ItemAnswer } from '@core/agents/reports'
 import type { FitKind, PartKind } from '@core/agents/parts'
 import type { CommentStatus } from '@core/documents/comments'
 import type { PrState } from '@core/domain/prStatus'
@@ -141,6 +142,9 @@ export const AGENT_ICON = 'i-lucide-bot'
 /** Continuing an agent's session in a terminal. */
 export const CONTINUE_ICON = 'i-lucide-message-square-reply'
 
+/** Showing a session that's open in a terminal. */
+export const SHOW_SESSION_ICON = 'i-lucide-square-terminal'
+
 /** The one icon for an agent's review, wherever what it said shows. */
 export const REVIEW_ICON = 'i-lucide-list-checks'
 
@@ -162,6 +166,13 @@ export const TURN_BADGES = {
   stopped: { icon: 'i-lucide-circle-slash', color: 'neutral', text: 'text-muted' },
   interrupted: { icon: 'i-lucide-circle-alert', color: 'warning', text: 'text-warning' },
 } as const satisfies Partial<Record<TurnStatus, Badge>>
+
+/** The user's answer to an item of a report, or an agent's word that it's done. */
+export const ITEM_ANSWER_BADGES = {
+  agree: { icon: 'i-lucide-check', color: 'neutral', text: 'text-muted' },
+  done: { icon: 'i-lucide-check-check', color: 'neutral', text: 'text-muted' },
+  dismiss: { icon: 'i-lucide-x', color: 'neutral', text: 'text-muted' },
+} as const satisfies Record<ItemAnswer['kind'], Badge>
 
 /** What was done with a finding, as the line under its Ask box starts. */
 export const FINDING_DECISION_BADGES = {

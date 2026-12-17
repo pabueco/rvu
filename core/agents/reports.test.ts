@@ -12,6 +12,7 @@ import {
   reportOfRun,
   runsWithNews,
   toggleAnswer,
+  withDraft,
   withNote,
   type ItemAnswer,
 } from './reports'
@@ -128,6 +129,21 @@ describe('withNote', () => {
   it("leaves an item without an answer, and an agent's note, as they are", () => {
     expect(withNote(item(), 'soon')).toEqual(item())
     expect(withNote(item({ answer: doneByAgent }), 'soon').answer).toEqual(doneByAgent)
+  })
+})
+
+describe('withDraft', () => {
+  const draft = { threadKey: 't', createdAt: AT }
+
+  it('agrees, whatever it was answered with', () => {
+    expect(withDraft(item(), draft, AT)).toMatchObject({ answer: agreed(), draft })
+    expect(withDraft(item({ answer: dismissed }), draft, AT)).toMatchObject({ answer: agreed(), draft })
+  })
+
+  it('leaves an agreement as it is', () => {
+    const before = item({ answer: agreed('But keep it short') })
+
+    expect(withDraft(before, draft, '2026-12-13T12:00:00Z').answer).toEqual(before.answer)
   })
 })
 

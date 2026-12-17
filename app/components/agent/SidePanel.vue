@@ -105,14 +105,14 @@ function copyPath(path: string, span: LineSpan | null) {
               <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
             </AppTooltip>
           </UDropdownMenu>
-          <AppTooltip text="Open in Agent › Questions">
+          <AppTooltip text="Open on the Agent tab">
             <UButton
               icon="i-lucide-maximize-2"
               size="sm"
               variant="ghost"
               color="neutral"
-              aria-label="Open in Agent › Questions"
-              @click="openQuestion(conversation.id)"
+              aria-label="Open on the Agent tab"
+              @click="openOnAgentTab(panel.prKey, { kind: 'question', id: conversation.id })"
             />
           </AppTooltip>
         </template>

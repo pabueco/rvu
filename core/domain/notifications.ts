@@ -1,3 +1,4 @@
+import type { AgentSelection } from './agentSelection'
 import { APPROVAL_LABELS } from './approval'
 import { reviewVerdict } from './threadActivity'
 import { approvalNews, type ThreadView } from './threadView'
@@ -79,7 +80,7 @@ export type NotificationTarget =
   | { kind: 'thread'; threadKey: string }
   | { kind: 'inbox' }
   | { kind: 'run'; runId: string }
-  | { kind: 'question'; conversationId: string }
+  | { kind: 'agent'; prKey: string; entry: AgentSelection }
   | { kind: 'review'; prKey: string; reviewId: string }
 
 export interface NotificationContent {
