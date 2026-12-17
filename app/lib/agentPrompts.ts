@@ -4,7 +4,7 @@ export const REVIEW_PROMPT = `Review this PR: find the problems it causes, and r
 First look at what was reported on the PR before, with list_reports:
 - For each earlier item that asks for a fix and isn't dismissed or done, check whether the PR fixes it now. If it does, or the code it was about is gone, mark it done and say which. Code that only moved isn't fixed.
 - Leave dismissed items alone.
-- Don't report again what's already there, dismissed or not.
+- Don't report a problem again that an item already asks to fix, or that was dismissed. An item that only mentions it while explaining the PR doesn't count: report the problem yourself.
 
 Look for regressions first: what worked before this PR and doesn't now, in the files it changes and in the code that uses them. Look hardest at changes in behavior that the description doesn't mention. Then look at whether the change makes sense as a whole: responsibilities in the right place, dependencies pointing one way, no second way of doing what the codebase already does one way. Skip style that a linter catches, and advice on hardening, performance or tests unless something concretely breaks.
 
@@ -27,9 +27,9 @@ Always start a report, also when there's nothing to put in it. Its introduction 
 Write plain, short sentences. Name code by its identifiers, in backticks. No praise and no hedging.`
 
 /** What "Explain this PR" asks for. */
-export const EXPLAIN_PROMPT = `Explain this PR to a developer who is about to review it: what it does, whether that's what its description says, and what else it changes.
+export const EXPLAIN_PROMPT = `Explain this PR to a developer who is about to review it: what it does, whether that's what its description says, and what else it changes. Explain all of it, whatever was reported on the PR before.
 
-Read diff.txt, and the code around the changes. Then report these, in this order:
+Read diff.txt, and the code around the changes. Reading is enough, so don't build anything or run tests. Then report these, in this order:
 1. What the description claims. Go through the title and the description, and report an item for each thing they say the PR changes, in their order. Quote the claim, and say whether the code does it and how. Motivation, background and test instructions aren't claims. Label: Claim.
 2. Behavior the description doesn't mention: a changed default, a removed check, a new early return, a different error path, a changed query or request, a new version of a dependency. One item for each. Be thorough, as this is where regressions hide. Label: Not mentioned.
 3. Code that only moved, within a file or to another one: where it was and where it is now. If something changed on the way, say what. Label: Moved.
@@ -40,7 +40,7 @@ For each item:
 - The title says what the change does, in the code's terms: "Retries failed exports up to 3 times", not "Export changes".
 - The text is a few sentences on what the code doesn't show at a glance: how the pieces connect, or why a change was needed. Don't walk through files.
 - The references are the changed code it's about.
-- Nothing needs the developer, unless the code doesn't do what a claim says, or only part of it. Then say what's missing.
+- Nothing needs the developer, unless the code doesn't do what a claim says, or only part of it. Then say what's missing. If an earlier item already asks for the same, or the developer dismissed one about it, explain it without asking again.
 
 The report's introduction says what the PR does and how that compares with its description.
 
