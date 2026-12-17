@@ -144,7 +144,7 @@ const toggleStackRow = (stack: StackView) => {
           :label="TURN_LABELS[group.turn]"
           :count="group.items.length"
           :collapsed="isGroupCollapsed(group.turn)"
-          :highlight="isYourMove(group.turn)"
+          :highlight="isYourMove(group.turn) ? 'primary' : undefined"
           @toggle="toggleGroup(group.turn)"
         />
         <!-- Items are always this far apart, so opening a stack only adds rows below it. -->
