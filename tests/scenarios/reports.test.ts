@@ -1005,6 +1005,17 @@ describe('news', () => {
     expect(runOf(again, runId).unread).toBe(false)
   })
 
+  it('and so is one whose report is on screen then', async () => {
+    const { app, runId } = await openReporting()
+    await showReport(app)
+    await end(app, runId)
+    expect(runOf(app, runId).unread).toBe(true)
+
+    const again = await comeBack(app)
+
+    expect(runOf(again, runId).unread).toBe(false)
+  })
+
   it('a continued run that ends while a report it added to is on screen is read, also if it started another', async () => {
     const { app, world } = await openApp({ agent: codex })
     await app.focus(false)

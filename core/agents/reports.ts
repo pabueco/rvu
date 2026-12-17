@@ -133,9 +133,6 @@ export function markDone(item: Item, { name, note, at }: { name: string; note: s
 
 export const isIn = (item: Item, { prKey, key }: Report): boolean => item.prKey === prKey && item.reportKey === key
 
-const reportOf = (item: Item, reports: readonly Report[]): Report | null =>
-  reports.find(report => isIn(item, report)) ?? null
-
 /** The run's own report, else the one it last reported an item to. */
 export function reportOfRun(runId: string, reports: readonly Report[], items: readonly Item[]): Report | null {
   const own = reports.findLast(report => report.runId === runId)
@@ -143,7 +140,7 @@ export function reportOfRun(runId: string, reports: readonly Report[], items: re
 
   const reported = items.filter(item => item.runId === runId).sort((a, b) => a.at.localeCompare(b.at))
   const last = reported.at(-1)
-  return last ? reportOf(last, reports) : null
+  return (last && reports.find(report => isIn(last, report))) ?? null
 }
 
 /** The run that started it, and those that reported its items, as a session that went on has more than one. */
