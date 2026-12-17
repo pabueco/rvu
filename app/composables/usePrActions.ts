@@ -97,9 +97,7 @@ function newRun(
   pr: PullRequest,
   { note, items }: Given,
   folder: string | null,
-  sessionId: string,
 ): NewRun {
-  const knowsSession = usesVariable(command, 'RVU_SESSION_ID')
   return {
     actionId: action.id,
     actionName: action.name,
@@ -108,7 +106,7 @@ function newRun(
     prKey: pr.key,
     prTitle: pr.title,
     folder,
-    agent: agent && { id: agent.id, name: agent.name, sessionId: knowsSession ? sessionId : null },
+    agent: agent && { id: agent.id, name: agent.name, sessionId: null },
     note,
     items,
     code: null,
@@ -312,14 +310,17 @@ export function usePrActions() {
     const meanwhile = runInstead(action, pr, given, options)
     if (meanwhile) return showGoing(meanwhile)
 
+    const run = newRun(action, program, pr, given, place.folder)
     const sessionId = crypto.randomUUID()
-    return launch(newRun(action, program, pr, given, place.folder, sessionId), pr, async begin => {
+    const knowsSession = usesVariable(program.command, 'RVU_SESSION_ID')
+    return launch(run, pr, async begin => {
       const items = await readItems(given.items, pr)
       const startIn = (folder: string, at: AgentFolder | null) =>
         begin({
           folder,
           code: at && at.code,
           items: items.map(item => item.ref),
+          agent: run.agent && { ...run.agent, sessionId: knowsSession ? sessionId : null },
           sessionId,
           ...inputFor(action, { pr, note: given.note, items }, at),
         })

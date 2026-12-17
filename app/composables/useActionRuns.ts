@@ -1,6 +1,5 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
 import {
-  cancelledBeforeStart,
   endRun,
   failedToStart,
   isRunning,
@@ -26,6 +25,7 @@ import {
 } from '@core/actions/runState'
 import { refused } from '@core/agents/mcp'
 import type { ItemRef } from '@core/actions/items'
+import type { RunAgent } from '@core/agents/agent'
 import type { CodeVersion } from '@core/agents/references'
 import { reportOfRun, runsOfReport, runsWithNews, type Report } from '@core/agents/reports'
 import { REPORTING_TOOLS } from '@core/agents/reportTools'
@@ -472,12 +472,16 @@ export interface RunStart {
   code: CodeVersion | null
   /** The ones that still exist. */
   items: ItemRef[]
+  /** With the session it has from now on, so a run cut off before this has none to continue. */
+  agent: RunAgent | null
   /** What the process gets, also when the run doesn't keep it. */
   sessionId: string
   env: Record<string, string>
   /** Given on stdin, without a terminal. Null runs the command in one. */
   prompt: string | null
 }
+
+const cancelled = (run: ActionRun): ActionRun => endRun(run, { status: 'cancelled', at: nowIso() }, true)
 
 function doneStarting(runId: string) {
   starting.value = new Set([...starting.value].filter(id => id !== runId))
@@ -534,7 +538,7 @@ export function useActionRuns() {
   /** Starts the run's process, unless the run was cancelled while this was prepared. */
   async function begin(runId: string, pr: PullRequest, { sessionId, env, prompt, ...known }: RunStart) {
     // Saved before starting, so what an agent reports is about the code it was given.
-    await changeRun(runId, run => ({ ...run, ...known }))
+    await changeRun(runId, run => (isRunning(run) ? { ...run, ...known } : run))
     const run = findRun(runId)
     if (!run || !isRunning(run)) return
 
@@ -550,7 +554,7 @@ export function useActionRuns() {
       env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
       input: prompt ? { kind: 'stdin', text: prompt } : { kind: 'terminal', ...lastTerminalSize() },
     })
-    sayStarted(run)
+    if (!cancelling.value.has(runId)) sayStarted(run)
   }
 
   /** One that was cancelled meanwhile stays cancelled. */
@@ -558,9 +562,10 @@ export function useActionRuns() {
     const run = findRun(runId)
     if (!run || !isRunning(run)) return
 
-    if (shownRunId.value !== runId) sayFailed(run, error)
+    const isCancelled = cancelling.value.has(runId)
+    if (!isCancelled && shownRunId.value !== runId) sayFailed(run, error)
     forgetProgress(runId)
-    await save([failedToStart(run, error, nowIso(), watchedRunId.value === runId)])
+    await save([isCancelled ? cancelled(run) : failedToStart(run, error, nowIso(), watchedRunId.value === runId)])
   }
 
   /**
@@ -602,7 +607,7 @@ export function useActionRuns() {
     const isPreparing = starting.value.has(run.id) && !runningProcesses().some(({ runId }) => runId === run.id)
     if (isPreparing) {
       doneStarting(run.id)
-      await changeRun(run.id, current => cancelledBeforeStart(current, nowIso()))
+      await changeRun(run.id, cancelled)
       return
     }
 

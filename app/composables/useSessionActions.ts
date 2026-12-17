@@ -92,7 +92,7 @@ export function useSessionActions() {
       code: null,
     }
     await launch(continued, pr, begin =>
-      begin({ folder, code: null, items: continued.items, sessionId: agent.sessionId, env: {}, prompt: null }),
+      begin({ folder, code: null, items: continued.items, agent, sessionId: agent.sessionId, env: {}, prompt: null }),
     )
   }
 

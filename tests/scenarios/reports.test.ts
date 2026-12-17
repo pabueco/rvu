@@ -713,7 +713,7 @@ describe('a prompt in the background', () => {
     prepared()
     await started
 
-    expect(app.runs()).toMatchObject([{ status: 'cancelled' }])
+    expect(app.runs()).toMatchObject([{ status: 'cancelled', folder: null }])
     expect(world.runs.startedPiped).toEqual([])
     expect(world.toasts).toEqual([])
   })
@@ -727,6 +727,40 @@ describe('a prompt in the background', () => {
 
     await app.cancelRun(app.runs()[0]!.id)
     fetched()
+    await started
+
+    expect(app.runs()).toMatchObject([{ status: 'cancelled' }])
+    expect(world.toasts).toEqual([])
+  })
+
+  it('cut off by quitting while its folder is prepared, it has no session to continue', async () => {
+    const { app, world } = await openReview({ mine: true })
+    await app.defineAgents([
+      {
+        ...claude,
+        startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
+        terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
+      },
+    ])
+    world.agents.holdSnapshot()
+    void app.runAction('review', 1)
+    await app.settle()
+
+    const again = await app.restart()
+
+    expect(again.runs()).toMatchObject([{ status: 'interrupted', agent: { sessionId: null } }])
+  })
+
+  it('cancelled while it is spawned, it ends as cancelled and says nothing, also if that fails', async () => {
+    const { app, world } = await openReview()
+    world.runs.failStart(new Error('No such folder'))
+    const spawned = world.runs.holdStart()
+    const started = app.runAction('review', 1)
+    await app.settle()
+
+    await app.cancelRun(app.runs()[0]!.id)
+    expect(app.runs()).toMatchObject([{ status: 'running' }])
+    spawned()
     await started
 
     expect(app.runs()).toMatchObject([{ status: 'cancelled' }])
