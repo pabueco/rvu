@@ -165,7 +165,11 @@ describe("rvu's copy while something still works there", () => {
     await app.settle()
     expect(app.reports(1)[0]!.code).toMatchObject({ head: 'h1' })
     const module = (await import('~/components/agent/Report.vue')) as { default: typeof ReportComponent }
-    const shown = mount(module.default, { props: { report: app.reports(1)[0]! }, shallow: true })
+    const shown = mount(module.default, {
+      props: { report: app.reports(1)[0]! },
+      shallow: true,
+      global: { stubs: { AgentPaneHeader: false } },
+    })
     expect(shown.text()).toContain('Read at h1 · the PR has newer commits')
     shown.unmount()
   })

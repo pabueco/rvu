@@ -108,31 +108,12 @@ function copyPath(path: string, span: LineSpan | null) {
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Question">
     <!-- As the pane narrows, the sentence leaves its lock, then the buttons their labels. -->
-    <div class="@container flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
+    <AgentPaneHeader :buttons="sessionButtons" :menu="menu">
       <AppTooltip text="Only you see this">
         <UIcon name="i-lucide-lock" class="size-4 shrink-0 text-muted" />
       </AppTooltip>
       <span class="min-w-0 truncate text-sm text-muted @max-[38rem]:sr-only">Only you see this</span>
-      <span class="flex-1" />
-      <AppTooltip v-for="button in sessionButtons" :key="button.label" :text="button.label">
-        <UButton
-          :label="button.label"
-          :aria-label="button.label"
-          :icon="button.icon"
-          size="sm"
-          variant="ghost"
-          color="neutral"
-          class="shrink-0"
-          :ui="{ label: button.labelClass }"
-          @click="button.onSelect"
-        />
-      </AppTooltip>
-      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-        <AppTooltip text="More">
-          <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
-        </AppTooltip>
-      </UDropdownMenu>
-    </div>
+    </AgentPaneHeader>
 
     <AgentConversation
       v-if="pr"

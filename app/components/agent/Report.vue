@@ -60,7 +60,7 @@ const menu = [
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Report">
-    <div class="@container flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
+    <AgentPaneHeader :buttons="buttons" :menu="menu">
       <p class="flex min-w-0 items-center gap-1.5 text-sm text-muted">
         <span class="truncate">{{ reporter }}</span>
         <template v-if="readAt">
@@ -68,26 +68,7 @@ const menu = [
           <span class="shrink-0">{{ readAt }}</span>
         </template>
       </p>
-      <span class="flex-1" />
-      <AppTooltip v-for="button in buttons" :key="button.label" :text="button.label">
-        <UButton
-          :label="button.label"
-          :aria-label="button.label"
-          :icon="button.icon"
-          size="sm"
-          variant="ghost"
-          color="neutral"
-          class="shrink-0"
-          :ui="{ label: button.labelClass }"
-          @click="button.onSelect"
-        />
-      </AppTooltip>
-      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-        <AppTooltip text="More">
-          <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
-        </AppTooltip>
-      </UDropdownMenu>
-    </div>
+    </AgentPaneHeader>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-4 pb-8">
       <div class="mx-auto max-w-(--content-max-width) space-y-5">

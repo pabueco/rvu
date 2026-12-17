@@ -33,17 +33,11 @@ const menu = [
 
 <template>
   <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Item">
-    <div class="flex min-h-11 items-center gap-2 border-b border-default px-4 py-1.5">
+    <AgentPaneHeader :menu="menu">
       <UBadge v-if="awaitsYou(item)" label="Needs your decision" color="primary" variant="soft" class="shrink-0" />
       <span v-if="item.important" class="shrink-0 text-sm font-semibold text-highlighted">! Important</span>
       <InlineTag v-for="label in item.labels" :key="label" class="truncate">{{ label }}</InlineTag>
-      <span class="flex-1" />
-      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-        <AppTooltip text="More">
-          <UButton icon="i-lucide-ellipsis" size="sm" variant="ghost" color="neutral" aria-label="More" />
-        </AppTooltip>
-      </UDropdownMenu>
-    </div>
+    </AgentPaneHeader>
 
     <AgentConversation v-if="pr" :key="`${item.prKey}:${item.key}`" :conversation="chat" :subject="subject" :pr="pr">
       <p v-if="changed" class="flex items-center gap-1.5 text-sm text-warning">
