@@ -165,12 +165,49 @@ export interface SessionOrigin {
   folder: string
 }
 
+/** A session a message can go to, and the folder it has to run in for that. */
+interface UsableSession {
+  kind: 'continue' | 'fork'
+  command: string
+  sessionId: string
+  folder: string
+}
+
+const turnsBefore = ({ turns }: Conversation, turnId: string): Turn[] =>
+  turns.slice(
+    0,
+    turns.findIndex(turn => turn.id === turnId),
+  )
+
 /**
- * Continues the previous message's session when the same agent answered it, in the folder this run works in,
- * and can continue. Messages that never ran don't count, as no session knows of them. Otherwise forks the session
- * the conversation comes from, under the same conditions, or starts a new one. Both are told the conversation so far.
- * A session from another folder would keep that folder's rules: rvu's worktree allows what the developer's own folder
- * doesn't.
+ * The previous message's session when the same agent answered it and can continue it. Messages that never ran don't
+ * count, as no session knows of them. For the first message that runs, the one the conversation comes from, to fork.
+ * A later one never forks: the first may have failed because the agent doesn't have that session any more.
+ */
+export function usableSession(
+  conversation: Conversation,
+  turnId: string,
+  agent: Agent,
+  origin: SessionOrigin | null,
+): UsableSession | null {
+  const previous = turnsBefore(conversation, turnId).findLast(turn => turn.runId !== null)
+
+  if (!previous) {
+    if (!agent.forkCommand || origin?.agentId !== agent.id) return null
+    return { kind: 'fork', command: agent.forkCommand, sessionId: origin.sessionId, folder: origin.folder }
+  }
+
+  const { status, agentId, sessionId, worktree } = previous
+  if (!agent.continueCommand || status !== 'answered' || agentId !== agent.id) return null
+  return sessionId && worktree
+    ? { kind: 'continue', command: agent.continueCommand, sessionId, folder: worktree }
+    : null
+}
+
+/**
+ * Continues or forks the `usableSession` if the run works in its folder. Otherwise starts a new one, which is told the
+ * conversation so far. A session from another folder would keep that folder's rules: rvu's worktree allows what the
+ * developer's own folder doesn't.
  */
 export function planRun(
   conversation: Conversation,
@@ -180,24 +217,17 @@ export function planRun(
   /** The session that reported the item, for a chat about one. */
   origin: SessionOrigin | null,
 ): RunPlan {
-  const index = conversation.turns.findIndex(turn => turn.id === turnId)
-  const before = conversation.turns.slice(0, index)
-  const previous = before.findLast(turn => turn.runId !== null)
+  const session = usableSession(conversation, turnId, agent, origin)
+  const usable = session?.folder === run.folder ? session : null
 
-  const sameSession =
-    previous?.status === 'answered' && previous.agentId === agent.id && previous.worktree === run.folder
-  if (agent.continueCommand && sameSession && previous.sessionId) {
-    return { kind: 'continue', command: agent.continueCommand, sessionId: previous.sessionId }
-  }
+  if (usable?.kind === 'continue') return { kind: 'continue', command: usable.command, sessionId: usable.sessionId }
 
-  const earlier = before.flatMap(turn => (turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : []))
-
+  const earlier = turnsBefore(conversation, turnId).flatMap(turn =>
+    turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : [],
+  )
   const sessionId = run.newSessionId
 
-  if (agent.forkCommand && origin?.agentId === agent.id && origin.folder === run.folder) {
-    return { kind: 'fork', command: agent.forkCommand, sessionId, forkedFrom: origin.sessionId, earlier }
-  }
-
+  if (usable) return { kind: 'fork', command: usable.command, sessionId, forkedFrom: usable.sessionId, earlier }
   return { kind: 'start', command: agent.startCommand, sessionId, earlier }
 }
 

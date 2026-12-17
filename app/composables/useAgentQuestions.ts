@@ -1,6 +1,6 @@
 import { isRunning } from '@core/actions/run'
 import { continuedBy, type TerminalSession } from '@core/actions/session'
-import { defaultAgent, type Agent } from '@core/agents/agent'
+import { defaultAgent } from '@core/agents/agent'
 import { ANSWER_TOOL, answerForGitHub, parseAnswer } from '@core/agents/answer'
 import {
   answerTurn,
@@ -19,6 +19,7 @@ import {
   retryTurn,
   startTurn,
   updateTurn,
+  usableSession,
   withTurn,
   type Conversation,
   type QuestionSubject,
@@ -222,11 +223,9 @@ function reportAskedAbout({ prKey, subject }: Conversation): Report | null {
   return item && reportOf(prKey, item.reportKey)
 }
 
-/** The report's session, if the agent that answers made it and can fork it. */
-function forkableSession({ agent: reporter, folder }: Report, agent: Agent): SessionOrigin | null {
-  if (!agent.forkCommand || reporter?.id !== agent.id || !reporter.sessionId || !folder) return null
-
-  return { agentId: reporter.id, sessionId: reporter.sessionId, folder }
+/** The session that made the report, if rvu knows it. */
+function sessionOfReport({ agent, folder }: Report): SessionOrigin | null {
+  return agent?.sessionId && folder ? { agentId: agent.id, sessionId: agent.sessionId, folder } : null
 }
 
 async function startRun(conversation: Conversation, turn: Turn) {
@@ -238,7 +237,9 @@ async function startRun(conversation: Conversation, turn: Turn) {
   const pr = useWorkspace().snapshots.value.get(conversation.prKey)?.pr
   if (!pr) throw new Error('That PR isn’t stored any more.')
 
-  const origin = report && forkableSession(report, agent)
+  const origin = report && sessionOfReport(report)
+  // A chat about an item stays where its session is. Any other question goes where the PR is.
+  const session = conversation.subject.kind === 'item' ? usableSession(conversation, turn.id, agent, origin) : null
   const launchOf = async (setup: RunSetup): Promise<AgentLaunch> => {
     const here = { folder: setup.worktree, newSessionId: crypto.randomUUID() }
     const plan = planRun(conversation, turn.id, agent, here, origin)
@@ -275,7 +276,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
     }
   }
 
-  await runs.startRun(pr, launchOf, origin?.folder)
+  await runs.startRun(pr, launchOf, session?.folder)
 }
 
 /** Starts the turn unless it was stopped or deleted while its run was being prepared. */

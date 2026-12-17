@@ -4,7 +4,7 @@ import type { PullRequest } from '../domain/types'
 import { followUpPrompt, questionPrompt, subjectText, type QuestionPromptInput } from './prompt'
 
 const input: QuestionPromptInput = {
-  pr: { number: 7, repo: 'o/r', title: 'Add plans' } as PullRequest,
+  pr: { number: 7, repo: 'o/r', title: 'Add plans', headOid: 'ppppppp' } as PullRequest,
   description: 'Adds monthly plans.',
   base: 'bbbbbbb',
   head: 'hhhhhhh',
@@ -93,6 +93,14 @@ describe('questionPrompt', () => {
       expect(prompt).toContain("It's the folder you worked in, and may be on another branch or commit by now.")
     }
     expect(questionPrompt({ ...input, own: true })).not.toContain('the folder you worked in')
+  })
+
+  it("a fork in the viewer's own folder is told the PR's head, which the folder may not be at", () => {
+    const sentence = "The PR's head on GitHub is ppppppp"
+
+    expect(questionPrompt({ ...input, forked: true, own: true })).toContain(sentence)
+    expect(questionPrompt({ ...input, forked: true })).not.toContain(sentence)
+    expect(questionPrompt({ ...input, own: true })).not.toContain(sentence)
   })
 
   it('puts earlier messages before the question, in order, when starting again', () => {

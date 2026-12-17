@@ -152,19 +152,29 @@ describe('planRun', () => {
       expect(plan).toEqual({ kind: 'continue', command: 'continue', sessionId: 's1' })
     })
 
-    it('forks again after a first message that failed', () => {
-      const failed = endTurn(startTurn(newTurn('t1', 'q1', 'now'), run('s1')), { exitCode: 1, stopped: false })
-      const triedAgain = conversationOf(retryTurn(failed))
-      const askedAgain = conversationOf(failed, newTurn('t2', 'q2', 'now'))
+    const failed = endTurn(startTurn(newTurn('t1', 'q1', 'now'), run('s1')), { exitCode: 1, stopped: false })
 
-      expect(planRun(triedAgain, 't1', agent, inSameFolder, origin)).toEqual(fork)
-      expect(planRun(askedAgain, 't2', agent, inSameFolder, origin)).toEqual(fork)
+    it('forks again when a failed first message is tried again', () => {
+      const conversation = conversationOf(retryTurn(failed))
+
+      expect(planRun(conversation, 't1', agent, inSameFolder, origin)).toEqual(fork)
     })
 
-    it('forks again with the conversation so far when the fork can’t be continued', () => {
+    it('starts a session with a new message after a failed one, as the one to fork may be gone', () => {
+      const conversation = conversationOf(failed, newTurn('t2', 'q2', 'now'))
+
+      expect(planRun(conversation, 't2', agent, inSameFolder, origin)).toEqual({
+        kind: 'start',
+        command: 'start',
+        sessionId: 'new',
+        earlier: [],
+      })
+    })
+
+    it('starts a session with the conversation so far when the fork can’t be continued', () => {
       const plan = planRun(second, 't2', { ...agent, continueCommand: null }, inSameFolder, origin)
 
-      expect(plan).toEqual({ ...fork, earlier: [{ question: 'q1', answer: 'a1' }] })
+      expect(plan).toMatchObject({ kind: 'start', earlier: [{ question: 'q1', answer: 'a1' }] })
     })
 
     it('starts a session in another folder, with another agent or without a fork command', () => {

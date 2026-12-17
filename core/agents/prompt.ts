@@ -27,20 +27,23 @@ interface Where {
   base: string
   head: string
   own: boolean
-  /** The folder is the one this session worked in before. */
-  returning?: boolean
+  /** For a session that worked in the folder before: the PR's head on GitHub, which the folder may not be at any more. */
+  returningTo?: string
 }
 
 /** Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, where it only reads. */
-export function whereSection({ base, head, own, returning = false }: Where): string {
-  const sinceThen = returning ? " It's the folder you worked in, and may be on another branch or commit by now." : ''
+export function whereSection({ base, head, own, returningTo }: Where): string {
+  const sinceThen = returningTo ? " It's the folder you worked in, and may be on another branch or commit by now." : ''
 
   if (own) {
-    const folder = returning ? "the developer's own checkout" : "the developer's own checkout of the PR"
+    const folder = returningTo ? "the developer's own checkout" : "the developer's own checkout of the PR"
+    const prHead = returningTo
+      ? ` The PR's head on GitHub is ${returningTo}: if the folder is on another branch, HEAD and diff.txt aren't the PR's code.`
+      : ''
 
     return `## Where you are
 
-The working folder is ${folder}.${sinceThen} HEAD here means ${head}: a snapshot rvu took of the folder when this run began, with changes not yet committed or pushed. BASE is the merge base (${base}). Compare BASE with HEAD.
+The working folder is ${folder}.${sinceThen} HEAD here means ${head}: a snapshot rvu took of the folder when this run began, with changes not yet committed or pushed. BASE is the merge base (${base}). Compare BASE with HEAD.${prHead}
 You may read, search and run tests. Don't change, commit or stash anything, and don't switch branches: it's the developer's working copy, and they may be editing it now. If the files may have changed since the snapshot, read HEAD with \`git show ${head}:<path>\`.`
   }
 
@@ -133,7 +136,7 @@ export function questionPrompt({
   return [
     forked ? forkedOpening(pr) : opening(pr),
     TRUST_SECTION,
-    whereSection({ base, head, own, returning: forked }),
+    whereSection({ base, head, own, returningTo: forked ? pr.headOid : undefined }),
     `## How to answer
 
 - Answer the question in the first sentence, then show why.

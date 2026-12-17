@@ -552,6 +552,33 @@ describe('asking about an item', () => {
     })
   })
 
+  it('goes on in a new session once the one to fork is gone', async () => {
+    const { app, world } = await openReported()
+    const id = await app.askAgent(2, about, 'Are you sure?')
+    await end(app, runIdOf(app, 0), 1)
+
+    await app.tryAgainQuestion(id, turns(app, id)[0]!.id)
+    expect(world.agents.started[1]).toMatchObject({ command: reporter.forkCommand, cwd: OWN_FOLDER })
+    await end(app, runIdOf(app, 1), 1)
+
+    await app.askAgain(id, 'Is it 41?')
+    const anew = world.agents.started[2]!
+    // Where questions go, as the viewer's folder may be on another branch.
+    expect(anew).toMatchObject({ command: reporter.startCommand, cwd: ANNAS_COPY })
+    expect(anew.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
+    expect(anew.stdin).toContain('i1: The answer is wrong')
+    await callAnswer(app, anew.runId, goodAnswer)
+    await end(app, anew.runId, 0)
+    expect(turns(app, id)[1]!.status).toBe('answered')
+
+    await app.askAgain(id, 'And 43?')
+    expect(world.agents.started[3]).toMatchObject({
+      command: reporter.continueCommand,
+      cwd: ANNAS_COPY,
+      env: { RVU_SESSION_ID: anew.env.RVU_SESSION_ID },
+    })
+  })
+
   it('an agent that names its own fork is continued in that one', async () => {
     const { app, world } = await openReported()
     const id = await app.askAgent(2, about, 'Are you sure?')
