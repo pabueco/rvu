@@ -59,10 +59,9 @@ export const tauri = {
   },
   EDITOR_NOT_FOUND: 'not_found',
   EMPTY_BLOB: 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
-  editorOpen: async (launch, folder, env) => {
+  editorOpen: async (launch, folder) => {
     currentWorld().opened.push(folder)
     currentWorld().editorLaunches.push(launch)
-    currentWorld().editorEnvs.push(env)
   },
   chooseFolder: async () => currentWorld().chosenFolder,
   homeFolder: async () => '/Users/you',
@@ -117,14 +116,21 @@ export const tauri = {
 
 export const runs = {
   runStart: async spec => currentWorld().runs.start(spec),
+  runStartPiped: async spec => currentWorld().runs.startPiped(spec),
   runAttach: async () => {},
   runInput: async () => {},
   runResize: async () => {},
   runCancel: async runId => currentWorld().runs.cancel(runId),
   runsList: async () => structuredClone(currentWorld().runs.live),
+  runOutput: async runId => `The output of ${runId}`,
+  runDirWrite: async (runId, files) => currentWorld().runs.writeDir(runId, files),
   runsPrune: async keep => currentWorld().runs.prune(keep),
   onRunEnded: async handler => {
     currentWorld().runs.listen(handler)
+    return () => {}
+  },
+  onRunState: async handler => {
+    currentWorld().runs.listenToState(handler)
     return () => {}
   },
 } satisfies typeof import('~/platform/runs')
@@ -136,18 +142,9 @@ export const agents = {
   agentWorktreesList: async () => currentWorld().agents.list(),
   agentWorktreesRoot: async () => currentWorld().agents.root,
   agentSnapshot: async folder => currentWorld().agents.snapshot(folder, currentWorld().git.headIn(folder)),
-  agentRunStart: async spec => currentWorld().agents.start(spec),
-  agentRunCancel: async runId => currentWorld().agents.cancel(runId),
-  agentRunOutput: async runId => `The output of ${runId}`,
-  agentRunsPrune: async keep => currentWorld().agents.prune(keep),
-  agentRunDirWrite: async (runId, files) => currentWorld().agents.writeRunDir(runId, files),
-  onAgentRunEnded: async handler => {
-    currentWorld().agents.listenForEnds(handler)
-    return () => {}
-  },
   mcpPort: async () => currentWorld().agents.port,
   mcpOpen: async (token, runId, tools) => currentWorld().agents.openToken(token, runId, tools),
-  mcpClose: async token => currentWorld().agents.closeToken(token),
+  mcpClose: async runId => currentWorld().agents.close(runId),
   mcpReply: async (callId, reply) => currentWorld().agents.reply(callId, reply),
   onMcpCall: async handler => {
     currentWorld().agents.listenForCalls(handler)

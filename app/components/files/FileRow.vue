@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { SeenState } from '@core/domain/fileSeen'
 import type { FileChange } from '@core/domain/prFiles'
-import type { ThreadCount } from '@core/views/diffComments'
+import type { PathCount } from '@core/views/diffComments'
 import { nameOf } from '@core/views/fileTree'
 import { badgeRow, type PlacedPr } from '@core/views/stackFiles'
 import { plural } from '@core/domain/words'
+import { AGENT_ICON } from '~/lib/badges'
 
 const props = withDefaults(
   defineProps<{
@@ -14,7 +15,9 @@ const props = withDefaults(
     /** Its local content isn't GitHub's. */
     differs: boolean
     /** Its review threads the Comments filter shows, and whether one needs the viewer. */
-    threads: ThreadCount | null
+    threads: PathCount | null
+    /** The items agents reported in it, and how many need the viewer. */
+    items: PathCount | null
     selected: boolean
     /** How far in it starts, in pixels. */
     indent: number
@@ -34,6 +37,15 @@ const title = computed(() =>
 
 const badges = computed(() => badgeRow(props.places))
 const moreLabel = computed(() => plural(badges.value.more, 'more PR'))
+
+const itemsBadge = computed(() => {
+  if (!props.items) return null
+
+  const { count, needsYou } = props.items
+  const counted = plural(count, 'item')
+  if (!needsYou) return { text: counted, color: 'text-muted' }
+  return { text: `${counted}, ${plural(needsYou, 'needs', 'need')} you`, color: 'text-primary' }
+})
 
 const root = ref<HTMLElement>()
 useScrollIntoView(root, () => props.selected)
@@ -81,6 +93,15 @@ useScrollIntoView(root, () => props.selected)
         </span>
         <CountBadge v-if="threads.needsYou" :count="threads.needsYou" :aria-label="`${threads.needsYou} need you`" />
       </template>
+      <AppTooltip v-if="itemsBadge" :text="itemsBadge.text">
+        <UIcon
+          :name="AGENT_ICON"
+          class="size-3.5 shrink-0"
+          :class="itemsBadge.color"
+          role="img"
+          :aria-label="itemsBadge.text"
+        />
+      </AppTooltip>
       <PrStats
         :stats="{ additions: file.additions, deletions: file.deletions, changedFiles: 1 }"
         hide-files

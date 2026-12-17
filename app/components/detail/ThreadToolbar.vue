@@ -11,7 +11,7 @@ const props = defineProps<{ view: ThreadView; reason: string }>()
 const commands = usePrCommands()
 const { openInPrView } = useWorkspace()
 const copy = useCopy()
-const { panel, openPanel } = useAgentQuestions()
+const { panelOfThread, openPanel } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
@@ -25,10 +25,10 @@ const subject = computed(() => {
 })
 
 /** Pressed while the thread's panel is open. */
-const askingAgent = computed(() => panel.value?.kind === 'thread' && panel.value.threadKey === props.view.thread.key)
+const askingAgent = computed(() => panelOfThread(props.view.thread.key) !== null)
 
 function askAgent() {
-  openPanel({ kind: 'thread', prKey: props.view.pr.key, threadKey: props.view.thread.key })
+  openPanel({ prKey: props.view.pr.key, subject: { kind: 'thread', threadKey: props.view.thread.key } })
 }
 
 const place = useStackPlace(() => props.view.pr.key)

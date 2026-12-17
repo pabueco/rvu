@@ -10,5 +10,5 @@ export async function askAboutLines(pr: PullRequest, draft: NewCommentDraft, que
 
   const conversationId = await ask(pr, { kind: 'lines', anchor: draft.anchor }, question)
   await useDrafts().discard(draft.threadKey)
-  openPanel({ kind: 'lines', prKey: pr.key, conversationId })
+  openPanel({ prKey: pr.key, conversationId })
 }

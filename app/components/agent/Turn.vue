@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { answerUse, type Conversation, type Turn } from '@core/agents/conversation'
 import { shortAgo, shortDuration } from '@core/domain/preview'
-import { repoOfPrKey } from '@core/domain/types'
 import { AGENT_ICON, TURN_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 import DetailMessageCard from '../detail/MessageCard.vue'
@@ -14,14 +13,13 @@ const { findThread } = useWorkspace()
 const attempt = useAttempt()
 const now = useNow()
 
-const repo = computed(() => repoOfPrKey(props.conversation.prKey))
 const asked = computed(() => shortAgo(props.turn.askedAt, now.value))
 const questionHtml = computed(() => renderLocally(props.turn.question))
 
 const answer = computed(() => props.turn.answer)
 const answered = computed(() => (answer.value ? shortAgo(answer.value.at, now.value) : ''))
 const answerHtml = computed(() => (answer.value ? renderLocally(answer.value.text) : ''))
-/** The run's merge base and head, which its regions are read at. */
+/** The run's merge base and head, which its references to lines are read at. */
 const commits = computed(() => {
   const { base, head } = props.turn
   return base && head ? { base, head } : null
@@ -95,17 +93,13 @@ async function stopRun() {
         </header>
       </template>
       <MarkdownBody :html="answerHtml" variant="comment" />
-      <div v-if="commits && answer.regions.length" class="mt-4 space-y-3">
-        <!-- By place in the answer, which is stored and never reordered: two regions can start on one line. -->
-        <AgentSnippet
-          v-for="(region, index) in answer.regions"
-          :key="index"
-          :region="region"
-          :repo="repo"
-          :base="commits.base"
-          :head="commits.head"
-        />
-      </div>
+      <AgentReferences
+        v-if="answer.references.length"
+        :references="answer.references"
+        :pr-key="conversation.prKey"
+        :code="commits"
+        class="mt-4"
+      />
       <UButton
         v-if="useAnswer"
         :label="useAnswer.label"

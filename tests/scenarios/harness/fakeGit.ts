@@ -87,13 +87,14 @@ interface CheckoutHistory {
 export class FakeGit {
   private readonly branches = new Map<string, LocalBranch>()
   private readonly worktreeLists = new Map<string, string>()
-  /** Each listed worktree's HEAD, by its path. */
-  private readonly worktreeHeads = new Map<string, string>()
+  /** The same worktrees, for their HEADs. */
+  private readonly listings = new Map<string, WorktreeListing[]>()
   private readonly worktreeStates = new Map<string, RawWorktreeStatus>()
   private readonly callCounts = new Map<string, number>()
   private readonly histories = new Map<string, CheckoutHistory>()
   private nextFetchError: string | null = null
   private heldFetch: Promise<void> | null = null
+  private heldWorktrees: Promise<void> | null = null
   private showFileFails = false
 
   /** The commits each fetch asked for, in order. */
@@ -145,16 +146,26 @@ export class FakeGit {
     return release
   }
 
+  /** Listing worktrees waits until the returned function is called. */
+  holdWorktrees(): () => void {
+    let release = () => {}
+    this.heldWorktrees = new Promise<void>(resolve => {
+      release = resolve
+    })
+    return release
+  }
+
   /** The worktrees of the repo cloned at `checkout`. Without any scripted, `git` can't say. */
   setWorktrees(checkout: string, worktrees: WorktreeListing[]) {
     this.worktreeLists.set(checkout, worktreeListOutput(worktrees))
-    for (const { path, head } of worktrees) this.worktreeHeads.set(path, head)
+    this.listings.set(checkout, worktrees)
   }
 
   /** The HEAD of a folder some checkout's worktrees list, or null when none does. */
   // fallow-ignore-next-line unused-class-member
   headIn(folder: string): string | null {
-    return this.worktreeHeads.get(folder) ?? null
+    const listed = [...this.listings.values()].flat()
+    return listed.find(({ path }) => path === folder)?.head ?? null
   }
 
   setWorktreeState(folder: string, state: WorktreeState) {
@@ -162,7 +173,8 @@ export class FakeGit {
   }
 
   // fallow-ignore-next-line unused-class-member
-  worktrees(checkout: string): string | null {
+  async worktrees(checkout: string): Promise<string | null> {
+    await this.heldWorktrees
     return this.worktreeLists.get(checkout) ?? null
   }
 
@@ -194,7 +206,9 @@ export class FakeGit {
   // fallow-ignore-next-line unused-class-member
   diff(checkout: string, from: string, to: string): string | null {
     this.count('diff')
-    const scripted = this.histories.get(checkout)?.diffs[`${from}..${to}`]
+    const history = this.histories.get(checkout)
+    if (history?.missing.has(from) || history?.missing.has(to)) return null
+    const scripted = history?.diffs[`${from}..${to}`]
     if (scripted) return gitDiffOutput(scripted)
     const local = this.inCheckout(checkout).find(b => b.mergeBase === from && b.tip === to)
     return local ? gitDiffOutput(local.files) : null

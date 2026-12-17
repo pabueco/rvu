@@ -9,7 +9,7 @@ import { plural } from '@core/domain/words'
 import { openExternal } from '~/platform/tauri'
 import { ADDRESSED_BADGE, AGENT_ICON } from '~/lib/badges'
 
-/** `hasDraft`: the viewer's reply is waiting in it, which its collapsed row says. */
+/** `hasDraft`: the user's reply is waiting in it, which its collapsed row says. */
 const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 
@@ -30,7 +30,7 @@ const timeline = computed(() => {
   return snapshot ? buildThreadTimeline(snapshot, view.thread, policy.value) : []
 })
 
-/** The thread's messages, the viewer's pending ones included, without the pushes between them. */
+/** The thread's messages, the user's pending ones included, without the pushes between them. */
 const messages = computed(() => timeline.value.flatMap(item => (item.kind === 'message' ? [item] : [])))
 
 /** The latest push that changed the code under the thread, as one folded line. Without one, there's no line. */
@@ -73,7 +73,7 @@ const menu = computed(() => {
       {
         label: 'Ask agent',
         icon: AGENT_ICON,
-        onSelect: () => openPanel({ kind: 'thread', prKey: view.pr.key, threadKey: view.thread.key }),
+        onSelect: () => openPanel({ prKey: view.pr.key, subject: { kind: 'thread', threadKey: view.thread.key } }),
       },
     ],
     [

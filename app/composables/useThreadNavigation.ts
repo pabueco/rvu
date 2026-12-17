@@ -1,10 +1,10 @@
-import { isUnread } from '@core/actions/run'
 import type { ThreadView } from '@core/domain/threadView'
 import { draftThreadKey } from '@core/drafts/drafts'
 import { nextMatching, nextNeedingYou, nextUnsettled, stepItem, threadKeyOf } from '@core/views/navigation'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { groupCollapseKey, visibleItems, type GroupNode } from '@core/views/threadGroups'
 import { useActionRuns } from './useActionRuns'
+import { useRunPanel } from './useRunPanel'
 import { useCollapsed } from './useCollapsed'
 import { useConversationSince } from './useConversationSince'
 import { useDrafts } from './useDrafts'
@@ -54,7 +54,8 @@ export function useThreadNavigation() {
   const { setFolderFilter } = usePreferences()
   const { isCollapsed } = useCollapsed()
   const { writtenDrafts, draftTree, openDraft } = useDrafts()
-  const { folderEntryList, folderEntryTree, selectedRunId } = useActionRuns()
+  const { hasNews } = useActionRuns()
+  const { folderRunList, folderRunTree, selectedRunId } = useRunPanel()
   // On a PR page, the threads the starting point leaves listed, and below its line those it leaves quiet.
   const { groups, belowLine } = useConversationSince()
 
@@ -79,11 +80,8 @@ export function useThreadNavigation() {
     return [...keys].flatMap(key => findThread(key) ?? [])
   })
 
-  /** The Actions folder's runs. Its reviews are links to their PRs, which stepping would leave the folder for. */
-  const visibleRuns = computed(() => {
-    const entries = folderEntryTree.value ? shownOf(folderEntryTree.value) : folderEntryList.value
-    return entries.flatMap(entry => (entry.kind === 'run' ? [entry.run] : []))
-  })
+  /** The Actions folder's runs. */
+  const visibleRuns = computed(() => (folderRunTree.value ? shownOf(folderRunTree.value) : folderRunList.value))
 
   function open(view: ThreadView | null) {
     if (!view) return
@@ -125,7 +123,7 @@ export function useThreadNavigation() {
     // Picked first: once settled, the thread may have left the list.
     const next = isOpen ? nextUnsettled(visibleThreads.value, view.thread.key) : null
     await settle()
-    // Not if the viewer moved on while it was being saved.
+    // Not if the user moved on while it was being saved.
     if (next && selectedThreadKey.value === view.thread.key) open(next)
   }
 
@@ -184,7 +182,7 @@ export function useThreadNavigation() {
       if (next) selectedRunId.value = next.id
     },
     nextUnreadRun: () => {
-      const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, isUnread)
+      const next = nextMatching(visibleRuns.value, run => run.id, selectedRunId.value, hasNews)
       if (next) selectedRunId.value = next.id
     },
     requestReplyFocus,

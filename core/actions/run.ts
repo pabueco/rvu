@@ -1,5 +1,9 @@
+import type { RunAgent } from '../agents/agent'
+import type { CodeVersion } from '../agents/references'
+import type { Report } from '../agents/reports'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
-import type { Action } from './action'
+import type { ActionMode } from './action'
+import type { ItemRef } from './items'
 
 export type RunEnd =
   | { status: 'succeeded'; at: string }
@@ -9,19 +13,26 @@ export type RunEnd =
   /** The app quit or crashed while it ran, so how it ended is unknown. */
   | { status: 'interrupted'; at: string }
 
-export type RunStatus = 'running' | RunEnd['status']
-
 /** One execution of an action on one PR. */
 export interface ActionRun {
   id: string
   actionId: string
   /** As it was when it ran, like the command and mode. */
   actionName: string
+  /** What was run: for a prompt, the agent's command. */
   command: string
-  mode: Action['mode']
+  mode: ActionMode
   prKey: string
   /** For history once the PR is no longer cached. */
   prTitle: string
+  /** Where it ran. Null when unknown, as while rvu's copy of the PR is prepared for it. */
+  folder: string | null
+  /** For a prompt. */
+  agent: RunAgent | null
+  note: string
+  items: ItemRef[]
+  /** What a prompt in the background reads. Null where the code can change as it runs. */
+  code: CodeVersion | null
   startedAt: string
   /** Null while running. */
   end: RunEnd | null
@@ -40,46 +51,50 @@ export interface RunExit {
 export interface LiveRun extends RunExit {
   runId: string
   running: boolean
+  /** The last state code the program printed, if any. */
+  state: string | null
 }
 
 export const MAX_RUNS = 200
 
-export function startRun(
-  action: Pick<Action, 'id' | 'name' | 'command' | 'mode'>,
-  pr: { key: string; title: string },
-  id: string,
-  at: string,
-): ActionRun {
-  return {
-    id,
-    actionId: action.id,
-    actionName: action.name,
-    command: action.command,
-    mode: action.mode,
-    prKey: pr.key,
-    prTitle: pr.title,
-    startedAt: at,
-    end: null,
-    readAt: null,
-    dismissed: false,
-  }
+/** What the user starts an action with. */
+export interface StartOptions {
+  note?: string
+  /** Without any, the ones ticked by themselves. */
+  items?: ItemRef[]
+  /** Starts another even while one is going. */
+  fresh?: boolean
+  /** Starts there, wherever the PR is checked out. */
+  folder?: string
+}
+
+/** What a run starts from: all of it but what happens as it goes. */
+export type NewRun = Omit<ActionRun, 'id' | 'startedAt' | 'end' | 'readAt' | 'dismissed'>
+
+export function startRun(run: NewRun, id: string, at: string): ActionRun {
+  return { ...run, id, startedAt: at, end: null, readAt: null, dismissed: false }
 }
 
 export const isRunning = (run: ActionRun) => run.end === null
 
-export const runStatus = (run: ActionRun): RunStatus => run.end?.status ?? 'running'
-
 export const isUnread = (run: ActionRun) => run.end !== null && run.readAt === null
 
-/** What an exit means. A run the viewer cancelled ended because they asked, whatever its code. */
+/** Ctrl+C in the terminal: a shell's code for it, or the signal itself when the program didn't catch it. */
+const wasInterrupted = (exit: RunExit) => exit.exitCode === 130 || Boolean(exit.signal?.startsWith('Interrupt'))
+
+/** What an exit means. A run the user cancelled ended because they asked, whatever its code. */
 export function outcomeOf(exit: RunExit, cancelled: boolean, at: string): RunEnd {
-  if (cancelled) return { status: 'cancelled', at }
+  if (cancelled || wasInterrupted(exit)) return { status: 'cancelled', at }
   if (exit.exitCode === 0) return { status: 'succeeded', at }
   return { status: 'failed', at, exitCode: exit.exitCode, error: null }
 }
 
+/** A prompt in the background that succeeded without a report: nobody reads what it prints, so it has said nothing. */
+export const endedSilently = (run: ActionRun, report: Report | null): boolean =>
+  run.agent !== null && run.mode === 'background' && run.end?.status === 'succeeded' && report === null
+
 /**
- * Ends a run. It's news unless the viewer watched it end, cancelled it, or it was
+ * Ends a run. It's news unless the user watched it end, cancelled it, or it was
  * cut off by quitting, none of which they'd need telling about.
  */
 export function endRun(run: ActionRun, end: RunEnd, watched: boolean): ActionRun {
@@ -87,27 +102,37 @@ export function endRun(run: ActionRun, end: RunEnd, watched: boolean): ActionRun
   return { ...run, end, readAt: known ? end.at : null }
 }
 
-export const failedToStart = (run: ActionRun, error: string, at: string, watched: boolean): ActionRun =>
-  endRun(run, { status: 'failed', at, exitCode: null, error }, watched)
+/** It never had a process, so there's no session of it to continue. */
+export const endUnstarted = (run: ActionRun, end: RunEnd, watched: boolean): ActionRun =>
+  endRun({ ...run, agent: run.agent && { ...run.agent, sessionId: null } }, end, watched)
+
+function endTitle(name: string, end: Extract<RunEnd, { status: 'succeeded' | 'failed' }>): string {
+  if (end.status === 'succeeded') return `✓ ${name}`
+  return `✗ ${name} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`
+}
 
 /**
- * What to say when a run ends, or null when there's nothing to say: the viewer
+ * What to say when a run ends, or null when there's nothing to say: the user
  * cancelled it, it's still going, or Settings asks for quiet. Each gets its own,
- * because each answers something the viewer started.
+ * because each answers something the user started. It opens the run's report if it has one.
  */
 export function runNotification(
   run: ActionRun,
+  report: Report | null,
   prNumber: number,
   runs: NotificationSettings['runs'],
 ): NotificationContent | null {
   const end = run.end
   if (!end || end.status === 'cancelled' || end.status === 'interrupted') return null
   if (runs === 'never' || (runs === 'failures' && end.status === 'succeeded')) return null
-  const title =
-    end.status === 'succeeded'
-      ? `✓ ${run.actionName}`
-      : `✗ ${run.actionName} failed${end.exitCode === null ? '' : ` (exit ${end.exitCode})`}`
-  return { title, body: `#${prNumber} ${run.prTitle}`, target: { kind: 'run', runId: run.id } }
+
+  return {
+    title: endedSilently(run, report) ? `${run.actionName} ended without a report` : endTitle(run.actionName, end),
+    body: `#${prNumber} ${run.prTitle}`,
+    target: report
+      ? { kind: 'agent', prKey: report.prKey, entry: { kind: 'report', key: report.key } }
+      : { kind: 'run', runId: run.id },
+  }
 }
 
 /**

@@ -26,7 +26,7 @@ export function parseWorktrees(output: string, ownRoot: string | null): Worktree
   return worktrees
 }
 
-const isUnder = (path: string, root: string | null) => root !== null && path.startsWith(`${root}/`)
+export const isUnder = (path: string, root: string | null) => root !== null && path.startsWith(`${root}/`)
 
 function toWorktree(fields: string[], isMain: boolean): Worktree | null {
   // A flag such as `prunable` may come with a reason after it.

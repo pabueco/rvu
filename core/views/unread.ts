@@ -1,28 +1,27 @@
-import { isUnread, type ActionRun } from '../actions/run'
-import { isReviewUnread, type Review } from '../agents/review'
+import type { ActionRun } from '../actions/run'
+import { hasNews } from '../actions/runState'
 import type { FolderId } from './folders'
 
 /** Where an unread dot shows outside the lists themselves. */
 export interface UnreadMarks {
   folders: ReadonlySet<FolderId>
   /**
-   * PRs with an unread run or review, for their sidebar rows. Unread threads don't count: rows
-   * already show what needs the viewer, and other PRs' threads would only be noise.
+   * PRs with a run that's news, wherever a row shows one. Unread threads don't count: rows
+   * already show what needs the user, and other PRs' threads would only be noise.
    */
   prs: ReadonlySet<string>
 }
 
-/** Waiting and Drafts get no dot: nothing in them is news. */
+/** `news` has the running sessions with news. Waiting and Drafts get no dot: nothing in them is news. */
 export function unreadMarks(
   inbox: readonly { unread: boolean }[],
   runs: readonly ActionRun[],
-  reviews: readonly Review[],
+  news: ReadonlySet<string>,
 ): UnreadMarks {
   const folders = new Set<FolderId>()
   if (inbox.some(thread => thread.unread)) folders.add('inbox')
 
-  const unread = [...runs.filter(isUnread), ...reviews.filter(isReviewUnread)]
-  const prs = new Set(unread.map(({ prKey }) => prKey))
+  const prs = new Set(runs.filter(run => hasNews(run, news)).map(({ prKey }) => prKey))
   if (prs.size) folders.add('actions')
   return { folders, prs }
 }

@@ -21,6 +21,7 @@ const props = defineProps<{
 }>()
 defineEmits<{ toggle: [] }>()
 const { viewer, openStack } = useWorkspace()
+const { unread } = useActionRuns()
 const now = useNow()
 
 const lead = computed(() => props.stack.buckets[0] ?? null)
@@ -32,6 +33,10 @@ const about = computed(() => {
     (part): part is string => !!part,
   )
 })
+/** Open, its PRs' own rows show theirs. */
+const hidesUnreadRun = computed(
+  () => !props.open && props.stack.members.some(member => unread.value.prs.has(member.pr.key)),
+)
 const statusClass = computed(() => progressLabelClass(props.stack.tone))
 const iconClass = computed(() => stackIconClass(props.stack.tone))
 const since = computed(() => (props.time === 'waiting' ? stackWaitingSince(props.stack) : props.stack.updatedAt))
@@ -67,13 +72,16 @@ useScrollIntoView(root, () => props.current)
     <UIcon name="i-lucide-layers" class="size-3.5" :class="[iconClass, ROW_GLYPH]" />
 
     <span class="min-w-0">
-      <button
-        type="button"
-        class="block max-w-full cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
-        @click.stop="openStack(stack.key)"
-      >
-        <span>{{ stack.title }}</span>
-      </button>
+      <span class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class="min-w-0 cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
+          @click.stop="openStack(stack.key)"
+        >
+          <span>{{ stack.title }}</span>
+        </button>
+        <UnreadDot v-if="hidesUnreadRun" />
+      </span>
       <span class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
         <template v-for="(part, i) in about" :key="i">
           <span v-if="i" class="shrink-0">·</span>

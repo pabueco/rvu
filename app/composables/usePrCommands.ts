@@ -10,6 +10,7 @@ import { withLabels, withoutPendingReview, withPrState, withReviewRequests, with
 import { pendingFileComments, type FileComment } from '@core/views/fileComments'
 import { nowIso } from '~/lib/time'
 import { openExternal } from '~/platform/tauri'
+import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useCopy } from './useCopy'
 import { useDrafts } from './useDrafts'
@@ -66,6 +67,13 @@ const canOpenInEditor = computed(() => Boolean(editorTarget.value && checkouts.v
 /** Where the PR on screen is checked out, as last read. */
 const worktree = computed(() => (currentPr.value ? useWorktrees().of(currentPr.value) : null))
 
+/** Open and not checked out. Before the repo's worktrees are read nobody knows, so it isn't offered yet. */
+const canCheckOut = computed(() => {
+  const pr = currentPr.value
+  if (!pr || pr.status !== 'open' || !checkouts.value[pr.repo]) return false
+  return useWorktrees().worktrees.value[pr.repo] !== undefined && !worktree.value
+})
+
 const isMine = computed(() => Boolean(currentPr.value && viewer.value && isAuthor(currentPr.value, viewer.value)))
 
 const titleRequests = ref(0)
@@ -108,6 +116,7 @@ export function usePrCommands() {
   const toast = useToast()
   const attempt = useAttempt()
   const editor = useEditor()
+  const { confirm } = useAppDialogs()
 
   function copyPath({ withLines }: { withLines: boolean }) {
     const location = shownLocation.value
@@ -168,9 +177,19 @@ export function usePrCommands() {
     await openThread(view, comment.id)
   }
 
-  function discardPendingReview() {
+  async function discardPendingReview() {
     const pr = currentPr.value
     if (!pr || !pendingReview.value) return
+
+    const count = pendingComments.value.length
+    const comments = count === 1 ? 'comment is' : `${count} comments are`
+    const discards = await confirm({
+      title: 'Discard your pending review?',
+      description: `Its ${comments} deleted from GitHub. This can’t be undone.`,
+      confirm: 'Discard',
+      color: 'error',
+    })
+    if (!discards) return
 
     void sendChange({
       prKey: pr.key,
@@ -320,10 +339,11 @@ export function usePrCommands() {
     pendingComments,
     startReview,
     openComment,
-    discardPendingReview,
+    discardPendingReview: () => void discardPendingReview(),
     openInEditor: () => void openInEditor(),
     openFileOnGitHub: () => void openFileOnGitHub(),
     worktree,
+    canCheckOut,
     openWorktree: () => void openWorktree(),
     copyPath: () => copyPath({ withLines: true }),
     copyPlainPath: () => copyPath({ withLines: false }),

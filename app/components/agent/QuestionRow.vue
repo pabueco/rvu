@@ -1,35 +1,41 @@
 <script setup lang="ts">
+import type { Conversation } from '@core/agents/conversation'
 import { shortAgo } from '@core/domain/preview'
-import type { QuestionRow } from '@core/views/questionList'
+import { questionRow } from '@core/views/agentList'
 
-/** One question in Agent › Questions: what was asked first, and what about. */
-const props = defineProps<{ row: QuestionRow; selected: boolean }>()
+/** One question about a comment or lines: what was asked first, and what about. */
+const props = defineProps<{ conversation: Conversation; selected: boolean }>()
 
+const { findThread } = useWorkspace()
 const now = useNow()
 
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.selected)
 
-const ago = computed(() => shortAgo(props.row.at, now.value))
+const row = computed(() => questionRow(props.conversation, findThread))
+const ago = computed(() => shortAgo(row.value.at, now.value))
 </script>
 
 <template>
   <button
     ref="root"
     type="button"
-    class="block w-full rounded-md px-2.5 py-1.5 text-left text-sm transition-colors"
+    class="flex w-full gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors"
     :class="selected ? 'list-item-selected' : 'hover:bg-elevated/50'"
     :aria-current="selected ? 'true' : undefined"
   >
-    <span class="flex items-start gap-1.5">
-      <UnreadDot v-if="row.unread" class="mt-1.75" />
+    <!-- Where a report has its chevron, so their titles line up. -->
+    <span class="flex h-5 w-3.5 shrink-0 items-center justify-center">
+      <UnreadDot v-if="row.unread" />
+    </span>
+    <span class="min-w-0 flex-1">
       <span class="line-clamp-2" :class="row.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'">
         {{ row.question }}
       </span>
-    </span>
-    <span class="mt-0.5 flex items-center gap-2 text-muted">
-      <span class="flex-1 truncate">{{ row.about }}</span>
-      <time :datetime="row.at" class="shrink-0 tabular-nums">{{ ago }}</time>
+      <span class="mt-0.5 flex items-center gap-2 text-muted">
+        <span class="flex-1 truncate">{{ row.about }}</span>
+        <time :datetime="row.at" class="shrink-0 tabular-nums">{{ ago }}</time>
+      </span>
     </span>
   </button>
 </template>

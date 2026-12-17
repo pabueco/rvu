@@ -3,12 +3,14 @@
 import { useToast } from '#imports'
 import { afterEach, vi } from 'vitest'
 import type { Action } from '@core/actions/action'
-import type { Agent } from '@core/agents/agent'
+import type { Agent, RunAgent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
-import type { DismissReason, Finding, FindingSection } from '@core/agents/findings'
-import type { Review, ThreadVerdict } from '@core/agents/review'
-import type { ReviewType } from '@core/agents/reviewType'
-import { isUnread, runStatus, type RunStatus } from '@core/actions/run'
+import type { CodeVersion } from '@core/agents/references'
+import type { Item, ItemAnswer, Report } from '@core/agents/reports'
+import type { ItemRef } from '@core/actions/items'
+import type { StartOptions } from '@core/actions/run'
+import { runStatus, type RunStatus } from '@core/actions/runState'
+import type { AgentSelection } from '@core/domain/agentSelection'
 import type { NotificationSettings } from '@core/domain/notifications'
 import { editKey, editTargetOf, isNewComment, newDescriptionTarget, type DraftStatus } from '@core/drafts/drafts'
 import {
@@ -26,29 +28,25 @@ import type { StartingPointChoice } from '@core/domain/startingPoint'
 import type { ThreadState } from '@core/domain/threadState'
 import type { SyncProgress } from '@core/sync/engine'
 import type { RepoSuggestion } from '@core/sync/interfaces'
+import { visibleRows } from '@core/views/agentList'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { entryKey } from '@core/views/runList'
-import type { CommentFilter, CommentMenu } from '@core/views/diffComments'
-import { sessionCommand } from '@core/agents/variables'
+import type { CommentFilter, CommentMenu, PathCount } from '@core/views/diffComments'
 import { filesOf } from '@core/views/fileTree'
-import { partOrder, type PartGroup } from '@core/views/partList'
-import type { AgentSegment, PrTab, StackTab } from '@core/views/selection'
+import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, effectScope } from 'vue'
+import { defineComponent, effectScope, watch } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
 import type { DocumentContent } from '~/composables/useDocuments'
-import type FindingListComponent from '~/components/agent/FindingList.vue'
-import type NoReviewComponent from '~/components/agent/NoReview.vue'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
-import type FindingComponent from '~/components/agent/Finding.vue'
-import type PartComponent from '~/components/agent/Part.vue'
+import type ItemComponent from '~/components/agent/Item.vue'
+import type ReportComponent from '~/components/agent/Report.vue'
 import type QuestionDetailComponent from '~/components/agent/QuestionDetail.vue'
-import { createWorld, setWorld, type World } from './world'
+import { addSettingToDb, createWorld, setWorld, type World } from './world'
 
 /** The bounds the size settings are held to. */
 export const SIZE_BOUNDS = { UI_ZOOM, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH }
@@ -174,9 +172,9 @@ export interface App {
   place(): { kind: string; id?: string; prKey?: string; threadKey: string | null }
   /** The message the open thread was opened at, such as an edit draft's. */
   openedMessage(): string | null
-  /** The PR the viewer navigated to and hasn't looked at yet, and its head then. */
+  /** The PR the user navigated to and hasn't looked at yet, and its head then. */
   arrivedAt(): { prKey: string; head: string | null } | null
-  /** Where the viewer's pick on the PR page says to start from. */
+  /** Where the user's pick on the PR page says to start from. */
   startingPoint(): StartingPointChoice
   pickStartingPoint(choice: StartingPointChoice): Promise<void>
   showTab(tab: PrTab): Promise<void>
@@ -198,10 +196,8 @@ export interface App {
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
   tabCounts(): { conversation: number | undefined; files: string | undefined }
-  /** The count beside the PR's Agent tab: findings to check and questions with an answer not yet seen. */
+  /** The count beside the PR's Agent tab: the items that need the user. */
   agentTabCount(): number | undefined
-  /** Whether the PR's Agent tab spins, as it does while a review is going. */
-  agentTabBusy(): boolean
   /** The pill before the starting point picker, offering the reference something came back since. Null while none shows. */
   pill(): { label: string; color: 'primary' | 'neutral' } | null
   /** Clicks the pill, which picks its reference. */
@@ -219,14 +215,14 @@ export interface App {
   needsCheckout(): boolean
   /** A badge after the stack's file's path in its diff: opens PR `o/r#<number>`'s Files tab at the file. */
   openFileIn(path: string, number: number): Promise<void>
-  /** The file in front of the viewer, which file keys act on, and whether it was seen. */
+  /** The file in front of the user, which file keys act on, and whether it was seen. */
   fileOnScreen(): { path: string; seen: SeenState | null } | null
   /** Ticks the file seen, or not. With `advance`, as from the diff, it goes on to the next unseen file. */
   toggleSeen(path: string, options?: { advance: boolean }): Promise<void>
   nextUnseen(): Promise<void>
   /** Which version the Files tab shows. */
   fileSource(): FileSource
-  setFileSource(source: 'remote' | 'local'): Promise<void>
+  setFileSource(source: FileSource): Promise<void>
   /** Where the repo is cloned on this machine, or null for nowhere. */
   setCheckout(repo: string, path: string | null): Promise<void>
   /** Picks the repo's checkout in the native folder picker, as the menus do. */
@@ -239,12 +235,18 @@ export interface App {
   commentMenu(): CommentMenu
   /** Picks an item of the Comments menu, or clears it with null. */
   setCommentFilter(filter: CommentFilter | null): Promise<void>
-  /** "Hide resolved threads" in the file list's view menu. */
+  /** "Hide resolved" in the file list's view menu. */
   setHideResolved(on: boolean): Promise<void>
   /** The keys of the threads the file's diff shows, in the version on screen. */
   fileThreads(path: string): string[]
   /** How many of the file's threads only Remote shows. */
   hiddenThreadCount(path: string): number
+  /** The items' cards in the file's diff, in order, by each item's own key. */
+  fileItems(path: string): { key: string; place: CommentPlace }[]
+  /** What the file's row counts of items, or null without any. */
+  itemCount(path: string): PathCount | null
+  /** The files an item's panel shows beside. */
+  itemPaths(number: number, itemKey: string): string[]
   /** The Comments menu's pick took no part on this PR. */
   commentFilterMisses(): boolean
   /** Whether the file's diff offers "+" and "Comment on file". */
@@ -260,7 +262,7 @@ export interface App {
   draftReview(threadKey: string): ReviewVerdict | null
   /** The labels of the thread's reply box's send buttons, Cmd+Enter's first. */
   replyActions(threadKey: string): [string, string | null]
-  /** Sends the draft now, as a comment or into the viewer's review. Says whether sending started. */
+  /** Sends the draft now, as a comment or into the user's review. Says whether sending started. */
   send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Holds the draft for the PR's next push. */
   queueForPush(threadKey: string): Promise<void>
@@ -295,7 +297,7 @@ export interface App {
   startComment(path: string, place: CommentPlace): Promise<string>
   /** Types into a new comment's box. Nothing waits, as with `type`. */
   typeComment(key: string, text: string): void
-  /** Sends a new comment on its own, or into the viewer's review. Says whether sending started. */
+  /** Sends a new comment on its own, or into the user's review. Says whether sending started. */
   sendComment(key: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Clicks a draft in the Drafts folder. */
   openDraft(key: string): Promise<void>
@@ -306,44 +308,69 @@ export interface App {
   // Runs
   /** The person's actions, as they define them in Settings. */
   defineActions(actions: Action[]): Promise<void>
-  /** Picks the action on PR `o/r#<number>`. */
-  runAction(actionId: string, number: number): Promise<void>
+  /** What PR `o/r#<number>`'s Run menu lists, with which are going and why one can't run. */
+  actionsOn(number: number): { name: string; going: boolean; problem: string | null }[]
+  /** Picks the action on PR `o/r#<number>`, with the note and the items. Waits until it started or asks something. */
+  runAction(actionId: string, number: number, options?: StartOptions): Promise<void>
+  /** The question the app asks with a few ways to go on, as how to check a PR out or where to run. */
+  choiceQuestion(): { title: string; description: string; choices: string[] } | null
+  /** Picks one of them by name. Null closes the dialog. */
+  choose(label: string | null): Promise<void>
+  /** Checks PR `o/r#<number>` out from its header, where nothing waits for it. */
+  checkOut(name: string, number: number): Promise<void>
   /** Every run in the history, newest first, with where it stands and, for one that couldn't start, why. */
   runs(): {
     id: string
     actionId: string
+    name: string
     status: RunStatus
     error: string | null
     unread: boolean
     dismissed: boolean
+    folder: string | null
+    agent: RunAgent | null
+    note: string
+    items: ItemRef[]
+    code: CodeVersion | null
   }[]
   runAgain(runId: string): Promise<void>
+  /** Whether the run's card and header offer Run again. */
+  canRunAgain(runId: string): boolean
+  /** What an ended run's card and header offer for its session: "Continue in terminal", "Show session", or null. */
+  runSession(runId: string): string | null
+  /** Picks it. */
+  continueRun(runId: string): Promise<void>
+  /** Copy session command in an ended run's menu. */
+  copyRunSessionCommand(runId: string): Promise<void>
   /** Asks the run to stop. */
   cancelRun(runId: string): Promise<void>
   dismissRun(runId: string): Promise<void>
   /** "Clear finished" in the PR's run panel. */
   clearFinished(number: number): Promise<void>
   markRunRead(runId: string): Promise<void>
-  /** The sidebar's Actions row: spinning while a run or review is going, with a dot while one is unread. */
+  markRunUnread(runId: string): Promise<void>
+  /** Open report, on the run's card or header. False while neither offers it. */
+  openReportOf(runId: string): Promise<boolean>
+  /** Whether the run panel is on screen for the PR on screen. */
+  runPanelShown(): boolean
+  /** The runs it lists for the PR on screen, newest first, and the one whose terminal it shows. */
+  runPanel(): { runs: string[]; shown: string | null }
+  /** The button in the PR's bar, or `Mod+J`: opens the panel, also with no runs. */
+  openRunPanel(): Promise<void>
+  /** The panel's hide button. */
+  closeRunPanel(): Promise<void>
+  /** The sidebar's Actions row: spinning while a run is at work, with a dot while one has news. */
   actionsRow(): { busy: boolean; unread: boolean }
-  /** What the Actions folder lists, newest first, as `run:<id>` and `review:<id>`. */
-  actionsFolder(): string[]
-  /** Clicks a review in the Actions folder. */
-  openFolderReview(reviewId: string): Promise<void>
   // Agents
   /** The person's agents, as Settings defines them, and the one questions use. */
-  defineAgents(agents: Agent[], questionAgentId?: string): Promise<void>
+  defineAgents(agents: Agent[], defaultAgentId?: string): Promise<void>
   /**
-   * Ask agent on a thread, a finding, a part of the map Breakdown shows, or lines of the new side, of PR
-   * `o/r#<number>`. Gives the conversation's id.
+   * Ask agent on a thread, an item of a report, or lines of the new side, of PR `o/r#<number>`. Gives the
+   * conversation's id.
    */
   askAgent(
     number: number,
-    subject:
-      | { threadKey: string }
-      | { findingKey: string }
-      | { partId: string }
-      | { path: string; start: number; end: number },
+    subject: { threadKey: string } | { itemKey: string } | { path: string; start: number; end: number },
     question: string,
   ): Promise<string>
   /** Ask agent in a new comment's box, with the text it holds. Gives the conversation's id. */
@@ -351,108 +378,63 @@ export interface App {
   /** What the agent's side panel shows, or null when it's closed. */
   agentPanel(): AgentPanel | null
   /**
-   * Opens the agent's panel beside the thread, mounted as the thread's pane mounts it. Unmounting it
-   * is what that pane does once another thread shows, as the panel shows only beside its own.
+   * Opens the agent's panel on a thread or an item, mounted as the pane beside it mounts it. Unmounting it
+   * is what that pane does once something else shows, as the panel shows only beside its own.
    */
-  openAgentPanel(threadKey: string): Promise<VueWrapper>
+  openAgentPanel(about: { threadKey: string } | { number: number; itemKey: string }): Promise<VueWrapper>
   /**
-   * Mounts what the Agent tab's detail pane shows for the selection: the finding, the part or the question, by
-   * the segment. Null when nothing is selected. Unmounting it is the pane going away.
+   * Mounts what the Agent tab's detail pane shows for the selection: the report, the item or the question. Null
+   * when nothing is selected. Unmounting it is the pane going away.
    */
   showAgentDetail(): Promise<VueWrapper | null>
   /** Sends the next message of a question. */
   askAgain(conversationId: string, question: string): Promise<void>
   /** PR `o/r#<number>`'s questions, with their messages. */
   questions(number: number): Conversation[]
-  /** The questions Agent › Questions lists for the open PR, by id. */
-  questionList(): string[]
+  /** The rows of the open PR's Agent tab, in the list's order: the keys of reports and items, and the ids of questions. */
+  agentList(): string[]
+  /** The key or id of the row selected there. Null while the tab isn't on screen. */
+  agentSelection(): string | null
+  /** Clicks a row of the Agent tab. */
+  selectOnAgentTab(entry: AgentSelection): Promise<void>
+  /** Clicks the chevron of a report's heading on the open PR, which folds or opens it. */
+  toggleReport(key: string): Promise<void>
   stopQuestion(conversationId: string, turnId: string): Promise<void>
   tryAgainQuestion(conversationId: string, turnId: string): Promise<void>
   /** Why Ask agent can't be used on PR `o/r#<number>`, or null when it can. */
   askBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
-  /** The question selected in Agent › Questions. */
-  selectedQuestion(): string | null
-  /** The key of the finding selected in Agent › Findings. */
-  selectedFinding(): string | null
   /** An answer's Use in a reply, on a question about a thread. */
   useInReply(conversationId: string, turnId: string): Promise<void>
   /** An answer's Use in a comment, on a question about lines. */
   useInComment(conversationId: string, turnId: string): Promise<void>
   /** Delete in a question's ⋯ menu. */
   deleteQuestion(conversationId: string): Promise<void>
-  /** The command Copy session command copies, or null when the question has none to offer. */
-  sessionCommandOf(conversationId: string): string | null
   /** Copy session command. */
   copySessionCommand(conversationId: string): Promise<void>
   /** The session actions a question's ⋯ menu offers, by label. */
   sessionActions(conversationId: string): string[]
-  /** Picks one of them. */
+  /** Picks one of a question's. */
   runSessionAction(conversationId: string, label: string): Promise<void>
-  /** Settings › Agents › Open a session in a terminal. */
-  setTerminalCommand(command: string): Promise<void>
-  /** What Show output shows for a message whose run ended without an answer. */
-  questionOutput(conversationId: string, turnId: string): Promise<string>
-  /** The person's review types, as Settings defines them. */
-  defineReviewTypes(types: ReviewType[]): Promise<void>
-  /**
-   * Run review on PR `o/r#<number>`, with that type. Returns once the review started, or while its run is
-   * still being prepared. Rejects when it couldn't start, which the app shows as a toast.
-   */
-  runReview(number: number, typeId: string): Promise<void>
-  /** Why Run review can't be used on PR `o/r#<number>`, or null when it can. */
-  reviewBlocker(number: number): { message: string; fix: 'checkout' | 'agents' } | null
-  /** PR `o/r#<number>`'s reviews, in the order they started. */
-  reviews(number: number): Review[]
-  /** PR `o/r#<number>`'s findings, in the order they were reported. */
-  findings(number: number): Finding[]
-  /** Stop on the review line of PR `o/r#<number>`. */
-  stopReview(number: number): Promise<void>
-  /** Try again on a review that ended without finishing. */
-  tryAgainReview(reviewId: string): Promise<void>
-  /** The review being prepared or running on PR `o/r#<number>`, or null. */
-  reviewing(number: number): { typeName: string; review: Review | null } | null
-  /** "Code changed since the review" on a finding of PR `o/r#<number>`: who pushed which head, or null. */
-  findingChange(number: number, key: string): Promise<{ by: string | null; head: string; at: string } | null>
-  /** Agree on a finding of PR `o/r#<number>`, or undoing it when it's agreed, as A does. */
-  agreeFinding(number: number, key: string): Promise<void>
-  /** Comment on the PR, or Reply in a bot's thread, on a finding. */
-  commentOnFinding(number: number, key: string): Promise<void>
-  /** Dismiss on a finding, then a reason and a note. */
-  dismissFinding(number: number, key: string, reason: DismissReason, note: string): Promise<void>
-  /** Undo on a decided finding. */
-  undoFinding(number: number, key: string): Promise<void>
-  /** Continue in terminal on a finding of the viewer's own PR. */
-  continueFindingInTerminal(number: number, key: string): Promise<void>
-  /** Copy for agent on a finding, from its footer or its ⋯. */
-  copyFindingForAgent(number: number, key: string): Promise<void>
-  /** Copy agreed findings for agent, in the review line's ⋯. */
-  copyAgreedFindings(number: number): Promise<void>
-  /** Whether the comment or reply agreeing started is still a draft. */
-  findingDrafted(number: number, key: string): boolean
-  /** Clicks a section's header in Agent › Findings of PR `o/r#<number>`, which folds or opens it. */
-  toggleFindingSection(number: number, section: FindingSection): Promise<void>
-  /** Whether a section of PR `o/r#<number>`'s findings is folded. */
-  findingSectionFolded(number: number, section: FindingSection): boolean
-  /** A bot thread's newest verdict, from the reviews of PR `o/r#<number>`. */
-  latestVerdict(number: number, threadKey: string): { verdict: ThreadVerdict; review: Review } | null
-  /** Use in a reply on a bot thread's verdict, in the agent's side panel. */
-  useVerdictInReply(number: number, threadKey: string): Promise<void>
-  /** Whether Agent › Findings of the PR open shows its empty state, "No review yet". */
-  findingsShowNoReview(): Promise<boolean>
-  /** The ids of PR `o/r#<number>`'s newest map, as Agent › Breakdown lists them, leaving out folded groups. */
-  shownParts(number: number): string[]
-  /** The id of the part selected in Agent › Breakdown. */
-  selectedPart(): string | null
-  /** Clicks a group's header in Agent › Breakdown of PR `o/r#<number>`, which folds or opens it. */
-  togglePartGroup(number: number, group: PartGroup): Promise<void>
-  /** Whether a group of PR `o/r#<number>`'s parts is folded. */
-  partGroupFolded(number: number, group: PartGroup): boolean
-  /** The keys of the findings a part of the map shown lists, with PR `o/r#<number>` open. */
-  partFindings(number: number, partId: string): string[]
-  /** The segment the Agent tab shows. */
-  agentSegment(): AgentSegment
-  /** Picks a segment of the Agent tab. */
-  showAgentSegment(segment: AgentSegment): Promise<void>
+  /** What agents reported on PR `o/r#<number>`, in the order they started it. */
+  reports(number: number): Report[]
+  /** The items of those reports. */
+  items(number: number): Item[]
+  /** The user answers the item, with a note if there's one. */
+  answerItem(number: number, key: string, kind: ItemAnswer['kind'], note?: string): Promise<void>
+  /** Comment on the PR, or Open your draft once there's one. */
+  commentOnItem(number: number, key: string): Promise<void>
+  /** Why "Comment on the PR" is disabled on the item, or null. */
+  commentBlocker(number: number, key: string): string | null
+  /** The unsent comment or reply drafted from the item, by its draft's key. */
+  itemDraft(number: number, key: string): string | null
+  /** Whether an item says "Code changed since the report". */
+  itemChanged(number: number, key: string): Promise<boolean>
+  /** What a report offers for its session: "Continue in terminal", "Show session", or null. */
+  reportSession(number: number, key: string): string | null
+  /** Picks it. */
+  openReportSession(number: number, key: string): Promise<void>
+  /** Delete in a report's ⋯ menu, and yes to the question it asks. */
+  deleteReport(number: number, key: string): Promise<void>
   /** The new comments started on a file of PR `o/r#<number>`, oldest first, with the head each was written on. */
   newComments(number: number, path: string): { place: CommentPlace; body: string; commit: string }[]
   // PR commands
@@ -471,6 +453,10 @@ export interface App {
     canReview: boolean
     reviewRequested: boolean
     canOpenInEditor: boolean
+    /** Whether it offers Check out. */
+    canCheckOut: boolean
+    /** The folder it says the PR is checked out in. */
+    worktree: string | null
   }
   /** The PR whose description editor was asked to open and hasn't yet, or null. */
   descriptionEditRequest(): string | null
@@ -492,7 +478,7 @@ export interface App {
   repoLabels(repo: string): string[]
   /** Saves the PR's title, as the header's title field does. */
   setTitle(number: number, title: string): Promise<void>
-  /** Picks or takes back the viewer's reaction on a message of the thread, as its reaction picker or chips do. */
+  /** Picks or takes back the user's reaction on a message of the thread, as its reaction picker or chips do. */
   react(threadKey: string, messageId: string, content: ReactionContent): Promise<void>
   /** The message's reactions as shown. */
   reactions(threadKey: string, messageId: string): { content: ReactionContent; count: number; mine: boolean }[]
@@ -502,11 +488,13 @@ export interface App {
   deleteMessage(threadKey: string, messageId: string): Promise<void>
   /** "Review" in the PR header, with the verdict it was picked with. */
   startReview(number: number, verdict?: ReviewVerdict): Promise<void>
-  /** The ids of the comments in the viewer's pending review on the open PR, as shown. Empty when there is none. */
+  /** The ids of the comments in the user's pending review on the open PR, as shown. Empty when there is none. */
   pendingReviewComments(): string[]
   /** Clicks a pending review's comment. */
   openPendingComment(number: number, commentId: string): Promise<void>
   // Bulk changes
+  /** Whether the Overview or a stack page is selecting PRs. */
+  selectingPrs(): boolean
   /** Turns on selecting on the Overview and picks exactly these PRs. */
   bulkSelect(numbers: number[]): Promise<void>
   /** The numbers of the PRs picked. */
@@ -549,7 +537,7 @@ export interface App {
   // Moving between threads
   /** `j` and `k`: the next or previous thread of the list on screen. */
   stepThread(direction: 'next' | 'previous'): Promise<void>
-  /** The next thread that needs the viewer, in this list or else the inbox. */
+  /** The next thread that needs the user, in this list or else the inbox. */
   nextNeedingYou(): Promise<void>
   /** `j` and `k` in the Drafts folder. */
   stepDraft(direction: 'next' | 'previous'): Promise<void>
@@ -567,6 +555,10 @@ export interface App {
   stopRunsQuestion(): { running: number; reason: 'quit' | 'update' } | null
   /** Answers that dialog: its confirm button, or Cancel. Mirrors the dialog's update path only, where confirming doesn't wait for the install. */
   answerStopRuns(confirm: boolean): Promise<void>
+  /** The yes-or-no question the app asks, or null when none is up. */
+  confirmQuestion(): { title: string; description: string | null; details: string[] } | null
+  /** Answers it: its confirm button, or closing the dialog. */
+  answerConfirm(yes: boolean): Promise<void>
   // Worktrees
   /** The Worktrees page: each group's worktrees, with the PR of their branch and whether the app has that PR. */
   worktrees(): {
@@ -646,17 +638,6 @@ async function settle() {
   await nextMacrotask()
 }
 
-/**
- * Waits for a review to start, or for what's going to run out while its run is being prepared, which a
- * held prepare stretches out. Rejects when it couldn't start by then, as the app shows a toast.
- */
-async function untilStarted(starting: Promise<void>) {
-  // A held prepare's later failure is no scenario's concern.
-  starting.catch(() => {})
-  await Promise.race([starting, settle()])
-  await settle()
-}
-
 // The app's own timings, under the names the scenarios use.
 export {
   CLOSED_RETENTION_MS,
@@ -686,6 +667,9 @@ type ThreadNavigation = ReturnType<typeof import('~/composables/useThreadNavigat
 type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').useWorktreesPage>
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
+type AgentTab = ReturnType<typeof import('~/composables/useAgentTab').useAgentTab>
+type OpenOnAgentTab = typeof import('~/composables/agentSelection').openOnAgentTab
+type ItemActions = ReturnType<typeof import('~/composables/useItemActions').useItemActions>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type AgentPanel = import('~/composables/useAgentQuestions').AgentPanel
 type ReplyActionsOf = typeof import('~/components/detail/useReplyActions').useReplyActions
@@ -784,9 +768,8 @@ async function startApp() {
   const stackNames = (await import('~/composables/useStackNames')).useStackNames()
   ;(await import('~/composables/useMenuBar')).useMenuBar()
   const actionRuns = (await import('~/composables/useActionRuns')).useActionRuns()
+  const runPanel = (await import('~/composables/useRunPanel')).useRunPanel()
   const agentQuestions = (await import('~/composables/useAgentQuestions')).useAgentQuestions()
-  const agentReviews = (await import('~/composables/useAgentReviews')).useAgentReviews()
-  const agentRuns = (await import('~/composables/useAgentRuns')).useAgentRuns()
   const sessionActions = (await import('~/composables/useSessionActions')).useSessionActions()
   ;(await import('~/composables/useEditor')).useEditor()
   ;(await import('~/composables/useCodeDisplay')).useCodeDisplay()
@@ -798,29 +781,27 @@ async function startApp() {
   const documents = (await import('~/composables/useDocuments')).useDocuments()
   const documentComments = (await import('~/composables/useDocumentComments')).useDocumentComments()
   const commentWriting = (await import('~/composables/useCommentWriting')).useCommentWriting()
+  const prActions = (await import('~/composables/usePrActions')).usePrActions()
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
-  // Not started by the app on its own: the reviews start it.
-  const agentFindings = (await import('~/composables/useAgentFindings')).useAgentFindings()
-  // Started by Breakdown's list and the shortcuts, which a scenario doesn't mount.
-  const agentParts = (await import('~/composables/useAgentParts')).useAgentParts()
+  // Not started by the app on its own: the runs start it.
+  const reports = (await import('~/composables/useReports')).useReports()
   return {
     workspace,
     preferences,
     drafts,
     stackNames,
     actionRuns,
+    runPanel,
     agentQuestions,
-    agentReviews,
-    agentFindings,
-    agentParts,
-    agentRuns,
+    reports,
     sessionActions,
     checkoutChooser,
     documents,
     documentComments,
     commentWriting,
+    prActions,
   }
 }
 
@@ -845,6 +826,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   // A fresh module graph, so module-level state starts over as it does when the app opens.
   vi.resetModules()
   setWorld(world)
+  if (world.defaultActionsAdded) await addSettingToDb(world, 'defaultActionsAdded', true)
 
   // The window outlives the module graph, so every listener the app adds, at boot or later,
   // is taken off again on shutdown. Restoring the spy forgets what it recorded, so this runs once.
@@ -870,6 +852,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let worktreesPage: WorktreesPage
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
+  let agentTab: AgentTab
+  let itemActions: ItemActions
+  let openOnAgentTab: OpenOnAgentTab
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
   let onScreen: OnScreen
@@ -905,6 +890,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     worktreeActions = (await import('~/composables/useWorktreeActions')).useWorktreeActions()
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
+    agentTab = (await import('~/composables/useAgentTab')).useAgentTab()
+    openOnAgentTab = (await import('~/composables/agentSelection')).openOnAgentTab
+    itemActions = (await import('~/composables/useItemActions')).useItemActions()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
     if (options.updates) updatesHost = await mountUpdates()
     await settle()
@@ -920,16 +908,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     drafts,
     stackNames,
     actionRuns,
+    runPanel,
     agentQuestions,
-    agentReviews,
-    agentFindings,
-    agentParts,
-    agentRuns,
+    reports,
     sessionActions,
     checkoutChooser,
     documents,
     documentComments,
     commentWriting,
+    prActions,
   } = started
 
   const threadOf = (threadKey: string) => {
@@ -952,47 +939,59 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (!run) throw new Error(`No run ${runId}`)
     return run
   }
+  /** Once the app asks something that a start waits for. */
+  const asked = () =>
+    new Promise<void>(resolve => {
+      const stop = watch([dialogs.choiceRequest, dialogs.confirmRequest], requests => {
+        if (requests.every(request => request === null)) return
+        stop()
+        resolve()
+      })
+    })
+  const checkoutNamed = (name: string, pullRequest: PullRequest) => {
+    const checkout = prActions.checkoutsOn(pullRequest).find(one => one.action.name === name)
+    if (!checkout) throw new Error(`No checkout ${name}`)
+    return checkout
+  }
   const snapshotOf = (number: number) => {
     const found = workspace.snapshots.value.get(`o/r#${number}`)
     if (!found) throw new Error(`No PR ${number}`)
     return found
   }
-  const findingOf = (number: number, key: string) => {
-    const found = agentFindings.findingOf(snapshotOf(number).pr.key, key)
-    if (!found) throw new Error(`No finding ${key} on PR ${number}`)
+  const itemOf = (number: number, key: string) => {
+    const found = reports.itemOf(snapshotOf(number).pr.key, key)
+    if (!found) throw new Error(`No item ${key} on PR ${number}`)
     return found
   }
+  const reportOf = (number: number, key: string) => {
+    const found = reports.reportOf(snapshotOf(number).pr.key, key)
+    if (!found) throw new Error(`No report ${key} on PR ${number}`)
+    return found
+  }
+  const idOf = (entry: AgentSelection) => (entry.kind === 'question' ? entry.id : entry.key)
   /**
-   * Mounts what the Agent tab's detail pane shows for the segment and its selection. From this boot's module graph,
-   * as openAgentPanel's, and shallow: only whether it's on screen counts.
+   * Mounts what the Agent tab's detail pane shows. From this boot's module graph, as openAgentPanel's, and shallow:
+   * only whether it's on screen counts.
    */
   async function mountAgentDetail(): Promise<VueWrapper | null> {
-    const prKey = workspace.currentPr.value?.key
-    if (!prKey) return null
-
-    switch (preferences.agentSegment.value) {
-      case 'findings': {
-        const key = agentFindings.selectedKey.value
-        const finding = key ? agentFindings.findingOf(prKey, key) : null
-        if (!finding) return null
-        const component = (await import('~/components/agent/Finding.vue')) as { default: typeof FindingComponent }
-        return mount(component.default, { props: { finding }, shallow: true })
+    const shown = agentTab.selected.value
+    switch (shown?.kind) {
+      case 'report': {
+        const component = (await import('~/components/agent/Report.vue')) as { default: typeof ReportComponent }
+        return mount(component.default, { props: { report: shown.report }, shallow: true })
       }
-      case 'breakdown': {
-        const review = agentParts.shownMap.value
-        const part = review?.parts.find(({ id }) => id === agentParts.selectedPartId.value)
-        if (!review || !part) return null
-        const component = (await import('~/components/agent/Part.vue')) as { default: typeof PartComponent }
-        return mount(component.default, { props: { review, part }, shallow: true })
+      case 'item': {
+        const component = (await import('~/components/agent/Item.vue')) as { default: typeof ItemComponent }
+        return mount(component.default, { props: { item: shown.item }, shallow: true })
       }
-      case 'questions': {
-        const conversation = agentQuestions.selectedQuestion.value
-        if (!conversation) return null
+      case 'question': {
         const component = (await import('~/components/agent/QuestionDetail.vue')) as {
           default: typeof QuestionDetailComponent
         }
-        return mount(component.default, { props: { conversation }, shallow: true })
+        return mount(component.default, { props: { conversation: shown.conversation }, shallow: true })
       }
+      default:
+        return null
     }
   }
 
@@ -1005,16 +1004,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     await settle()
   }
 
-  /** What Ask agent is about. A part is one of the map Breakdown shows for the PR. */
   const askedSubject = (pullRequest: PullRequest, subject: Parameters<App['askAgent']>[1]): QuestionSubject => {
     if ('threadKey' in subject) return { kind: 'thread', threadKey: subject.threadKey }
-    if ('findingKey' in subject) return { kind: 'finding', findingKey: subject.findingKey }
-    if ('partId' in subject) {
-      const map = agentParts.mapReviewOf(pullRequest.key)
-      const part = map?.parts.find(({ id }) => id === subject.partId)
-      if (!map || !part) throw new Error(`No part ${subject.partId} on ${pullRequest.key}`)
-      return { kind: 'part', reviewId: map.id, partId: part.id, title: part.title }
-    }
+    if ('itemKey' in subject) return { kind: 'item', itemKey: subject.itemKey }
 
     const { path, start, end } = subject
     return {
@@ -1235,7 +1227,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     tabCounts: () => ({ conversation: tabCounts.conversation.value, files: tabCounts.files.value }),
     agentTabCount: () => tabCounts.agent.value,
-    agentTabBusy: () => tabCounts.agentBusy.value,
     pill: () => sincePill.pill.value,
     async takePill() {
       sincePill.take()
@@ -1300,6 +1291,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     fileThreads: path => files.threadsShownFor(path).map(t => t.key),
     hiddenThreadCount: path => files.hiddenThreadCount(path),
+    fileItems: path => files.itemsShownFor(path).map(({ item, place }) => ({ key: item.key, place })),
+    itemCount: path => files.itemCounts.value.get(path) ?? null,
+    itemPaths: (number, itemKey) => files.itemPaths(snapshotOf(number).pr.key, itemKey),
     commentFilterMisses: () => files.commentFilterMisses.value,
     canCommentOn: path => files.canCommentOn(path),
     // Drafts
@@ -1413,25 +1407,71 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await preferences.setActions(actions)
       await settle()
     },
-    async runAction(actionId, number) {
+    actionsOn: number =>
+      prActions
+        .actionsOn(snapshotOf(number).pr)
+        .map(({ action, going, problem }) => ({ name: action.name, going, problem })),
+    async runAction(actionId, number, options) {
       const action = preferences.actions.value.find(a => a.id === actionId)
       if (!action) throw new Error(`No action ${actionId}`)
-      const snapshot = workspace.snapshots.value.get(`o/r#${number}`)
-      if (!snapshot) throw new Error(`No PR ${number}`)
-      await actionRuns.start(action, snapshot.pr)
+      await Promise.race([prActions.start(action, snapshotOf(number).pr, options), asked()])
+      await settle()
+    },
+    choiceQuestion() {
+      const request = dialogs.choiceRequest.value
+      return (
+        request && {
+          title: request.title,
+          description: request.description,
+          choices: request.choices.map(({ label }) => label),
+        }
+      )
+    },
+    async choose(label) {
+      const request = dialogs.choiceRequest.value
+      if (!request) throw new Error('No dialog asks for a choice')
+      const choice = request.choices.find(one => one.label === label)
+      if (label !== null && !choice) throw new Error(`No choice ${label}`)
+      request.answer(choice ?? null)
+      await settle()
+    },
+    async checkOut(name, number) {
+      const { pr } = snapshotOf(number)
+      void prActions.checkOut(checkoutNamed(name, pr), pr)
       await settle()
     },
     runs: () =>
       actionRuns.runs.value.map(run => ({
         id: run.id,
         actionId: run.actionId,
-        status: runStatus(run),
+        name: run.actionName,
+        status: runStatus(run, actionRuns.states.value.get(run.id)),
         error: run.end?.status === 'failed' ? run.end.error : null,
-        unread: isUnread(run),
+        unread: actionRuns.hasNews(run),
         dismissed: run.dismissed,
+        folder: run.folder,
+        agent: run.agent,
+        note: run.note,
+        items: run.items,
+        code: run.code,
       })),
     async runAgain(runId) {
-      await actionRuns.runAgain(runOf(runId))
+      // Not awaited, as a checkout can ask about switching the branch first.
+      void prActions.runAgain(runOf(runId))
+      await settle()
+    },
+    canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
+    runSession: runId => sessionActions.runSession(runOf(runId))?.label ?? null,
+    async continueRun(runId) {
+      const action = sessionActions.runSession(runOf(runId))
+      if (!action) throw new Error(`Run ${runId} has no session to go on with`)
+      action.onSelect()
+      await settle()
+    },
+    async copyRunSessionCommand(runId) {
+      const action = sessionActions.copyRunSession(runOf(runId))
+      if (!action) throw new Error(`Run ${runId} has no session to copy`)
+      action.onSelect()
       await settle()
     },
     async cancelRun(runId) {
@@ -1450,23 +1490,37 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await actionRuns.markRead(runOf(runId))
       await settle()
     },
-    actionsRow: () => ({
-      busy: actionRuns.runningCount.value > 0,
-      unread: actionRuns.unread.value.folders.has('actions'),
-    }),
-    actionsFolder: () => actionRuns.folderEntryList.value.map(entryKey),
-    async openFolderReview(reviewId) {
-      const listed = actionRuns.folderEntryList.value.find(
-        entry => entry.kind === 'review' && entry.review.id === reviewId,
-      )
-      if (listed?.kind !== 'review') throw new Error(`No review ${reviewId} is listed`)
-      agentReviews.openReview(listed.review.prKey, listed.review.id)
+    async markRunUnread(runId) {
+      await actionRuns.markUnread(runOf(runId))
       await settle()
     },
+    async openReportOf(runId) {
+      const report = actionRuns.reportOf(runOf(runId))
+      if (report) openOnAgentTab(report.prKey, { kind: 'report', key: report.key })
+      await settle()
+      return report !== null
+    },
+    runPanelShown: () => runPanel.panelVisible.value,
+    runPanel() {
+      const runs = runPanel.currentPrRuns.value.map(run => run.id)
+      return { runs, shown: runs.find(id => id === runPanel.selectedRunId.value) ?? null }
+    },
+    async openRunPanel() {
+      await runPanel.openPanel()
+      await settle()
+    },
+    async closeRunPanel() {
+      await runPanel.closePanel()
+      await settle()
+    },
+    actionsRow: () => ({
+      busy: actionRuns.busyCount.value > 0,
+      unread: actionRuns.unread.value.folders.has('actions'),
+    }),
     // Agents
-    async defineAgents(agents, questionAgentId) {
+    async defineAgents(agents, defaultAgentId) {
       await preferences.setAgents(agents)
-      if (questionAgentId !== undefined) await preferences.setQuestionAgentId(questionAgentId)
+      if (defaultAgentId !== undefined) await preferences.setDefaultAgentId(defaultAgentId)
       await settle()
     },
     async askAgent(number, subject, question) {
@@ -1486,17 +1540,24 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await askAboutLines(pullRequest, draft, draft.body)
       await settle()
       const open = agentQuestions.panel.value
-      if (open?.kind !== 'lines') throw new Error('The question didn’t open beside the file')
+      if (!open || !('conversationId' in open)) throw new Error('The question didn’t open beside the file')
       return open.conversationId
     },
     agentPanel: () => agentQuestions.panel.value,
-    async openAgentPanel(threadKey) {
-      const open: AgentPanel = { kind: 'thread', prKey: threadOf(threadKey).pr.key, threadKey }
+    async openAgentPanel(about) {
+      const open: AgentPanel =
+        'itemKey' in about
+          ? { prKey: snapshotOf(about.number).pr.key, subject: { kind: 'item', itemKey: about.itemKey } }
+          : { prKey: threadOf(about.threadKey).pr.key, subject: { kind: 'thread', threadKey: about.threadKey } }
       agentQuestions.openPanel(open)
       // From this boot's module graph, so it counts in this boot's questions.
       const sidePanel = (await import('~/components/agent/SidePanel.vue')) as { default: typeof SidePanelComponent }
-      // Only whether it's on screen counts here. What it draws is the stories' job.
-      const panel = mount(sidePanel.default, { props: { panel: open }, shallow: true })
+      // Shallow with its slots: what it's about and its buttons count here. How it looks is the stories' job.
+      const panel = mount(sidePanel.default, {
+        props: { panel: open },
+        shallow: true,
+        global: { renderStubDefaultSlot: true },
+      })
       await settle()
       return panel
     },
@@ -1511,7 +1572,23 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     questions: number =>
       agentQuestions.conversations.value.filter(conversation => conversation.prKey === snapshotOf(number).pr.key),
-    questionList: () => agentQuestions.prQuestions.value.map(conversation => conversation.id),
+    agentList: () => visibleRows(agentTab.entries.value, agentTab.isCollapsed).map(idOf),
+    agentSelection() {
+      const shown = agentTab.selected.value
+      if (!shown) return null
+      if (shown.kind === 'question') return shown.conversation.id
+      return shown.kind === 'item' ? shown.item.key : shown.report.key
+    },
+    async selectOnAgentTab(entry) {
+      agentTab.select(entry)
+      await settle()
+    },
+    async toggleReport(key) {
+      const entry = agentTab.entries.value.find(each => each.kind === 'report' && each.report.key === key)
+      if (entry?.kind !== 'report') throw new Error(`No report ${key} in the list`)
+      agentTab.toggle(entry)
+      await settle()
+    },
     async stopQuestion(conversationId, turnId) {
       await agentQuestions.stop(conversationId, turnId)
       await settle()
@@ -1521,8 +1598,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     askBlocker: number => agentQuestions.blocker(snapshotOf(number).pr),
-    selectedQuestion: () => agentQuestions.selectedId.value,
-    selectedFinding: () => agentFindings.selectedKey.value,
     async useInReply(conversationId, turnId) {
       await agentQuestions.useInReply(conversationId, turnId)
       await settle()
@@ -1535,129 +1610,46 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await agentQuestions.remove(conversationId)
       await settle()
     },
-    sessionCommandOf(conversationId) {
-      const session = agentQuestions.terminalSession(conversationId)
-      return session && sessionCommand(session)
-    },
     async copySessionCommand(conversationId) {
       await runSessionAction(conversationId, 'Copy session command')
     },
     sessionActions: conversationId =>
       sessionActions.sessionItems(agentQuestions.terminalSession(conversationId)).map(item => item.label),
     runSessionAction,
-    async setTerminalCommand(command) {
-      await preferences.setTerminalCommand(command)
+    reports: number => reports.reportsOf(snapshotOf(number).pr.key),
+    items: number => reports.itemsOf(snapshotOf(number).pr.key),
+    async answerItem(number, key, kind, note) {
+      await reports.answer(itemOf(number, key), kind)
+      if (note) await reports.setNote(itemOf(number, key), note)
       await settle()
     },
-    questionOutput(conversationId, turnId) {
-      const turn = agentQuestions.conversations.value
-        .find(conversation => conversation.id === conversationId)
-        ?.turns.find(t => t.id === turnId)
-      if (!turn?.runId) throw new Error(`No run for message ${turnId} in ${conversationId}`)
-      return agentRuns.runOutput(turn.runId)
-    },
-    async defineReviewTypes(types) {
-      await preferences.setReviewTypes(types)
+    async deleteReport(number, key) {
+      const deleted = itemActions.deleteReport(reportOf(number, key))
+      dialogs.confirmRequest.value?.answer(true)
+      await deleted
       await settle()
     },
-    async runReview(number, typeId) {
-      await untilStarted(agentReviews.runReview(snapshotOf(number).pr, typeId))
-    },
-    reviewBlocker: number => agentReviews.blocker(snapshotOf(number).pr),
-    reviews: number => agentReviews.reviews.value.filter(review => review.prKey === snapshotOf(number).pr.key),
-    findings: number => agentFindings.findingsOf(snapshotOf(number).pr.key),
-    async stopReview(number) {
-      await agentReviews.stopReview(snapshotOf(number).pr.key)
+    async commentOnItem(number, key) {
+      await itemActions.commentOnPr(itemOf(number, key))
       await settle()
     },
-    async tryAgainReview(reviewId) {
-      await untilStarted(agentReviews.tryAgain(reviewId))
-    },
-    reviewing: number => agentReviews.reviewing(snapshotOf(number).pr.key),
-    async findingChange(number, key) {
-      // After boot, so it's the booted app's own module. The finding's pane watches it, so it needs a scope.
-      const { useFindingChange } = await import('~/composables/useFindingChange')
+    commentBlocker: (number, key) => itemActions.commentBlocker(itemOf(number, key)),
+    itemDraft: (number, key) => itemActions.draftOf(itemOf(number, key))?.threadKey ?? null,
+    async itemChanged(number, key) {
+      // After boot, so it's the booted app's own module. The item's pane watches it, so it needs a scope.
+      const { useCodeChanged } = await import('~/composables/useCodeChanged')
       const scope = effectScope()
-      const { changed } = scope.run(() => useFindingChange(findingOf(number, key)))!
+      const { changed } = scope.run(() => useCodeChanged(itemOf(number, key)))!
       await settle()
       const result = changed.value
       scope.stop()
       return result
     },
-    async agreeFinding(number, key) {
-      await agentFindings.toggleAgree(findingOf(number, key))
-      await settle()
-    },
-    async commentOnFinding(number, key) {
-      await agentFindings.toggleComment(findingOf(number, key))
-      await settle()
-    },
-    async dismissFinding(number, key, reason, note) {
-      await agentFindings.toggleDismiss(findingOf(number, key))
-      await agentFindings.setReason(findingOf(number, key), reason, note)
-      await settle()
-    },
-    async undoFinding(number, key) {
-      await agentFindings.undo(findingOf(number, key))
-      await settle()
-    },
-    async continueFindingInTerminal(number, key) {
-      await agentReviews.continueInTerminal(findingOf(number, key))
-      await settle()
-    },
-    async copyFindingForAgent(number, key) {
-      await agentFindings.copyForAgent(findingOf(number, key))
-      await settle()
-    },
-    async copyAgreedFindings(number) {
-      await agentFindings.copyAgreedForAgent(snapshotOf(number).pr.key)
-      await settle()
-    },
-    findingDrafted: (number, key) => agentFindings.hasDraft(findingOf(number, key)),
-    async toggleFindingSection(number, section) {
-      agentFindings.toggleSection(snapshotOf(number).pr.key, section)
-      await settle()
-    },
-    findingSectionFolded: (number, section) => agentFindings.isFolded(snapshotOf(number).pr.key, section),
-    latestVerdict: (number, threadKey) => agentReviews.verdictOn(snapshotOf(number).pr.key, threadKey),
-    async useVerdictInReply(number, threadKey) {
-      await agentReviews.useVerdictInReply(snapshotOf(number).pr.key, threadKey)
-      await settle()
-    },
-    async findingsShowNoReview() {
-      // From this boot's module graph, so it reads this boot's reviews.
-      const findingList = (await import('~/components/agent/FindingList.vue')) as {
-        default: typeof FindingListComponent
-      }
-      const noReview = (await import('~/components/agent/NoReview.vue')) as { default: typeof NoReviewComponent }
-      // Only which state it's in counts here. What it draws is the stories' job.
-      const list = mount(findingList.default, { shallow: true })
-      await settle()
-      const shown = list.findComponent(noReview.default).exists()
-      list.unmount()
-      return shown
-    },
-    shownParts(number) {
-      const prKey = snapshotOf(number).pr.key
-      const parts = agentParts.mapReviewOf(prKey)?.parts ?? []
-      return partOrder(parts, group => agentParts.isFolded(prKey, group)).map(part => part.id)
-    },
-    selectedPart: () => agentParts.selectedPartId.value,
-    async togglePartGroup(number, group) {
-      agentParts.toggleGroup(snapshotOf(number).pr.key, group)
-      await settle()
-    },
-    partGroupFolded: (number, group) => agentParts.isFolded(snapshotOf(number).pr.key, group),
-    partFindings(number, partId) {
-      const map = agentParts.shownMap.value
-      if (map?.prKey !== snapshotOf(number).pr.key) throw new Error(`PR ${number}'s map isn't shown`)
-      const part = map.parts.find(candidate => candidate.id === partId)
-      if (!part) throw new Error(`No part ${partId} in the map shown`)
-      return agentParts.partFindings(part).map(finding => finding.key)
-    },
-    agentSegment: () => preferences.agentSegment.value,
-    async showAgentSegment(segment) {
-      await preferences.setAgentSegment(segment)
+    reportSession: (number, key) => sessionActions.reportSession(reportOf(number, key))?.label ?? null,
+    async openReportSession(number, key) {
+      const action = sessionActions.reportSession(reportOf(number, key))
+      if (!action) throw new Error(`Report ${key} has no session to go on with`)
+      action.onSelect()
       await settle()
     },
     newComments: (number, path) =>
@@ -1677,6 +1669,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       canReview: prCommands.canReview.value,
       reviewRequested: prCommands.reviewRequested.value,
       canOpenInEditor: prCommands.canOpenInEditor.value,
+      canCheckOut: prCommands.canCheckOut.value,
+      worktree: prCommands.worktree.value?.path ?? null,
     }),
     descriptionEditRequest: () => prCommandsModule.descriptionEditRequest.value?.prKey ?? null,
     async command(name, number) {
@@ -1760,6 +1754,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     // Bulk changes
+    selectingPrs: () => prSelection.selecting.value,
     async bulkSelect(numbers) {
       workspace.select({ kind: 'overview' })
       // Leaving a screen ends selecting, so that has to have run before selecting starts.
@@ -1874,7 +1869,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       navigation.nextUnreadRun()
       await settle()
     },
-    openRun: () => actionRuns.selectedRunId.value,
+    openRun: () => runPanel.selectedRunId.value,
     // Updates
     async checkForUpdatesFromMenu() {
       const handler = world.eventHandlers.get('menu-check-updates')
@@ -1905,6 +1900,18 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         request.onCancel?.()
         dialogs.stopRunsRequest.value = null
       }
+      await settle()
+    },
+    confirmQuestion() {
+      const request = dialogs.confirmRequest.value
+      return (
+        request && { title: request.title, description: request.description ?? null, details: request.details ?? [] }
+      )
+    },
+    async answerConfirm(yes) {
+      const request = dialogs.confirmRequest.value
+      if (!request) throw new Error('No dialog asks for a yes or no')
+      request.answer(yes)
       await settle()
     },
     // Worktrees

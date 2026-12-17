@@ -39,6 +39,8 @@ export default defineNuxtConfig({
         'lucide:square-terminal',
         'lucide:square-arrow-out-up-right',
         'lucide:download',
+        'lucide:message-circle-question',
+        'lucide:check-check',
       ],
     },
   },

@@ -25,8 +25,8 @@ const branchMenu = computed(() => [
 </script>
 
 <template>
-  <!-- The head branch is the one people copy, so the base gives up its room first. -->
-  <span class="flex min-w-0 flex-1 items-center gap-1 font-mono text-muted">
+  <!-- The head branch is the one people copy, so the base gives up its room first. Where all of it would be squeezed, it takes a line of its own. -->
+  <span class="flex min-w-88 flex-1 items-center gap-1 font-mono text-muted">
     <UDropdownMenu :items="branchMenu" :content="{ align: 'start' }" :ui="{ content: 'max-w-80' }">
       <UButton
         icon="i-lucide-git-branch"
@@ -36,7 +36,7 @@ const branchMenu = computed(() => [
         color="neutral"
         :label="headRef"
         :title="headRef"
-        class="-ms-1.5 min-w-0 font-mono font-normal text-toned"
+        class="-ms-1.5 min-w-[calc(4ch+4rem)] font-mono font-normal text-toned"
         :ui="{ label: 'truncate', trailingIcon: 'text-dimmed' }"
       />
       <template #content-top>
@@ -52,9 +52,10 @@ const branchMenu = computed(() => [
     <!-- Keeps four characters, all of `main`, so a short base leaves no gap before what follows. -->
     <span class="min-w-[4ch] shrink-[100] truncate select-text" :title="baseRef">{{ baseRef }}</span>
     <!-- Right after the base, which gives up its room first, so where it's checked out stays in sight. -->
-    <template v-if="commands.worktree.value">
+    <template v-if="commands.worktree.value || commands.canCheckOut.value">
       <USeparator orientation="vertical" decorative class="mx-1.5 h-3.5 shrink-0" />
-      <DetailWorktreeBadge />
+      <DetailWorktreeBadge v-if="commands.worktree.value" />
+      <DetailCheckoutButton v-else />
     </template>
   </span>
 </template>

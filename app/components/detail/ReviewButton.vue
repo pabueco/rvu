@@ -3,7 +3,6 @@ import { HOVER_POPOVER } from '~/lib/hoverPopover'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 const commands = usePrCommands()
-const { discardReviewOpen } = useAppDialogs()
 
 const comments = commands.pendingComments
 const hasPending = computed(() => comments.value.length > 0)
@@ -21,7 +20,7 @@ const peeking = ref(false)
 
 function discard() {
   peeking.value = false
-  discardReviewOpen.value = true
+  commands.discardPendingReview()
 }
 </script>
 

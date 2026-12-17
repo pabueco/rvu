@@ -1,89 +1,62 @@
 import { describe, expect, it } from 'vitest'
-import { answerForGitHub, answerReply, checkAnswer, parseAnswer, type AnswerInput } from './answer'
-import type { Region, RegionInput } from './regions'
-
-const region: RegionInput = { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'l1', role: 'why' }
+import { answerForGitHub, parseAnswer, type GitHubNames } from './answer'
+import type { Reference } from './references'
 
 describe('parseAnswer', () => {
-  it('accepts a valid answer', () => {
-    expect(parseAnswer({ text: 'hi [1]', regions: [region] })).toEqual({
-      ok: true,
-      answer: { text: 'hi [1]', regions: [region] },
+  it('accepts an answer with as many references as it has, or none', () => {
+    const many = Array.from({ length: 20 }, (_, index) => ({ path: 'a.ts', start: index + 1 }))
+
+    expect(parseAnswer({ text: 'hi [1]', references: [{ path: 'a.ts', start: 1, end: 2 }] })).toEqual({
+      text: 'hi [1]',
+      references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }],
     })
+    expect(parseAnswer({ text: 'hi', references: many }).references).toHaveLength(20)
+    expect(parseAnswer({ text: 'hi' })).toEqual({ text: 'hi', references: [] })
   })
 
-  it('names each problem', () => {
-    const empty = parseAnswer({ text: '', regions: [] })
-    const tooMany = parseAnswer({ text: 'x', regions: Array.from({ length: 9 }, () => region) })
-    const noRole = parseAnswer({ text: 'x', regions: [{ ...region, role: undefined }] })
-    const zero = parseAnswer({ text: 'x', regions: [{ ...region, start: 0 }] })
-
-    expect(empty).toEqual({ ok: false, error: 'text is missing: write your answer in markdown.' })
-    expect(tooMany).toEqual({ ok: false, error: 'regions has 9 entries; at most 8.' })
-    expect(noRole).toEqual({
-      ok: false,
-      error: 'regions[0].role is missing: say in a few words why the region is involved.',
-    })
-    expect(zero).toEqual({ ok: false, error: 'regions[0].start must be a line number from 1.' })
-  })
-
-  it("keeps only a region's own fields", () => {
-    const parsed = parseAnswer({ text: 'hi [1]', regions: [{ ...region, commit: 'c', changed: true, note: 'x' }] })
-
-    expect(parsed).toEqual({ ok: true, answer: { text: 'hi [1]', regions: [region] } })
-  })
-})
-
-describe('checkAnswer', () => {
-  const answer: AnswerInput = { text: 'hi', regions: [region, { ...region, path: 'b.ts' }] }
-  const source = (text: string | null) => ({ text, commit: 'c', changed: new Set<number>() })
-
-  it("collects every region's error", () => {
-    const result = checkAnswer(answer, () => source(null))
-
-    expect(result).toEqual({
-      ok: false,
-      errors: ["`a.ts` doesn't exist at head.", "`b.ts` doesn't exist at head."],
-    })
-  })
-
-  it('returns the text and regions when all are fine', () => {
-    const result = checkAnswer(answer, () => source('l1\nl2\nl3'))
-
-    expect(result).toMatchObject({ ok: true, text: 'hi', regions: [{ path: 'a.ts' }, { path: 'b.ts' }] })
-  })
-})
-
-describe('answerReply', () => {
-  it('confirms an answer it took', () => {
-    expect(answerReply({ ok: true, text: 't', regions: [] })).toEqual({ text: 'Answer received.', isError: false })
-  })
-
-  it('gives the errors when refused', () => {
-    expect(answerReply({ ok: false, errors: ['one', 'two'] })).toEqual({ text: 'one\ntwo', isError: true })
+  it('turns away an answer without text, or that points at nothing', () => {
+    expect(() => parseAnswer({ text: '' })).toThrow('text is missing: write your answer in markdown.')
+    expect(() => parseAnswer({ text: 'hi', references: [{}] })).toThrow(
+      'references[0] needs a path, a comment or an item.',
+    )
   })
 })
 
 describe('answerForGitHub', () => {
-  const regions: Region[] = [
-    { ...region, path: 'server/plans.ts', start: 12, end: 12, commit: 'c', changed: false },
-    { ...region, path: 'lib/csv.ts', at: 'base', start: 5, end: 7, commit: 'c', changed: false },
-  ]
-  const forGitHub = (text: string) => answerForGitHub({ text, regions })
+  const plans: Reference = { kind: 'lines', path: 'server/plans.ts', at: 'head', start: 12, end: 12 }
+  const csv: Reference = { kind: 'lines', path: 'lib/csv.ts', at: 'base', start: 5, end: 7 }
 
-  it('appends one line per region', () => {
-    expect(forGitHub('See [1] and [2].')).toBe(
-      'See [1] and [2].\n\n[1] `server/plans.ts:12`\n[2] `lib/csv.ts:5-7` before this PR',
+  const names: GitHubNames = {
+    urlOf: threadKey => (threadKey === 't1' ? 'https://github.com/o/r/pull/1#t1' : null),
+    titleOf: itemKey => (itemKey === 'i2' ? 'Drops rows' : null),
+  }
+
+  it('lists the places, also without markers in the text', () => {
+    expect(answerForGitHub({ text: 'It is fine.', references: [plans, csv] }, names)).toBe(
+      'It is fine.\n\n[1] `server/plans.ts:12`\n[2] `lib/csv.ts:5-7` before this PR',
     )
   })
 
-  it('lists every region even without markers', () => {
-    expect(answerForGitHub({ text: 'It is fine.', regions: regions.slice(0, 1) })).toBe(
-      'It is fine.\n\n[1] `server/plans.ts:12`',
+  it('lists a comment by its link and an item by its title', () => {
+    const references: Reference[] = [
+      { kind: 'comment', threadKey: 't1' },
+      plans,
+      { kind: 'item', itemKey: 'i2' },
+      { kind: 'file', path: 'lib/csv.ts' },
+    ]
+
+    expect(answerForGitHub({ text: 'See [1] and [3].', references }, names)).toBe(
+      'See [1] and [3].\n\n[1] https://github.com/o/r/pull/1#t1\n[2] `server/plans.ts:12`\n[3] Drops rows\n[4] `lib/csv.ts`',
     )
   })
 
-  it('leaves an answer without regions as written', () => {
-    expect(answerForGitHub({ text: 'Fine [1], `rows[1]`.', regions: [] })).toBe('Fine [1], `rows[1]`.')
+  it('leaves out what is gone, and keeps the numbers of the rest', () => {
+    const references: Reference[] = [{ kind: 'comment', threadKey: 'gone' }, { kind: 'item', itemKey: 'i9' }, plans]
+
+    expect(answerForGitHub({ text: 'See [3].', references }, names)).toBe('See [3].\n\n[3] `server/plans.ts:12`')
+  })
+
+  it('is the text as written when there are no places to list', () => {
+    expect(answerForGitHub({ text: 'Fine [1], `rows[1]`.', references: [] }, names)).toBe('Fine [1], `rows[1]`.')
   })
 })

@@ -5,12 +5,24 @@ import { listenTo } from './tauri'
 export interface RunSpec {
   runId: string
   command: string
-  /** The repo's checkout. Rust checks it's a folder. */
+  /** Where it runs. Rust checks it's a folder. */
   cwd: string
   /** Over the user's terminal environment. */
   env: Record<string, string>
   cols: number
   rows: number
+}
+
+/** A run without a terminal. */
+export interface PipedSpec {
+  runId: string
+  command: string
+  /** Where it runs. Rust checks it's a folder. */
+  cwd: string
+  /** Over the user's terminal environment. */
+  env: Record<string, string>
+  /** Written once, then closed: the prompt. */
+  stdin: string
 }
 
 export interface RunEnded {
@@ -19,7 +31,15 @@ export interface RunEnded {
   signal: string | null
 }
 
+export interface RunStateCode {
+  runId: string
+  /** What's after `7501;` in the program's code: `state=working:app=…`. */
+  code: string
+}
+
 export const runStart = (spec: RunSpec): Promise<void> => invoke('run_start', { spec })
+
+export const runStartPiped = (spec: PipedSpec): Promise<void> => invoke('run_start_piped', { spec })
 
 /**
  * Sends what the run has printed so far, then each new chunk. Chunks are raw bytes,
@@ -42,9 +62,20 @@ export const runCancel = (runId: string): Promise<void> => invoke('run_cancel', 
 /** What Rust knows about the runs it started in this session. */
 export const runsList = (): Promise<LiveRun[]> => invoke('runs_list')
 
-/** Deletes the logs of every run not in `keep`. */
+/** The last part of what the run printed, decoded with replacement characters. */
+export const runOutput = (runId: string): Promise<string> => invoke('run_output', { runId })
+
+/** Writes the files into the run's folder, and gives the folder's path. */
+export const runDirWrite = (runId: string, files: Record<string, string>): Promise<string> =>
+  invoke('run_dir_write', { runId, files })
+
+/** Forgets finished runs and deletes logs and folders, except of the runs in `keep`. */
 export const runsPrune = (keep: string[]): Promise<void> => invoke('runs_prune', { keep })
 
 /** For every run, whether or not a terminal ever showed it. */
 export const onRunEnded = (handler: (ended: RunEnded) => void): Promise<() => void> =>
   listenTo<RunEnded>('run-ended', handler)
+
+/** Each state code a program prints, in order. */
+export const onRunState = (handler: (state: RunStateCode) => void): Promise<() => void> =>
+  listenTo<RunStateCode>('run-state', handler)

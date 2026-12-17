@@ -1,74 +1,57 @@
-import { toolReply, type McpTool, type ToolReply } from './mcp'
-import { pathWithLines } from '../domain/codeLocation'
-import {
-  checkRegions,
-  fieldsOf,
-  parseRegions,
-  REGION_SCHEMA,
-  type Region,
-  type RegionInput,
-  type RegionSource,
-  type Version,
-} from './regions'
+import type { Answer } from './conversation'
+import type { McpTool } from './mcp'
+import { fieldsOf, isText, parseReferences, placeOfLines, REFERENCES_SCHEMA, type Reference } from './references'
 
-export interface AnswerInput {
-  text: string
-  regions: RegionInput[]
-}
-
-/** How many snippets an answer draws. */
-const MAX_REGIONS = 8
+type AnswerInput = Omit<Answer, 'at'>
 
 export const ANSWER_TOOL: McpTool = {
   name: 'answer',
   description:
-    "Your answer to the developer's question: markdown text, and the code it points at. Refer to regions in the text as [1], [2], in the order you list them. Call it once, when you're done.",
+    "Your answer to the developer's question: markdown text, and what it points at. Refer to each reference in the text as [1], [2], in the order you list them. Call it once, when you're done.",
   inputSchema: {
     type: 'object',
     properties: {
       text: { type: 'string', minLength: 1 },
-      regions: { type: 'array', maxItems: MAX_REGIONS, items: REGION_SCHEMA },
+      references: REFERENCES_SCHEMA,
     },
-    required: ['text', 'regions'],
+    required: ['text'],
   },
 }
 
-export function parseAnswer(args: unknown): { ok: true; answer: AnswerInput } | { ok: false; error: string } {
-  const input = fieldsOf(args)
-  const text = typeof input.text === 'string' ? input.text : ''
-  const errors = text === '' ? ['text is missing: write your answer in markdown.'] : []
-  const parsed = parseRegions(input.regions, 'regions', { min: 0, max: MAX_REGIONS })
-  errors.push(...parsed.errors)
+/** Throws what's wrong with the call, for the agent to read. */
+export function parseAnswer(args: unknown): AnswerInput {
+  const { text, references } = fieldsOf(args)
+  if (!isText(text)) throw new Error('text is missing: write your answer in markdown.')
 
-  if (errors.length > 0) return { ok: false, error: errors.join('\n') }
-
-  return { ok: true, answer: { text, regions: parsed.regions } }
+  return { text, references: parseReferences(references) }
 }
 
-export function checkAnswer(
-  answer: AnswerInput,
-  sourceOf: (path: string, at: Version) => RegionSource,
-): { ok: true; text: string; regions: Region[] } | { ok: false; errors: string[] } {
-  const checked = checkRegions(answer.regions, sourceOf)
-  if (!checked.ok) return checked
-
-  return { ...checked, text: answer.text }
+/** What GitHub's readers know a comment and an item by. Null for one that's gone. */
+export interface GitHubNames {
+  urlOf: (threadKey: string) => string | null
+  titleOf: (itemKey: string) => string | null
 }
 
-export const answerReply = (result: ReturnType<typeof checkAnswer>): ToolReply => toolReply(result, 'Answer received.')
-
-/** `server/plans.ts:12` in backticks, and " before this PR" for a base region. */
-export function placeOfRegion(region: Pick<Region, 'path' | 'at' | 'start' | 'end'>): string {
-  const place = `\`${pathWithLines(region.path, { start: region.start, end: region.end })}\``
-
-  return region.at === 'base' ? `${place} before this PR` : place
+/** A reference as GitHub's readers can follow it, in markdown. */
+function placeOf(reference: Reference, { urlOf, titleOf }: GitHubNames): string | null {
+  switch (reference.kind) {
+    case 'lines':
+      return placeOfLines(reference)
+    case 'file':
+      return `\`${reference.path}\``
+    case 'comment':
+      return urlOf(reference.threadKey)
+    case 'item':
+      return titleOf(reference.itemKey)
+  }
 }
 
-/** The answer as the agent wrote it, with the places its `[n]` markers point at listed under it, for GitHub. */
-export function answerForGitHub(answer: { text: string; regions: readonly Region[] }): string {
-  if (answer.regions.length === 0) return answer.text
+/** The answer as the agent wrote it, with what its `[n]` markers point at listed under it, for GitHub. */
+export function answerForGitHub({ text, references }: AnswerInput, names: GitHubNames): string {
+  const places = references.flatMap((reference, index) => {
+    const place = placeOf(reference, names)
+    return place ? [`[${index + 1}] ${place}`] : []
+  })
 
-  const places = answer.regions.map((region, index) => `[${index + 1}] ${placeOfRegion(region)}`)
-
-  return `${answer.text}\n\n${places.join('\n')}`
+  return places.length > 0 ? `${text}\n\n${places.join('\n')}` : text
 }

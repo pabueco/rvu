@@ -100,6 +100,24 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE document_round (document_id TEXT NOT NULL, round INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (document_id, round))`,
     `CREATE TABLE document_comment (document_id TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (document_id, id))`,
   ],
+  [
+    // What the run was given and where it ran, as JSON. Null on runs from before this was kept.
+    'ALTER TABLE action_run ADD COLUMN input TEXT',
+    `UPDATE action_run SET mode = 'terminal' WHERE mode = 'interactive'`,
+  ],
+  [
+    `CREATE TABLE agent_report (pr_key TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
+    `CREATE TABLE agent_item (pr_key TEXT NOT NULL, key TEXT NOT NULL, report_key TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
+    // The keys of deleted reports and items, which are never given out again.
+    `CREATE TABLE agent_used_key (pr_key TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (pr_key, key))`,
+  ],
+  [
+    // Reports and items took the place of reviews and their findings and parts.
+    `DROP TABLE agent_review`,
+    `DROP TABLE agent_finding`,
+    `DELETE FROM agent_conversation WHERE json_extract(data, '$.subject.kind') IN ('finding', 'part')`,
+    `DELETE FROM setting WHERE key IN ('reviewTypes', 'agentSegment')`,
+  ],
 ]
 
 export const CACHE_VERSION = 13

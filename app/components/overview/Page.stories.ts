@@ -1,6 +1,17 @@
 import preview from '../../../.storybook/preview'
 import { collapseKeys } from '@core/views/collapseKeys'
-import { API, WEB, crowdedSnapshots, prs, snapshots, synced, teamStack, worktrees } from '../../../.storybook/fixtures'
+import {
+  API,
+  WEB,
+  crowdedSnapshots,
+  prs,
+  runs,
+  session,
+  snapshots,
+  synced,
+  teamStack,
+  worktrees,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useCollapsed } from '~/composables/useCollapsed'
@@ -41,6 +52,16 @@ export const TeamStackOpen = meta.story({
 })
 
 export const CheckedOut = meta.story({ decorators: [withWorkspace({ worktrees })] })
+
+/** A session with news on a PR of its own, and a failed run on one in the collapsed stack. */
+export const RunNews = meta.story({
+  decorators: [
+    withWorkspace({
+      runs: [session, { ...runs[1]!, prKey: prs.refreshTokens.key }],
+      runNews: [session.id],
+    }),
+  ],
+})
 
 /** PRs of two repos picked, so reviewers and labels, which belong to a repo, can't be picked. */
 export const PickingAcrossRepos = meta.story({

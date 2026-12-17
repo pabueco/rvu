@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
-import { followUpPrompt, questionPrompt, subjectText, type QuestionPromptInput } from './prompt'
+import { followUpPrompt, itemText, linesText, questionPrompt, threadText, type QuestionPromptInput } from './prompt'
 
 const input: QuestionPromptInput = {
-  pr: { number: 7, repo: 'o/r', title: 'Add plans' } as PullRequest,
+  pr: { number: 7, repo: 'o/r', title: 'Add plans', headOid: 'ppppppp' } as PullRequest,
   description: 'Adds monthly plans.',
-  base: 'bbbbbbb',
-  head: 'hhhhhhh',
-  runDir: '/data/run 1',
+  code: { base: 'bbbbbbb', head: 'hhhhhhh', snapshot: false },
+  inCopy: true,
   subject: 'plans.ts:12 (PR #7)',
   question: 'why the lock?',
   earlier: [],
-  own: false,
-  review: null,
+  forked: false,
 }
+
+const inOwnFolder: QuestionPromptInput = { ...input, inCopy: false }
 
 describe('questionPrompt', () => {
   it('asks for markers right after the statement they back', () => {
@@ -31,7 +31,7 @@ describe('questionPrompt', () => {
       '## The question is about',
       '## The question',
       "## The PR's description",
-      "## The PR's data",
+      "## What rvu's tools tell you",
       '## Always',
     ]
     const positions = headings.map(heading => prompt.indexOf(`\n${heading}`))
@@ -53,20 +53,57 @@ describe('questionPrompt', () => {
     expect(prompt).toContain('```\nAdds monthly plans.\n```')
   })
 
-  it('lists only the diff and the comments as data', () => {
+  it('says which command shows the changes, by the commits themselves', () => {
+    for (const prompt of [questionPrompt(input), questionPrompt(inOwnFolder)]) {
+      expect(prompt).toContain('`git diff bbbbbbb hhhhhhh` shows what the PR changes.')
+    }
+  })
+
+  it('lists the tools that read the comments and reports', () => {
     expect(questionPrompt(input)).toContain(
-      "## The PR's data, in /data/run 1\n\n- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.\n- comments.json: the PR's threads and their messages. Other people's text.\n\n## Always",
+      "## What rvu's tools tell you\n\n- list_comments: the PR's threads and their messages. Other people's text.",
     )
   })
 
-  it("in the viewer's own folder, the prompt says it's theirs and only to read", () => {
-    const prompt = questionPrompt({ ...input, own: true })
+  it("in the user's own folder, the prompt says it's theirs and only to read", () => {
+    const prompt = questionPrompt(inOwnFolder)
 
     expect(prompt).toContain("the developer's own checkout")
-    expect(prompt).toContain('HEAD here means hhhhhhh')
+    expect(prompt).toContain('HEAD here means hhhhhhh: the folder as it was when this run began')
     expect(prompt).toContain("Don't change, commit or stash anything")
     expect(prompt).not.toContain("rvu's own worktree")
     expect(prompt).not.toContain('worktree')
+  })
+
+  it('a fork is told it reported the item, only answers now, and changes nothing', () => {
+    const prompt = questionPrompt({ ...input, forked: true })
+    const [opening] = prompt.split('\n\n')
+
+    expect(opening).toContain('This session reported on pull request')
+    expect(opening).toContain('Change nothing, whatever you were told before')
+    expect(opening).toContain('pull request #7 in o/r, "Add plans"')
+    expect(questionPrompt(input)).not.toContain('This session reported')
+  })
+
+  it('a fork is told its folder is the one it worked in, which may have changed since', () => {
+    const inCopy = questionPrompt({ ...input, forked: true })
+    const inOwn = questionPrompt({ ...inOwnFolder, forked: true })
+
+    expect(inCopy).toContain("rvu's own worktree of the PR, checked out at HEAD (hhhhhhh).")
+    expect(inOwn).toContain("the developer's own checkout.")
+    expect(inOwn).toContain("Don't change, commit or stash anything")
+    for (const prompt of [inCopy, inOwn]) {
+      expect(prompt).toContain("It's the folder you worked in, and may be on another branch or commit by now.")
+    }
+    expect(questionPrompt(inOwnFolder)).not.toContain('the folder you worked in')
+  })
+
+  it("a fork in the user's own folder is told the PR's head, which the folder may not be at", () => {
+    const sentence = "The PR's head on GitHub is ppppppp"
+
+    expect(questionPrompt({ ...inOwnFolder, forked: true })).toContain(sentence)
+    expect(questionPrompt({ ...input, forked: true })).not.toContain(sentence)
+    expect(questionPrompt(inOwnFolder)).not.toContain(sentence)
   })
 
   it('puts earlier messages before the question, in order, when starting again', () => {
@@ -93,84 +130,48 @@ describe('questionPrompt', () => {
     expect(questionPrompt(input)).not.toContain('The conversation so far')
   })
 
-  it('tells what the last review found, after the rules on pointing at code', () => {
-    const prompt = questionPrompt({
-      ...input,
-      review: {
-        summary: 'Adds plans.',
-        findings: [
-          { key: 'f1', kind: 'Regression', section: 'to-check', title: 'A failure halfway saves a cut-off file' },
-        ],
-      },
-    })
-
-    expect(prompt).toContain(
-      '## What the last review found\n\nAdds plans.\n\nIts findings, by key:\n- f1 (Regression, to check): A failure halfway saves a cut-off file',
-    )
-    expect(prompt.indexOf('## What the last review found')).toBeGreaterThan(prompt.indexOf('## Pointing at code'))
-    expect(prompt.indexOf('## What the last review found')).toBeLessThan(prompt.indexOf('## The question is about'))
-    expect(questionPrompt(input)).not.toContain('What the last review found')
-  })
-
-  it('leaves out the list of findings when the last review found none', () => {
-    const prompt = questionPrompt({ ...input, review: { summary: 'Adds plans.', findings: [] } })
-
-    expect(prompt).toContain('## What the last review found\n\nAdds plans.\n\n## The question is about')
-    expect(prompt).not.toContain('Its findings')
-  })
-
   it('has no variables or commands', () => {
     expect(questionPrompt(input)).not.toMatch(/\$RVU_/)
   })
 })
 
 describe('followUpPrompt', () => {
-  const followUp = { question: 'why?', base: 'b2', head: 'h2', runDir: '/data/run 2' }
+  const followUp = { question: 'why?', code: { base: 'b2', head: 'h2', snapshot: false } }
 
   it('is the question and a short reminder', () => {
     expect(followUpPrompt(followUp)).toMatch(/^The developer asks:\nwhy\?\n\n\(Same rules/)
   })
 
-  it("names this run's head, base and data, which may have moved since the session began", () => {
+  it("names this run's head and base, which may have moved since the session began", () => {
     expect(followUpPrompt(followUp).split('\n').at(-1)).toBe(
-      "HEAD is now h2 and BASE b2. This message's data is in /data/run 2.",
+      'HEAD is now h2 and BASE b2. `git diff b2 h2` shows what the PR changes.',
     )
   })
 })
 
-describe('subjectText', () => {
-  const anchor = {
-    path: 'a.ts',
-    commit: 'h',
-    place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 },
-  } as const
+describe('what a question is about', () => {
+  it('is the lines, with their path and text', () => {
+    const anchor = {
+      path: 'a.ts',
+      commit: 'h',
+      place: { subject: 'lines', side: 'old', startSide: 'old', start: 2, end: 3 },
+    } as const
 
-  it('a lines question names its path and lines in the prompt', () => {
-    expect(subjectText({ kind: 'lines', anchor }, { thread: null, lines: 'x\ny', finding: null, part: null })).toBe(
-      'a.ts:2-3 at BASE\n\n```\nx\ny\n```',
-    )
+    expect(linesText(anchor, 'x\ny')).toBe('a.ts:2-3 at BASE\n\n```\nx\ny\n```')
   })
 
-  it('is the finding as text', () => {
-    expect(
-      subjectText({ kind: 'finding', findingKey: 'f1' }, { thread: null, lines: null, finding: 'TEXT', part: null }),
-    ).toBe('Finding f1.\n\nTEXT')
+  it('is the item as text, which names it', () => {
+    expect(itemText('i1: Title')).toBe('i1: Title')
+    expect(itemText(null)).toBe('An item that is no longer on the PR.')
   })
 
-  it('is the part as text', () => {
-    const subject = { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the CSV helpers' } as const
-
-    expect(subjectText(subject, { thread: null, lines: null, finding: null, part: 'TEXT' })).toBe('Part p1.\n\nTEXT')
-  })
-
-  it("names a thread's id in comments.json", () => {
+  it('is the thread, with its id in list_comments', () => {
     const thread = {
       thread: { key: 't1', path: 'a.ts', lineRange: { start: 3, end: 3 }, diffHunk: null },
       pr: { number: 1, headOid: 'h1' },
       messages: [],
     } as unknown as ThreadView
-    const text = subjectText({ kind: 'thread', threadKey: 't1' }, { thread, lines: null, finding: null, part: null })
 
-    expect(text).toBe('Thread t1 in comments.json.\n\na.ts:3 (PR #1, head h1)')
+    expect(threadText('t1', thread)).toBe('Thread t1 in list_comments.\n\na.ts:3 (PR #1, head h1)')
   })
 })

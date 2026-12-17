@@ -1,7 +1,10 @@
 import { parseGitDiff, remoteFor } from '@adapters/git/localPr'
-import type { Region } from '@core/agents/regions'
-import { clipPatch } from '@core/domain/diffHunk'
+import { linesAfter, type LinesNow } from '@core/agents/codeLines'
+import type { CodeLines, CodeVersion, LinesCode } from '@core/agents/references'
+import { fileLines } from '@core/domain/codeLocation'
+import { clipChanges } from '@core/domain/diffHunk'
 import type { FileChange } from '@core/domain/prFiles'
+import type { PullRequest } from '@core/domain/types'
 import type { History } from '@core/views/threadChanges'
 import {
   gitDiff,
@@ -126,16 +129,77 @@ export function historyOf(repo: string): CheckoutHistory {
   return history
 }
 
-/** The PR's diff from `base` to `head`, clipped to the region's lines: null when they're in no hunk. */
-export async function regionHunk(
+export type Commits = Pick<CodeVersion, 'base' | 'head'>
+
+/** Where the PR parts from its base, and its head, which is what GitHub's diff compares. They're fetched first. */
+export async function commitsOf({ repo, baseOid, headOid }: PullRequest): Promise<Commits> {
+  const history = historyOf(repo)
+  await history.ensure([baseOid, headOid])
+  return { base: await history.mergeBase(baseOid, headOid), head: headOid }
+}
+
+/** What changed between the commits, which are fetched first. */
+export async function changesIn(repo: string, { base, head }: Commits): Promise<FileChange[]> {
+  const history = historyOf(repo)
+  await history.ensure([base, head])
+  return history.diff(base, head)
+}
+
+/** The PR's diff clipped to these lines. Null when it changed none of them. */
+async function changedHunk(repo: string, code: Commits, { path, at, start, end }: CodeLines): Promise<string | null> {
+  const files = await changesIn(repo, code)
+  const pathThen = (file: FileChange) => (at === 'base' && file.previousPath) || file.path
+  const patch = files.find(file => pathThen(file) === path)?.patch
+
+  return patch ? clipChanges(patch, at === 'head' ? 'new' : 'old', start, end) : null
+}
+
+/** Where lines read at `then` are at the commits `now` gives. */
+export async function followLines(
   repo: string,
-  base: string,
-  head: string,
-  { path, at, start, end }: Pick<Region, 'path' | 'at' | 'start' | 'end'>,
-): Promise<string | null> {
-  const files = await historyOf(repo).diff(base, head)
-  const patch = files.find(file => file.path === path)?.patch
-  return patch ? clipPatch(patch, at === 'head' ? 'new' : 'old', start, end) : null
+  lines: CodeLines,
+  then: Commits,
+  now: () => Promise<Commits>,
+): Promise<LinesNow> {
+  try {
+    const [base, head] = [then[lines.at], (await now())[lines.at]]
+    return linesAfter(lines, base === head ? [] : await changesIn(repo, { base, head }))
+  } catch {
+    // Offline, or the snapshot is gone, as nothing in git points at it.
+    return { kind: 'unknown', path: lines.path }
+  }
+}
+
+/** The file these lines are in, as it is at their version. Null when it can't be read, or they aren't in it. */
+export async function fileWith(
+  repo: string,
+  code: Commits,
+  { path, at, start, end }: CodeLines,
+): Promise<{ kind: 'file'; text: string } | null> {
+  let text: string | null
+  try {
+    text = await historyOf(repo).fileText(code[at], path)
+  } catch {
+    // The checkout is gone, or the commit isn't served any more: there's nothing to show either way.
+    return null
+  }
+
+  // An agent's lines aren't checked when it names them.
+  if (text === null || start > end || start > fileLines(text).length) return null
+
+  return { kind: 'file', text }
+}
+
+/** The diff at these lines if the PR changed any of them, else the file they're in. Null when unreadable. */
+export async function codeAt(repo: string, code: Commits, lines: CodeLines): Promise<LinesCode | null> {
+  let hunk: string | null
+  try {
+    hunk = await changedHunk(repo, code, lines)
+  } catch {
+    return null
+  }
+
+  return hunk ? { kind: 'diff', hunk } : fileWith(repo, code, lines)
 }
 
 /** Forgets every read, so a story never answers from an earlier story's. */

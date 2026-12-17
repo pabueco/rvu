@@ -1,12 +1,11 @@
 import preview from '../../../.storybook/preview'
+import type { Conversation } from '@core/agents/conversation'
 import {
   API,
   agentWithoutTerminal,
   agents,
   fileTexts,
-  mapWithMove,
-  moveTexts,
-  partQuestion,
+  openInTerminalQuestion,
   prs,
   questions,
   questionsHistory,
@@ -14,7 +13,7 @@ import {
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
-import { agentsPreference, terminalCommandPreference } from '~/composables/preferences/settings'
+import { agentsPreference } from '~/composables/preferences/settings'
 import QuestionDetail from './QuestionDetail.vue'
 
 const meta = preview.meta({
@@ -34,30 +33,22 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
-/** Each story shows one of the PR's questions, seeded as Agent › Questions has it. */
-const showing = (conversation: (typeof questions)[keyof typeof questions]) => ({
+/** Each story shows one of the PR's questions, seeded as the Agent tab has it. */
+const showing = (conversation: Conversation) => ({
   args: { conversation },
   decorators: [withWorkspace({ questions: [conversation] })],
 })
 
 export const Asking = meta.story(showing(questions.asking))
 
+/** Its agent has a command to continue in a terminal, so its session can go on there. */
 export const Answered = meta.story(showing(questions.answeredOnThread))
-
-/** With a terminal command set, the session can be continued in a terminal too. */
-export const AnsweredWithTerminalCommand = meta.story({
-  args: { conversation: questions.answeredOnThread },
-  decorators: [
-    withWorkspace({
-      questions: [questions.answeredOnThread],
-      setup: () => void terminalCommandPreference.set('open -na Ghostty --args -e "$RVU_SESSION_COMMAND"'),
-    }),
-  ],
-})
 
 export const Queued = meta.story(showing(questions.queued))
 
 export const StoppedWithoutAnswer = meta.story(showing(questions.stoppedWithoutAnswer))
+
+export const OpenInTerminal = meta.story(showing(openInTerminalQuestion))
 
 export const WithoutTerminalCommand = meta.story({
   args: { conversation: questions.answeredOnLines },
@@ -66,13 +57,5 @@ export const WithoutTerminalCommand = meta.story({
       questions: [questions.answeredOnLines],
       setup: () => void agentsPreference.set([agentWithoutTerminal]),
     }),
-  ],
-})
-
-/** A question about Breakdown's moved helpers, whose map is the one shown, so it opens there. */
-export const AboutAPart = meta.story({
-  args: { conversation: partQuestion },
-  decorators: [
-    withWorkspace({ questions: [partQuestion], reviews: [mapWithMove], files: { ...fileTexts, ...moveTexts } }),
   ],
 })

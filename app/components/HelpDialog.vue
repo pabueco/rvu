@@ -43,6 +43,16 @@ function showShortcuts() {
               it also lists your unsubmitted branches.
             </li>
             <li>
+              <strong class="font-medium">Actions:</strong> prompts and commands to run on a PR, from the Run menu in
+              its header. Change them or add your own in Settings › Actions. They run where the PR is checked out,
+              except for prompts in the background, which don’t need that.
+            </li>
+            <li>
+              <strong class="font-medium">Agents:</strong> prompts and questions need one, which you add in Settings ›
+              Agents. What agents report about a PR and your questions to them are on its Agent tab, which only you see.
+              What they report about specific lines shows in the diff too.
+            </li>
+            <li>
               <strong class="font-medium">Provider:</strong> where a repo’s PRs get reviewed. Graphite is detected from
               your checkout or from its stack comments on PRs, and you can overrule that in a repo’s ⋯ menu. With
               Graphite, links lead there and the checkout commands use <code class="font-mono text-xs">gt get</code> and

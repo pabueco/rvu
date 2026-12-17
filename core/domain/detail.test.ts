@@ -60,6 +60,13 @@ describe('parseDiffHunk', () => {
     expect(headHunk(change, 8)).toBe(['@@ -11,5 +11,3 @@', ...removed, ...added.slice(0, 3)].join('\n'))
   })
 
+  it('headHunk keeps several hunks apart, so their lines keep their numbers', () => {
+    const changes = '@@ -1,1 +1,2 @@\n a\n+b\n@@ -20,2 +21,2 @@\n e\n-c\n+d'
+
+    expect(headHunk(changes, 3)).toBe('@@ -1,1 +1,2 @@\n a\n+b\n@@ -20,1 +21,1 @@\n e')
+    expect(headHunk(changes, 40)).toBe(changes)
+  })
+
   it('isNewFileHunk tells a new file by its empty old side', () => {
     expect(isNewFileHunk('@@ -0,0 +1,22 @@\n+a')).toBe(true)
     expect(isNewFileHunk(hunk)).toBe(false)

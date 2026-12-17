@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { ConvEvent, PullRequest } from '@core/domain/types'
 import { describe, expect, it } from 'vitest'
 import { anna, codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
-import { boot } from './harness/driver'
+import { boot, type App } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
 const CHECKOUT = '/src/r'
@@ -325,11 +325,33 @@ describe('the pending review', () => {
     expect(world.opened).toEqual([])
   })
 
-  it('discarding it deletes it on GitHub', async () => {
+  async function discard(app: App) {
+    await app.command('discard pending review', 1)
+    await app.answerConfirm(true)
+  }
+
+  it('discarding it asks first, and does nothing on a no', async () => {
     const { world } = await worldWithPendingReview()
     const app = await boot(world)
 
     await app.command('discard pending review', 1)
+    expect(app.confirmQuestion()).toEqual({
+      title: 'Discard your pending review?',
+      description: 'Its 2 comments are deleted from GitHub. This can’t be undone.',
+      details: [],
+    })
+    await app.answerConfirm(false)
+
+    expect(app.confirmQuestion()).toBeNull()
+    expect(world.github.writes).toEqual([])
+    expect(app.pendingReviewComments()).toEqual(['pc1', 'pc2'])
+  })
+
+  it('discarding it deletes it on GitHub', async () => {
+    const { world } = await worldWithPendingReview()
+    const app = await boot(world)
+
+    await discard(app)
 
     expect(world.github.writes).toEqual([{ method: 'deletePendingReview', args: ['rv1'] }])
     expect(world.toasts).toEqual([])
@@ -341,7 +363,7 @@ describe('the pending review', () => {
     await app.openPr(1)
     const release = world.github.holdNext('deletePendingReview')
 
-    await app.command('discard pending review', 1)
+    await discard(app)
     expect(app.pendingReviewComments()).toEqual([])
 
     release()
@@ -357,7 +379,7 @@ describe('the pending review', () => {
     app.type(thread.key, 'Part of my review')
     await app.send(thread.key, 'review')
 
-    await app.command('discard pending review', 1)
+    await discard(app)
     release()
     await app.settle()
 
@@ -374,7 +396,7 @@ describe('the pending review', () => {
     const app = await boot(world)
     world.github.failNext('deletePendingReview', new Error('GitHub is down'))
 
-    await app.command('discard pending review', 1)
+    await discard(app)
 
     expect(world.github.writes).toEqual([])
     expect(app.pendingReviewComments()).toEqual(['pc1', 'pc2'])

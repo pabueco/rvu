@@ -132,8 +132,13 @@ impl Mcp {
         Ok(())
     }
 
-    pub fn close(&self, token: &str) {
-        self.state.runs.lock().unwrap().remove(token);
+    /// Closes every address the run has. A run that never opened one is fine.
+    pub fn close(&self, run_id: &str) {
+        self.state
+            .runs
+            .lock()
+            .unwrap()
+            .retain(|_, open| open.run_id != run_id);
     }
 
     /// A call that already timed out has no one waiting, and its reply is dropped.
@@ -444,8 +449,28 @@ mod tests {
         tauri::async_runtime::block_on(async {
             assert_eq!(post(&url(&mcp, "nope"), ping.clone()).await.status(), 404);
 
-            mcp.close("t");
+            mcp.close("run-1");
             assert_eq!(post(&url(&mcp, "t"), ping).await.status(), 404);
+        });
+    }
+
+    #[test]
+    fn closes_a_run_by_its_id() {
+        let (mcp, _calls) = start("close-run", CALL_TIMEOUT);
+        mcp.open("a".into(), "run-1".into(), vec![tool("answer")])
+            .unwrap();
+        mcp.open("b".into(), "run-1".into(), vec![tool("answer")])
+            .unwrap();
+        mcp.open("c".into(), "run-2".into(), vec![tool("answer")])
+            .unwrap();
+        let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
+
+        mcp.close("run-1");
+
+        tauri::async_runtime::block_on(async {
+            assert_eq!(post(&url(&mcp, "a"), ping.clone()).await.status(), 404);
+            assert_eq!(post(&url(&mcp, "b"), ping).await.status(), 404);
+            assert_eq!(list_tool_names(&url(&mcp, "c")).await, ["answer"]);
         });
     }
 

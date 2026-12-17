@@ -1,8 +1,13 @@
-//! Runs of shell commands: a PR action's in its own PTY, an agent's with piped stdio.
+//! Runs of shell commands: in a PTY of their own, or with piped stdio.
 //!
 //! Rust keeps each run's output, so a terminal can attach whenever it's first shown,
 //! and a reload of the webview loses nothing. What a run means (its action, its PR,
 //! whether it's read) is the webview's business. Here a run is only an id.
+//!
+//! The one thing read from a terminal run's output is the state its program prints
+//! (see `state_codes`). It's read before the output is passed on, so the answer to the
+//! program's question is on its way before the webview's terminal can answer anything
+//! else the program asked in the same breath.
 
 use portable_pty::{native_pty_system, CommandBuilder, ExitStatus, MasterPty, PtySize};
 use serde::{Deserialize, Serialize};
@@ -12,14 +17,19 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, InvokeResponseBody};
 
+use crate::state_codes::{Code, StateCodes, ANSWER};
+
 /// The most output kept for a run. Past it, the beginning goes.
 const OUTPUT_CAP: usize = 8 * 1024 * 1024;
+/// How much of it Show output gets: its end, where an error would be.
+pub const OUTPUT_TAIL: usize = 16 * 1024;
 const READ_BUFFER: usize = 16 * 1024;
 /// How long a cancelled run gets to stop before it's killed.
 const CANCEL_GRACE: Duration = Duration::from_secs(3);
@@ -59,6 +69,14 @@ pub struct RunEnded {
     pub signal: Option<String>,
 }
 
+/// A state a program printed, as it came.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RunStateCode {
+    pub run_id: String,
+    pub code: String,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunStatus {
@@ -66,6 +84,8 @@ pub struct RunStatus {
     pub exit_code: Option<u32>,
     pub signal: Option<String>,
     pub running: bool,
+    /// The last state code it printed.
+    pub state: Option<String>,
 }
 
 struct Output {
@@ -73,6 +93,7 @@ struct Output {
     /// Where live output goes. Attaching again replaces it.
     channel: Option<Channel<InvokeResponseBody>>,
     ended: Option<RunEnded>,
+    state: Option<String>,
 }
 
 /// How the webview reaches a run while it's going: a terminal's keys and size, or not at all.
@@ -107,6 +128,16 @@ impl Run {
         }
     }
 
+    /// Writes to the program's terminal input, as the webview's keys do.
+    fn write_input(&self, data: &[u8]) -> Result<(), String> {
+        let RunIo::Pty { writer, .. } = &self.io else {
+            return Err("Not a terminal run".into());
+        };
+        let mut writer = writer.lock().map_err(|e| e.to_string())?;
+        writer.write_all(data).map_err(|e| e.to_string())?;
+        writer.flush().map_err(|e| e.to_string())
+    }
+
     fn is_running(&self) -> bool {
         self.output().ended.is_none()
     }
@@ -118,6 +149,7 @@ impl Run {
                 backlog: VecDeque::new(),
                 channel: None,
                 ended: None,
+                state: None,
             }),
             io,
         })
@@ -136,6 +168,8 @@ pub(crate) fn is_run_id(run_id: &str) -> bool {
 pub struct Runs {
     runs: Mutex<HashMap<String, Arc<Run>>>,
     log_dir: PathBuf,
+    /// Set for good by `cancel_all`: no end is told from then on.
+    quitting: Arc<AtomicBool>,
 }
 
 impl Runs {
@@ -143,6 +177,7 @@ impl Runs {
         Self {
             runs: Mutex::new(HashMap::new()),
             log_dir,
+            quitting: Arc::default(),
         }
     }
 
@@ -175,7 +210,8 @@ impl Runs {
     }
 
     /// Waits on its own thread for the run to end and its output to drain, then keeps
-    /// how it ended, writes its log and tells `on_end`.
+    /// how it ended, writes its log and tells `on_end`, unless rvu is quitting: that's no
+    /// outcome, and the webview finds the run cut off at the next start.
     fn finish_when_ended(
         &self,
         run_id: String,
@@ -185,6 +221,7 @@ impl Runs {
         on_end: impl FnOnce(RunEnded) + Send + 'static,
     ) {
         let log_path = self.log_path(&run_id);
+        let quitting = self.quitting.clone();
         thread::spawn(move || {
             let ended = to_ended(run_id, wait());
             let deadline = Instant::now() + DRAIN_WAIT;
@@ -200,17 +237,21 @@ impl Runs {
                 let _ = std::fs::create_dir_all(dir);
             }
             let _ = std::fs::write(&log_path, backlog);
-            on_end(ended);
+            if !quitting.load(Ordering::SeqCst) {
+                on_end(ended);
+            }
         });
     }
 
     /// Spawns `shell -c command` in a PTY, with `base_env` and the spec's variables over it.
+    /// `on_state` hears each state the program prints, on the thread that reads its output.
     /// `on_end` hears how it ended, once its last output is in and its log is written.
     pub fn start(
         &self,
         spec: RunSpec,
         shell: &str,
         base_env: &HashMap<String, String>,
+        on_state: impl Fn(RunStateCode) + Send + 'static,
         on_end: impl FnOnce(RunEnded) + Send + 'static,
     ) -> Result<(), String> {
         self.check_new(&spec.run_id, &spec.cwd)?;
@@ -248,7 +289,8 @@ impl Runs {
         );
         self.runs().insert(spec.run_id.clone(), run.clone());
 
-        let drained = read_output(run.clone(), reader);
+        let before = read_state_codes(run.clone(), spec.run_id.clone(), on_state);
+        let drained = read_output(run.clone(), reader, before);
         self.finish_when_ended(
             spec.run_id,
             run,
@@ -300,8 +342,8 @@ impl Runs {
             let _ = stdin.write_all(input.as_bytes());
         });
         let drained = vec![
-            read_output(run.clone(), stdout),
-            read_output(run.clone(), stderr),
+            read_output(run.clone(), stdout, |_| {}),
+            read_output(run.clone(), stderr, |_| {}),
         ];
         self.finish_when_ended(
             spec.run_id,
@@ -349,21 +391,16 @@ impl Runs {
     }
 
     pub fn input(&self, run_id: &str, data: &str) -> Result<(), String> {
-        let run = self.get(run_id).ok_or("no such run")?;
-        let RunIo::Pty { writer, .. } = &run.io else {
-            return Err("Not a terminal run".into());
-        };
-        let mut writer = writer.lock().map_err(|e| e.to_string())?;
-        writer
-            .write_all(data.as_bytes())
-            .map_err(|e| e.to_string())?;
-        writer.flush().map_err(|e| e.to_string())
+        self.get(run_id)
+            .ok_or("no such run")?
+            .write_input(data.as_bytes())
     }
 
     pub fn resize(&self, run_id: &str, cols: u16, rows: u16) -> Result<(), String> {
         let run = self.get(run_id).ok_or("no such run")?;
+        // The terminal that shows a piped run's output changes its size too.
         let RunIo::Pty { master, .. } = &run.io else {
-            return Err("Not a terminal run".into());
+            return Ok(());
         };
         let master = master.lock().map_err(|e| e.to_string())?;
         master
@@ -407,7 +444,9 @@ impl Runs {
     }
 
     /// Stops every run, for quitting: all asked at once, then killed together after the grace period.
+    /// No `on_end` hears of it.
     pub fn cancel_all(&self) {
+        self.quitting.store(true, Ordering::SeqCst);
         let running: Vec<Arc<Run>> = self
             .runs()
             .values()
@@ -439,12 +478,16 @@ impl Runs {
         self.runs()
             .iter()
             .map(|(run_id, run)| {
-                let ended = run.output().ended.clone();
+                let (ended, state) = {
+                    let output = run.output();
+                    (output.ended.clone(), output.state.clone())
+                };
                 RunStatus {
                     run_id: run_id.clone(),
                     running: ended.is_none(),
                     exit_code: ended.as_ref().and_then(|e| e.exit_code),
                     signal: ended.and_then(|e| e.signal),
+                    state,
                 }
             })
             .collect()
@@ -471,16 +514,51 @@ impl Runs {
     }
 }
 
+/// What a terminal run does with its output before passing it on: answers the program's
+/// question whether the terminal reads its state, and keeps and reports each state.
+/// The output is never held while it does, since `on_state` may take a while.
+fn read_state_codes(
+    run: Arc<Run>,
+    run_id: String,
+    on_state: impl Fn(RunStateCode) + Send + 'static,
+) -> impl FnMut(&[u8]) + Send + 'static {
+    let mut codes = StateCodes::default();
+    move |bytes| {
+        for code in codes.read(bytes) {
+            match code {
+                Code::Question => {
+                    let _ = run.write_input(ANSWER);
+                }
+                Code::State(code) => {
+                    run.output().state = Some(code.clone());
+                    on_state(RunStateCode {
+                        run_id: run_id.clone(),
+                        code,
+                    });
+                }
+            }
+        }
+    }
+}
+
 /// Reads output on its own thread, until the PTY or pipe closes. On macOS a PTY's close
-/// shows up as EIO once the last process holding it has gone. The receiver hears when it's done.
-fn read_output(run: Arc<Run>, mut reader: impl Read + Send + 'static) -> mpsc::Receiver<()> {
+/// shows up as EIO once the last process holding it has gone. `before` sees each chunk
+/// ahead of the terminal and the log. The receiver hears when it's done.
+fn read_output(
+    run: Arc<Run>,
+    mut reader: impl Read + Send + 'static,
+    mut before: impl FnMut(&[u8]) + Send + 'static,
+) -> mpsc::Receiver<()> {
     let (done, drained) = mpsc::channel();
     thread::spawn(move || {
         let mut buffer = vec![0u8; READ_BUFFER];
         loop {
             match reader.read(&mut buffer) {
                 Ok(0) | Err(_) => break,
-                Ok(n) => run.append(&buffer[..n]),
+                Ok(n) => {
+                    before(&buffer[..n]);
+                    run.append(&buffer[..n]);
+                }
             }
         }
         let _ = done.send(());
@@ -552,11 +630,38 @@ mod tests {
 
     fn start(runs: &Runs, spec: RunSpec) -> Receiver<RunEnded> {
         let (tx, rx) = mpsc::channel();
-        runs.start(spec, "/bin/sh", &base_env(), move |ended| {
-            let _ = tx.send(ended);
-        })
+        runs.start(
+            spec,
+            "/bin/sh",
+            &base_env(),
+            |_| {},
+            move |ended| {
+                let _ = tx.send(ended);
+            },
+        )
         .unwrap();
         rx
+    }
+
+    /// Also collects the states the run reports, in order.
+    fn start_collecting_states(
+        runs: &Runs,
+        spec: RunSpec,
+    ) -> (Receiver<RunEnded>, Arc<Mutex<Vec<String>>>) {
+        let (tx, rx) = mpsc::channel();
+        let states = Arc::new(Mutex::new(Vec::new()));
+        let sink = states.clone();
+        runs.start(
+            spec,
+            "/bin/sh",
+            &base_env(),
+            move |state| sink.lock().unwrap().push(state.code),
+            move |ended| {
+                let _ = tx.send(ended);
+            },
+        )
+        .unwrap();
+        (rx, states)
     }
 
     fn piped(
@@ -643,6 +748,7 @@ mod tests {
             "/bin/sh",
             &base_env(),
             |_| {},
+            |_| {},
         );
         assert!(result.is_err());
     }
@@ -714,6 +820,16 @@ mod tests {
     }
 
     #[test]
+    fn piped_run_shown_in_a_terminal_has_no_size_to_change() {
+        let dir = temp_dir("piped-resize");
+        let runs = Runs::new(dir.join("logs"));
+        let ended = start_piped(&runs, piped("resize", "cat", &dir, &[], "hi"));
+
+        assert_eq!(runs.resize("resize", 80, 24), Ok(()));
+        ended.recv_timeout(Duration::from_secs(10)).unwrap();
+    }
+
+    #[test]
     fn piped_cancel_stops_grandchildren() {
         let dir = temp_dir("piped-cancel");
         let runs = Runs::new(dir.join("logs"));
@@ -759,17 +875,23 @@ mod tests {
     }
 
     #[test]
-    fn cancel_all_stops_every_run() {
+    fn cancel_all_stops_every_run_and_says_nothing_of_their_ends() {
         let dir = temp_dir("cancel-all");
         let runs = Runs::new(dir.join("logs"));
-        let first = start(&runs, spec("one", "sleep 100", &dir, &[]));
-        let second = start(&runs, spec("two", "trap '' TERM; sleep 100", &dir, &[]));
+        let terminal = start(&runs, spec("one", "trap '' TERM; sleep 100", &dir, &[]));
+        let piped = start_piped(&runs, piped("two", "sleep 100", &dir, &[], ""));
         thread::sleep(Duration::from_millis(200));
         assert_eq!(runs.running_count(), 2);
 
         runs.cancel_all();
-        first.recv_timeout(Duration::from_secs(10)).unwrap();
-        second.recv_timeout(Duration::from_secs(10)).unwrap();
+
+        // Disconnected, not timed out: the run is over, and its `on_end` went unused.
+        for ended in [terminal, piped] {
+            assert_eq!(
+                ended.recv_timeout(Duration::from_secs(10)),
+                Err(mpsc::RecvTimeoutError::Disconnected)
+            );
+        }
         assert_eq!(runs.running_count(), 0);
     }
 
@@ -822,5 +944,63 @@ mod tests {
         Runs::new(logs.clone()).prune(&["keep".into()]);
         assert!(logs.join("keep.log").exists());
         assert!(!logs.join("drop.log").exists());
+    }
+
+    #[test]
+    fn answers_the_state_question_once() {
+        let dir = temp_dir("question");
+        let runs = Runs::new(dir.join("logs"));
+        // Raw, as a full-screen program sets it, so the answer arrives without a line break.
+        // It reads what comes in the next second, so a second answer would show too.
+        let command = r"stty raw -echo min 0 time 10; printf '\033]7501;?\033\\'; dd bs=1 count=64 2>/dev/null | od -An -c";
+        let ended = start(&runs, spec("question", command, &dir, &[]));
+        assert_eq!(
+            ended
+                .recv_timeout(Duration::from_secs(10))
+                .unwrap()
+                .exit_code,
+            Some(0)
+        );
+        let log = std::fs::read_to_string(dir.join("logs/question.log")).unwrap();
+        assert_eq!(log.matches("7   5   0   1   ;   ?").count(), 1, "{log:?}");
+
+        let (channel, seen) = collecting_channel();
+        runs.attach("question", channel).unwrap();
+        assert_eq!(seen.lock().unwrap().len(), log.len());
+    }
+
+    #[test]
+    fn keeps_the_last_state() {
+        let dir = temp_dir("states");
+        let runs = Runs::new(dir.join("logs"));
+        let command = r"printf '\033]7501;state=working\033\\'; printf '\033]7501;state=done\007'";
+        let (ended, states) = start_collecting_states(&runs, spec("states", command, &dir, &[]));
+        ended.recv_timeout(Duration::from_secs(10)).unwrap();
+
+        assert_eq!(*states.lock().unwrap(), ["state=working", "state=done"]);
+        assert_eq!(runs.list()[0].state.as_deref(), Some("state=done"));
+        let log = std::fs::read(dir.join("logs/states.log")).unwrap();
+        assert_eq!(
+            log,
+            b"\x1b]7501;state=working\x1b\\\x1b]7501;state=done\x07"
+        );
+    }
+
+    #[test]
+    fn reads_before_it_passes_on() {
+        let run = Run::new(None, RunIo::Piped);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let sink = seen.clone();
+        run.output().channel = Some(Channel::new(move |_| {
+            sink.lock().unwrap().push("output");
+            Ok(())
+        }));
+        let sink = seen.clone();
+        let drained = read_output(run, std::io::Cursor::new(b"x".to_vec()), move |_| {
+            sink.lock().unwrap().push("before");
+        });
+        drained.recv_timeout(Duration::from_secs(10)).unwrap();
+
+        assert_eq!(*seen.lock().unwrap(), ["before", "output"]);
     }
 }

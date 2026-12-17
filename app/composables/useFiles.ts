@@ -18,12 +18,16 @@ import {
   foldChoices,
   hiddenThreadCount,
   hideResolved,
+  itemCounts,
+  itemPaths,
+  itemsShownFor,
   revealRequest,
   setFold,
   showsPlace,
   threadCounts,
   threadsShownFor,
 } from './files/comments'
+import { followItemsOnScreen } from './files/items'
 import {
   checkContent,
   content,
@@ -53,7 +57,7 @@ import {
 import { summaryChanges } from './usePrSummary'
 import { useCollapsed } from './useCollapsed'
 import { usePreferences } from './usePreferences'
-import { historyOf } from './workspace/history'
+import { commitsOf, historyOf } from './workspace/history'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { whenReady } from './workspace/services'
@@ -253,14 +257,8 @@ interface Versions {
 
 async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> {
   if (from === 'remote') {
-    const history = historyOf(pr.repo)
-    await history.ensure([pr.baseOid, pr.headOid])
-    // GitHub's patches compare the head with where it parts from the base.
-    return {
-      read: (commit, path) => history.fileText(commit, path),
-      from: await history.mergeBase(pr.baseOid, pr.headOid),
-      to: pr.headOid,
-    }
+    const { base, head } = await commitsOf(pr)
+    return { read: (commit, path) => historyOf(pr.repo).fileText(commit, path), from: base, to: head }
   }
   const local = localVersion.value
   const checkout = usePreferences().checkouts.value[pr.repo]
@@ -326,8 +324,9 @@ function init() {
       const head = shownHead.value
       if (unchanged && head && picked?.opensGroup) openedForPick.value = new Set(openedForPick.value).add(head)
     })
-    // Git alone reads a stack's files, so they needn't wait for the services.
+    // Git alone reads a stack's files and follows items' lines, so neither has to wait for the services.
     loadStackFilesOnScreen()
+    followItemsOnScreen()
   })
   whenReady(async () => {
     await filesSourcePreference.load()
@@ -383,6 +382,8 @@ export function useFiles() {
     diffThreads,
     commentMenu,
     threadCounts,
+    itemCounts,
+    itemPaths,
     revealRequest,
     reveal,
     openFileIn,
@@ -391,6 +392,7 @@ export function useFiles() {
     showsPlace,
     canCommentOn,
     threadsShownFor,
+    itemsShownFor,
     hiddenThreadCount,
     canComment,
     commentFilterMisses,

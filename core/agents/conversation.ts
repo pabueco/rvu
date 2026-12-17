@@ -1,15 +1,15 @@
+import type { AgentSelection } from '../domain/agentSelection'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import { previewOf } from '../domain/preview'
 import type { NewCommentAnchor } from '../domain/types'
-import type { Agent } from './agent'
-import type { Region } from './regions'
+import type { Agent, AgentSession } from './agent'
+import type { CodeLines, Reference } from './references'
 
 export type QuestionSubject =
   | { kind: 'thread'; threadKey: string }
   | { kind: 'lines'; anchor: NewCommentAnchor }
-  | { kind: 'finding'; findingKey: string }
-  /** Part ids repeat across maps, so the review names the map. The title lets it read without the review. */
-  | { kind: 'part'; reviewId: string; partId: string; title: string }
+  /** An item of a report. */
+  | { kind: 'item'; itemKey: string }
 
 /**
  * The code a question about lines shows: the lines as they are at the commit they were picked on, the anchor's head,
@@ -20,28 +20,18 @@ export function askedCode(
   { path, place, commit }: NewCommentAnchor,
   turns: readonly Turn[],
   prBase: string,
-): { region: Region; base: string; head: string } | null {
+): { lines: CodeLines; base: string; head: string } | null {
   if (place.subject !== 'lines') return null
 
   const base = turns.find(turn => turn.base)?.base ?? prBase
-  const old = place.side === 'old'
-  const region: Region = {
-    path,
-    at: old ? 'base' : 'head',
-    commit: old ? base : commit,
-    start: place.start,
-    end: place.end,
-    firstLine: '',
-    role: 'the lines asked about',
-    changed: false,
-  }
+  const at = place.side === 'old' ? 'base' : 'head'
 
-  return { region, base, head: commit }
+  return { lines: { path, at, start: place.start, end: place.end }, base, head: commit }
 }
 
 /**
  * Where an answer can go on GitHub: a thread's into its reply, an answer about lines into a comment on them.
- * A finding or a part has its own way to comment, so their follow-ups offer none.
+ * An item has its own way to comment, so answers about it offer none.
  */
 export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null {
   switch (subject.kind) {
@@ -49,8 +39,7 @@ export function answerUse(subject: QuestionSubject): 'reply' | 'comment' | null 
       return 'reply'
     case 'lines':
       return 'comment'
-    case 'finding':
-    case 'part':
+    case 'item':
       return null
   }
 }
@@ -59,7 +48,7 @@ export type TurnStatus = 'queued' | 'running' | 'answered' | 'failed' | 'stopped
 
 export interface Answer {
   text: string
-  regions: Region[]
+  references: Reference[]
   at: string
 }
 
@@ -73,7 +62,7 @@ export interface Turn {
   runId: string | null
   sessionId: string | null
   worktree: string | null
-  /** The run's merge base and head, which its regions and snippets are read at. */
+  /** The run's merge base and head, which its references to lines are read at. */
   base: string | null
   head: string | null
   startedAt: string | null
@@ -91,6 +80,32 @@ export interface Conversation {
   createdAt: string
   readAt: string | null
   turns: Turn[]
+}
+
+/** An answer saved before references: its regions are lines, each with the turn's own commit. */
+type LegacyAnswer = Omit<Answer, 'references'> & { regions: CodeLines[] }
+
+type StoredTurn = Omit<Turn, 'answer'> & { answer: Answer | LegacyAnswer | null }
+
+function storedAnswer(answer: Answer | LegacyAnswer): Answer {
+  if ('references' in answer) return answer
+
+  const references = answer.regions.map(({ path, at, start, end }) => ({
+    kind: 'lines' as const,
+    path,
+    at,
+    start,
+    end,
+  }))
+  return { text: answer.text, references, at: answer.at }
+}
+
+/** A conversation as saved by any version. */
+export function storedConversation(stored: unknown): Conversation {
+  const conversation = stored as Omit<Conversation, 'turns'> & { turns: StoredTurn[] }
+  const turns = conversation.turns.map(turn => ({ ...turn, answer: turn.answer && storedAnswer(turn.answer) }))
+
+  return { ...conversation, turns }
 }
 
 export function newConversation(id: string, prKey: string, subject: QuestionSubject, firstTurn: Turn): Conversation {
@@ -132,34 +147,81 @@ export function nextToRun(conversation: Conversation): Turn | null {
   return conversation.turns.find(turn => turn.status === 'queued') ?? null
 }
 
+type EarlierMessages = { question: string; answer: string }[]
+
 export type RunPlan =
   | { kind: 'continue'; command: string; sessionId: string }
-  | { kind: 'start'; command: string; sessionId: string; earlier: { question: string; answer: string }[] }
+  | { kind: 'start'; command: string; sessionId: string; earlier: EarlierMessages }
+  | { kind: 'fork'; command: string; sessionId: string; forkedFrom: string; earlier: EarlierMessages }
+
+/** The session a message can go to. */
+export interface UsableSession {
+  kind: 'continue' | 'fork'
+  command: string
+  session: AgentSession
+}
+
+const turnsBefore = ({ turns }: Conversation, turnId: string): Turn[] =>
+  turns.slice(
+    0,
+    turns.findIndex(turn => turn.id === turnId),
+  )
+
+const sessionOfTurn = ({ agentId, sessionId, worktree }: Turn): AgentSession | null =>
+  agentId && sessionId && worktree ? { agentId, sessionId, folder: worktree } : null
 
 /**
- * Continues the previous message's session when the same agent answered it, in the folder this run works in,
- * and can continue. Otherwise starts a new session, which is told the conversation so far. A session from
- * another folder would keep that folder's rules: rvu's worktree allows what the developer's own folder doesn't.
+ * The session to continue, if the last message that ran was answered, by the same agent. After a failed one, the agent
+ * may not have it any more. Messages that were stopped or never ran say nothing about that. The first message that runs
+ * forks the session the conversation comes from, which made the item's report. A later one never does, as the first may
+ * have failed because that session is gone.
+ */
+export function usableSession(
+  conversation: Conversation,
+  turnId: string,
+  agent: Agent,
+  origin: AgentSession | null,
+): UsableSession | null {
+  // One with an error never started, though it may have got a run.
+  const ran = turnsBefore(conversation, turnId).filter(({ runId, error }) => runId !== null && error === null)
+
+  if (ran.length === 0) {
+    if (!agent.forkCommand || origin?.agentId !== agent.id) return null
+    return { kind: 'fork', command: agent.forkCommand, session: origin }
+  }
+
+  const last = ran.findLast(({ status }) => status === 'answered' || status === 'failed')
+  const session = last?.status === 'answered' ? sessionOfTurn(last) : null
+  if (!agent.continueCommand || session?.agentId !== agent.id) return null
+
+  return { kind: 'continue', command: agent.continueCommand, session }
+}
+
+/**
+ * Continues or forks the usable session if the run works in its folder. Otherwise starts a new one, which is told the
+ * conversation so far. A session from another folder would keep that folder's rules: rvu's copy allows what the
+ * developer's own folder doesn't.
  */
 export function planRun(
   conversation: Conversation,
   turnId: string,
   agent: Agent,
+  found: UsableSession | null,
   run: { folder: string; newSessionId: string },
 ): RunPlan {
-  const index = conversation.turns.findIndex(turn => turn.id === turnId)
-  const before = conversation.turns.slice(0, index)
-  const previous = before.at(-1)
+  const usable = found?.session.folder === run.folder ? found : null
 
-  const sameSession =
-    previous?.status === 'answered' && previous.agentId === agent.id && previous.worktree === run.folder
-  if (agent.continueCommand && sameSession && previous.sessionId) {
-    return { kind: 'continue', command: agent.continueCommand, sessionId: previous.sessionId }
+  if (usable?.kind === 'continue') {
+    return { kind: 'continue', command: usable.command, sessionId: usable.session.sessionId }
   }
 
-  const earlier = before.flatMap(turn => (turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : []))
+  const earlier = turnsBefore(conversation, turnId).flatMap(turn =>
+    turn.answer ? [{ question: turn.question, answer: turn.answer.text }] : [],
+  )
+  const sessionId = run.newSessionId
 
-  return { kind: 'start', command: agent.startCommand, sessionId: run.newSessionId, earlier }
+  if (usable) return { kind: 'fork', command: usable.command, sessionId, forkedFrom: usable.session.sessionId, earlier }
+  return { kind: 'start', command: agent.startCommand, sessionId, earlier }
 }
 
 export interface TurnRun {
@@ -223,14 +285,10 @@ export function lastAnswer(conversation: Conversation): Answer | null {
   return conversation.turns.findLast(turn => turn.answer)?.answer ?? null
 }
 
-/** The newest answered turn's session and agent, for Copy session command. */
-export function latestSession(
-  conversation: Conversation,
-): { sessionId: string; agentId: string; worktree: string } | null {
+/** The newest answered turn's session, to go on with in a terminal. */
+export function latestSession(conversation: Conversation): AgentSession | null {
   const turn = conversation.turns.findLast(({ status }) => status === 'answered')
-  if (!turn?.sessionId || !turn.agentId || !turn.worktree) return null
-
-  return { sessionId: turn.sessionId, agentId: turn.agentId, worktree: turn.worktree }
+  return turn ? sessionOfTurn(turn) : null
 }
 
 export function lastActivity(conversation: Conversation): string {
@@ -239,10 +297,6 @@ export function lastActivity(conversation: Conversation): string {
   return times.reduce((newest, time) => (time > newest ? time : newest), conversation.createdAt)
 }
 
-/** Newest activity first: the order Agent › Questions lists them in, and steps through. */
-export const newestFirst = (conversations: readonly Conversation[]): Conversation[] =>
-  [...conversations].sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))
-
 export function isUnread(conversation: Conversation): boolean {
   const answer = lastAnswer(conversation)
   if (!answer) return false
@@ -250,14 +304,18 @@ export function isUnread(conversation: Conversation): boolean {
   return conversation.readAt === null || answer.at > conversation.readAt
 }
 
-/** Only an answer or a run that ended without one is news. Stopping and interrupting are the viewer's own doing. */
+/** Where the Agent tab shows it: a chat with its item, any other on its own. */
+const entryOf = ({ id, subject }: Conversation): AgentSelection =>
+  subject.kind === 'item' ? { kind: 'item', key: subject.itemKey } : { kind: 'question', id }
+
+/** Only an answer or a run that ended without one is news. Stopping and interrupting are the user's own doing. */
 export function questionNotification(
   conversation: Conversation,
   turn: Turn,
   place: string,
   setting: NotificationSettings['runs'],
 ): NotificationContent | null {
-  const target = { kind: 'question', conversationId: conversation.id } as const
+  const target = { kind: 'agent', prKey: conversation.prKey, entry: entryOf(conversation) } as const
 
   if (turn.status === 'answered' && setting === 'always') {
     return { title: `Agent answered · ${place}`, body: previewOf(turn.answer?.text), target }

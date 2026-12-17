@@ -1,8 +1,7 @@
-import type { Action } from '@core/actions/action'
-import { BACKGROUND_ENV, prEnv } from '@core/actions/env'
+import { BACKGROUND_ENV } from '@core/actions/env'
 import {
   endRun,
-  failedToStart,
+  endUnstarted,
   isRunning,
   isUnread,
   outcomeOf,
@@ -12,120 +11,161 @@ import {
   staleRuns,
   startRun,
   type ActionRun,
+  type LiveRun,
+  type NewRun,
+  type RunEnd,
 } from '@core/actions/run'
+import {
+  hasNews,
+  isBusy,
+  newsAfter,
+  readRunState,
+  runStatus,
+  stateNotification,
+  type RunState,
+} from '@core/actions/runState'
+import { refused } from '@core/agents/mcp'
+import type { ItemRef } from '@core/actions/items'
+import type { RunAgent } from '@core/agents/agent'
+import type { CodeVersion } from '@core/agents/references'
+import { reportOfRun, runsOfReport, type Report } from '@core/agents/reports'
+import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
-import { matchesRole } from '@core/views/roleFilter'
-import { entryPrKey, folderEntries, panelRuns, prNumberOf } from '@core/views/runList'
-import { groupByStackAndPr } from '@core/views/threadGroups'
+import { panelRuns, prNumberOf } from '@core/views/runList'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
 import { errorText } from '~/lib/errorText'
-import { onRunEnded, runCancel, runsList, runsPrune, runStart, type RunEnded } from '~/platform/runs'
+import { onRunState, runsList, runsPrune, type RunEnded, type RunStateCode } from '~/platform/runs'
 import { nowIso } from '~/lib/time'
-import { actionsPreference, runPanelCollapsedPreference } from './preferences/settings'
-import { allReviews } from './useAgentReviews'
+import { actionsPreference, runPanelOpenPreference } from './preferences/settings'
+import { reportOnScreen } from './agentSelection'
+import { cleanUpCopies, codeIn, watchClosedPrs } from './agentFolders'
+import { answerReporting } from './reportCalls'
+import { apply, changeRun, findRun, runs, save } from './workspace/runRecords'
 import { useAttempt } from './useAttempt'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
+import { useReports } from './useReports'
+import { openRun, useRunPanel, watchRunSelection } from './useRunPanel'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
+import {
+  forgetProcess,
+  listenToProcesses,
+  OUTSIDE_RUN,
+  resumeProcess,
+  runningProcesses,
+  startProcess,
+  stopProcess,
+  type ProcessOwner,
+} from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
-const {
-  actions,
-  runPanelCollapsed,
-  setRunPanelCollapsed,
-  folderViews,
-  folderFilters,
-  setFolderFilter,
-  notificationSettings,
-} = usePreferences()
+const { notificationSettings } = usePreferences()
+const { inActionsFolder, shownRunId, selectedRunId, panelOpenFor, canShowHere, selectIfOnScreen, showRun, showGoing } =
+  useRunPanel()
 
-/** Every run in the history, newest first. */
-const runs = shallowRef<ActionRun[]>([])
-/** One for the whole app: only that run's terminal is on screen. */
-const selectedRunId = ref<string | null>(null)
 /**
- * Runs saved but not yet spawned. The first one waits for the login environment.
- * A terminal attaching before the host knows the run would get nothing.
+ * Runs that are listed while what they need is prepared and their process is spawned, which waits for the login
+ * environment the first time. A terminal attaching before the host knows the run would get nothing.
  */
 const starting = shallowRef(new Set<string>())
-/** Runs the viewer asked to stop, until they have. */
+/** Runs the user asked to stop, until they have. */
 const cancelling = shallowRef(new Set<string>())
-/** A new object each time, so asking twice for the same run still counts. */
-const focusRequest = shallowRef<{ runId: string } | null>(null)
-// Shared and cheap to start, and `watchedRunId` below needs it before any caller exists.
+/** What the running programs last said about themselves, by run id. One that says nothing has none. */
+const states = shallowRef<ReadonlyMap<string, RunState>>(new Map())
+/** The running sessions that need the user or finished their turn, and weren't looked at since. */
+const sessionNews = shallowRef<ReadonlySet<string>>(new Set())
+// Shared and cheap to start, and what's watched below needs it before any caller exists.
 const windowFocused = useWindowFocus()
 
-function apply(changed: ActionRun[]) {
-  const byId = new Map(runs.value.map(run => [run.id, run]))
-  for (const run of changed) byId.set(run.id, run)
-  runs.value = [...byId.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+/** What Open report opens, if the run reported. */
+function reportOf(run: ActionRun): Report | null {
+  const { reports, items } = useReports()
+  return reportOfRun(run.id, reports.value, items.value)
 }
 
-async function save(changed: ActionRun[]) {
-  if (!changed.length) return
-  apply(changed)
-  await services().store.saveRuns(changed)
+/**
+ * The code a run's agent points at: what the run reads if that's fixed, else the PR's folder as it is now. Null when
+ * rvu can't tell, such as in a folder that's no checkout. What's reported is kept all the same.
+ */
+async function codeOf({ code, folder, prKey }: ActionRun): Promise<CodeVersion | null> {
+  if (code) return code
+
+  const pr = useWorkspace().snapshots.value.get(prKey)?.pr
+  if (!pr) return null
+
+  const { isOwnCopy, isCheckedOutIn, checkedOutIn } = useWorktrees()
+  // The PR may have been checked out elsewhere since the run started. A session in rvu's copy stays there.
+  const isThere = folder !== null && (isOwnCopy(folder) || (await isCheckedOutIn(folder, pr)))
+  const readIn = isThere ? folder : ((await checkedOutIn(pr)) ?? folder)
+  if (!readIn) return null
+
+  return codeIn(pr, readIn).catch(() => null)
 }
 
-const findRun = (id: string | null) => runs.value.find(run => run.id === id) ?? null
+/**
+ * The host gives up on a call after 30 seconds (`CALL_TIMEOUT` in `mcp.rs`) and has the agent send it again, which
+ * would report the same thing twice. A fetch or a snapshot can take longer, so it's reported without its code then.
+ */
+const READ_CODE_FOR_MS = 20_000
 
-/** The PR on screen's runs, for the panel. */
-const currentPrRuns = computed(() => {
-  const pr = useWorkspace().currentPr.value
-  return pr ? panelRuns(runs.value, pr.key) : []
+const codeInTime = (run: ActionRun): Promise<CodeVersion | null> =>
+  Promise.race([codeOf(run), new Promise<null>(resolve => setTimeout(() => resolve(null), READ_CODE_FOR_MS))])
+
+/** From the run as it's kept, so a reload of the page changes nothing for its agent. */
+const ownerOf = (runId: string): ProcessOwner => ({
+  async onCall(call) {
+    const run = findRun(runId)
+    if (!run) return refused('This run is over.')
+
+    return answerReporting(run, call, () => codeInTime(run))
+  },
+  // A command has no agent of rvu's, so there's no session to continue.
+  onSession: sessionId => changeRun(runId, run => ({ ...run, agent: run.agent && { ...run.agent, sessionId } })),
+  async onEnd(ended, stopped) {
+    const run = findRun(runId)
+    if (run && isRunning(run)) await recordEnd(run, ended, stopped)
+  },
 })
 
-/** The folder shows the selected run's terminal in its own detail pane, so the panel would show it twice. */
-const inActionsFolder = computed(() => {
-  const selection = useWorkspace().selection.value
-  return selection.kind === 'folder' && selection.id === 'actions'
-})
+/** Runs at work, for the Actions row's spinner. A session waiting for the user isn't. */
+const busyCount = computed(() => runs.value.filter(run => isBusy(run, states.value.get(run.id))).length)
 
-/** What the Actions folder lists, runs and reviews, as its filter has it. */
-const folderEntryList = computed(() => {
-  const { roleOf } = useWorkspace()
-  return folderEntries(runs.value, allReviews.value, folderFilters.value.actions, roleOf.value)
-})
-
-/** The same, by stack and PR, while the folder is grouped. */
-const folderEntryTree = computed(() => {
-  const { stackOf } = useWorkspace()
-  return folderViews.value.actions === 'grouped'
-    ? groupByStackAndPr(folderEntryList.value, entryPrKey, stackOf.value)
-    : null
-})
-
-/** Runs and reviews going, for the Actions row's spinner. */
-const runningCount = computed(
-  () => runs.value.filter(isRunning).length + allReviews.value.filter(review => review.status === 'running').length,
-)
-
-const panelVisible = computed(
-  () => currentPrRuns.value.length > 0 && !runPanelCollapsed.value && !inActionsFolder.value,
-)
-
-/** The run whose terminal is on screen, if any. */
-const shownRunId = computed(() => {
-  const list = inActionsFolder.value ? runs.value : panelVisible.value ? currentPrRuns.value : []
-  return list.some(run => run.id === selectedRunId.value) ? selectedRunId.value : null
-})
-
-/** The run in front of the viewer, if any. Its ending is no news to them. */
+/** The run in front of the user, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
-/** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs and reviews. */
-const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, allReviews.value))
+/** The report in front of the user, if any. Its runs' ends are no news to them. */
+const watchedReport = computed(() => {
+  const shown = reportOnScreen.value
+  return windowFocused.value && shown ? useReports().reportOf(shown.prKey, shown.key) : null
+})
 
-/** Selects the run and brings the panel back, which is where it shows outside the Actions folder. */
-function showRun(run: ActionRun) {
-  selectedRunId.value = run.id
-  if (runPanelCollapsed.value && !inActionsFolder.value) void setRunPanelCollapsed(false)
+/** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
+const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, sessionNews.value))
+
+function setSessionNews(runId: string, isNews: boolean) {
+  const next = new Set(sessionNews.value)
+  if (isNews) next.add(runId)
+  else next.delete(runId)
+  sessionNews.value = next
 }
 
-const markRead = (run: ActionRun) => save([{ ...run, readAt: nowIso() }])
+function saveRead(ended: ActionRun[]) {
+  const readAt = nowIso()
+  return save(ended.map(run => ({ ...run, readAt })))
+}
+
+/** A running session's news isn't stored, so only an ended run is saved as read. */
+async function markRead(run: ActionRun) {
+  setSessionNews(run.id, false)
+  if (!isRunning(run)) await saveRead([run])
+}
+
+const isRunOfWatchedReport = ({ id }: ActionRun) =>
+  watchedReport.value !== null && runsOfReport(watchedReport.value, useReports().items.value).has(id)
+
 const markUnread = (run: ActionRun) => save([{ ...run, readAt: null }])
 
 async function dismiss(run: ActionRun) {
@@ -140,81 +180,144 @@ async function clearFinished(prKey: string) {
   for (const run of finished) disposeTerminal(run.id)
 }
 
-async function onEnded({ runId, exitCode, signal }: RunEnded) {
-  const run = findRun(runId)
-  if (!run || !isRunning(run)) return
+function setState(runId: string, state: RunState) {
+  states.value = new Map(states.value).set(runId, state)
+}
 
-  const end = outcomeOf({ exitCode, signal }, cancelling.value.has(runId), nowIso())
-  const watched = watchedRunId.value === runId
-  const ended = endRun(run, end, watched)
+/** A run that ended takes no state: a job it left in the background can still print one. */
+function onState({ runId, code }: RunStateCode) {
+  const run = findRun(runId)
+  const state = readRunState(code)
+  if (!run || !isRunning(run) || !state) return
+
+  const before = states.value.get(runId)
+  const isNews = newsAfter(sessionNews.value.has(runId), before, state, watchedRunId.value === runId)
+  setState(runId, state)
+  setSessionNews(runId, isNews)
+  // A session that rests may have checked the PR out, or committed.
+  if (runStatus(run, state) === 'idle') void useWorktrees().refresh(repoOfPrKey(run.prKey))
+  if (!isNews || before?.phase === state.phase) return
+
+  const notification = stateNotification(run, state, prNumberOf(run.prKey), notificationSettings.value.runs)
+  if (notification) notify(notification)
+}
+
+async function recordEnd(run: ActionRun, exit: RunEnded, stopped: boolean) {
+  const watched = watchedRunId.value === run.id || isRunOfWatchedReport(run)
+  // Quitting a session that had nothing to do is no news, though a finished turn nobody saw still is.
+  const rested = runStatus(run, states.value.get(run.id)) === 'idle'
+  const known = watched || (rested && !sessionNews.value.has(run.id))
+  const ended = endRun(run, outcomeOf(exit, stopped, nowIso()), known)
+  forgetProgress(run.id)
   await save([ended])
 
-  const notification = watched
-    ? null
-    : runNotification(
-        ended,
-        useWorkspace().snapshots.value.get(run.prKey)?.pr.number ?? prNumberOf(run.prKey),
-        notificationSettings.value.runs,
-      )
+  const notification =
+    watched || rested
+      ? null
+      : runNotification(ended, reportOf(ended), prNumberOf(run.prKey), notificationSettings.value.runs)
   if (notification) notify(notification)
 
-  const next = new Set(cancelling.value)
-  next.delete(runId)
-  cancelling.value = next
-
+  if (useWorktrees().isOwnCopy(run.folder)) cleanUpCopies()
   // Actions often add worktrees, or commit in them.
   void useWorktrees().refresh(repoOfPrKey(run.prKey))
+}
+
+/** Drops what only a running run has. */
+function forgetProgress(runId: string) {
+  states.value = new Map([...states.value].filter(([id]) => id !== runId))
+  setSessionNews(runId, false)
+  cancelling.value = new Set([...cancelling.value].filter(id => id !== runId))
+}
+
+/** One heard since the host was asked is newer than its answer. */
+function adoptStates(live: LiveRun[]) {
+  for (const { runId, state: code } of live) {
+    const run = findRun(runId)
+    const state = code && readRunState(code)
+    if (run && isRunning(run) && state && !states.value.has(runId)) setState(runId, state)
+  }
 }
 
 /** Pulls in what happened while the page wasn't there, and trims the history. */
 async function load() {
   const { store } = services()
   await actionsPreference.load()
-  await runPanelCollapsedPreference.load()
+  await runPanelOpenPreference.load()
 
-  // Before listing, so an end between the two isn't missed. One before it is in the list.
-  await onRunEnded(ended => void onEnded(ended))
   runs.value = await store.listRuns()
-  const reconciled = reconcile(runs.value, await runsList(), nowIso())
+  // Known before anything is heard, or an agent's call would be turned away. This is before anything is saved, as
+  // questions are heard through it too, whether or not saving works.
+  for (const { id, prKey, folder, agent } of runs.value.filter(isRunning)) {
+    resumeProcess({ runId: id, prKey, folder, sessionId: agent?.sessionId ?? null }, ownerOf(id))
+  }
+  // Before Rust is asked, so an end or a state between the two isn't missed. One before it is in Rust's list.
+  await listenToProcesses()
+  await onRunState(onState)
+
+  // Panels open with only what's news. Picked before reconciling, so a run that quitting cut off still shows once:
+  // that's the way back to its session.
+  const stale = staleRuns(runs.value)
+  const live = await runsList()
+  const reconciled = reconcile(runs.value, live, nowIso())
   apply(reconciled)
-  // Panels open with only what's news.
-  await save([...reconciled, ...staleRuns(runs.value).map(run => ({ ...run, dismissed: true }))])
+  adoptStates(live)
+  for (const { id } of reconciled) await forgetProcess(id)
+  watchClosedPrs()
+
+  await save([...reconciled, ...stale.map(run => ({ ...run, dismissed: true }))])
 
   const pruned = runsToPrune(runs.value)
   await store.deleteRuns(pruned)
   runs.value = runs.value.filter(run => !pruned.includes(run.id))
-  await runsPrune(runs.value.map(run => run.id))
+  await runsPrune(await runsToKeep())
 
-  watchSelection()
+  watchRunSelection()
+  watchReading()
 }
 
-function watchSelection() {
-  // A new PR on screen, or the selected run leaving its list, selects the newest one there.
-  // The Actions folder lists every run, and its selection is the viewer's.
+/** Whose output and folder stay: the runs of the history and of stored questions, and what copied commands name. */
+async function runsToKeep(): Promise<string[]> {
+  const conversations = await services().store.listConversations()
+  const turns = conversations.flatMap(conversation => conversation.turns)
+  const questionRuns = turns.flatMap(turn => (turn.runId ? [turn.runId] : []))
+
+  return [...runs.value.map(run => run.id), ...questionRuns, OUTSIDE_RUN]
+}
+
+/** Coming into view is reading it, also by being there at the start. Looking at a report is seeing that its runs ended. */
+function watchReading() {
   watch(
-    [currentPrRuns, inActionsFolder],
-    ([list, inFolder]) => {
-      if (inFolder || list.some(run => run.id === selectedRunId.value)) return
-      selectedRunId.value = list[0]?.id ?? null
+    watchedRunId,
+    id => {
+      const run = findRun(id)
+      if (run && hasNews(run, sessionNews.value)) void markRead(run)
     },
     { immediate: true },
   )
-  // Coming into view is reading it.
-  watch(watchedRunId, id => {
-    const run = findRun(id)
-    if (run && isUnread(run)) void markRead(run)
-  })
+  watch(
+    () => windowFocused.value && reportOnScreen.value,
+    () => void saveRead(runs.value.filter(run => isUnread(run) && isRunOfWatchedReport(run))),
+    { immediate: true },
+  )
 }
 
-/** From a notification: the Actions folder with that run selected, which works even once its PR has closed. */
-export async function openRun(runId: string) {
-  const { select, roleOf } = useWorkspace()
-  select({ kind: 'folder', id: 'actions' })
-  const run = findRun(runId)
-  if (!run) return
-  // It was asked for, so the list shouldn't hide it.
-  if (!matchesRole(folderFilters.value.actions, roleOf.value(run.prKey))) await setFolderFilter('actions', 'all')
-  selectedRunId.value = run.id
+/** What a run's process starts with, once it's prepared. */
+export interface RunStart {
+  folder: string
+  code: CodeVersion | null
+  /** The ones that still exist. */
+  items: ItemRef[]
+  /** With the session it has from now on, so a run cut off before this has none to continue. */
+  agent: RunAgent | null
+  /** What the process gets, also when the run doesn't keep it. */
+  sessionId: string
+  env: Record<string, string>
+  /** Given on stdin, without a terminal. Null runs the command in one. */
+  prompt: string | null
+}
+
+function doneStarting(runId: string) {
+  starting.value = new Set([...starting.value].filter(id => id !== runId))
 }
 
 let initialized = false
@@ -222,120 +325,145 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
+  // Started first: by the time an agent's call is answered, the reports and their keys are known, and rvu's copies.
+  useReports()
+  useWorktrees()
   whenReady(load)
 }
 
-/** PR actions: what the viewer defined, and their runs. Reads the workspace, which never reads this. */
+/** The runs of PR actions, which `usePrActions` starts. Reads the workspace, which never reads this. */
 export function useActionRuns() {
   init()
-  const { snapshots } = useWorkspace()
-  const { folderOf } = useWorktrees()
   const toast = useToast()
   const attempt = useAttempt()
 
   /**
-   * Selects it, unless that would take the viewer away from a program they're typing
-   * into. An interactive run opens the panel and takes the keyboard. A background one
-   * stays out of the way, with a toast if its panel is closed.
+   * Selects it, unless that would take the user away from a program they're typing
+   * into. A terminal run opens the panel and takes the keyboard. A background one
+   * stays out of the way.
    */
   function reveal(run: ActionRun) {
-    const selected = findRun(selectedRunId.value)
-    const busy = selected && isRunning(selected) && selected.mode === 'interactive'
-    if (run.mode === 'interactive') {
-      showRun(run)
-      focusRequest.value = { runId: run.id }
+    if (run.mode === 'terminal') {
+      showGoing(run)
       return
     }
-    if (!busy) selectedRunId.value = run.id
-    if (runPanelCollapsed.value && !inActionsFolder.value) {
-      toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: () => showRun(run) }] })
-    }
+
+    const selected = findRun(selectedRunId.value)
+    const busy = selected && isRunning(selected) && selected.mode === 'terminal'
+    if (!busy) selectIfOnScreen(run)
   }
 
-  async function launch(action: Pick<Action, 'id' | 'name' | 'command' | 'mode'>, pr: PullRequest) {
-    const run = startRun(action, pr, crypto.randomUUID(), nowIso())
+  /** A background run works out of sight while its panel is closed. */
+  function sayStarted(run: ActionRun) {
+    if (run.mode === 'terminal' || panelOpenFor(run.prKey) || inActionsFolder.value) return
+
+    // The user may have gone elsewhere by the time they click.
+    const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
+    toast.add({
+      title: `Started ${run.actionName}`,
+      actions: [{ label: 'Show', onClick: show }],
+    })
+  }
+
+  const sayFailed = (run: ActionRun, error: string) =>
+    toast.add({ title: `Couldn’t start ${run.actionName}: ${error}`, color: 'error' })
+
+  /** Starts the run's process, unless the run was cancelled while this was prepared. */
+  async function begin(runId: string, pr: PullRequest, { sessionId, env, prompt, ...known }: RunStart) {
+    // Saved before starting, so what an agent reports is about the code it was given.
+    await changeRun(runId, run => (isRunning(run) ? { ...run, ...known } : run))
+    const run = findRun(runId)
+    if (!run || !isRunning(run)) return
+
+    await startProcess({
+      runId,
+      // The head it reads, which may not be the PR's newest.
+      pr: known.code ? { ...pr, headOid: known.code.head } : pr,
+      command: run.command,
+      folder: known.folder,
+      sessionId,
+      tools: REPORTING_TOOLS,
+      owner: ownerOf(runId),
+      env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
+      input: prompt ? { kind: 'stdin', text: prompt } : { kind: 'terminal', ...lastTerminalSize() },
+    })
+    if (!cancelling.value.has(runId)) sayStarted(run)
+  }
+
+  /** One that was cancelled meanwhile stays cancelled. */
+  async function failStart(runId: string, error: string) {
+    const run = findRun(runId)
+    if (!run || !isRunning(run)) return
+
+    const isCancelled = cancelling.value.has(runId)
+    if (!isCancelled && shownRunId.value !== runId) sayFailed(run, error)
+    forgetProgress(runId)
+    const at = nowIso()
+    const end: RunEnd = isCancelled ? { status: 'cancelled', at } : { status: 'failed', at, exitCode: null, error }
+    await save([endUnstarted(run, end, watchedRunId.value === runId)])
+  }
+
+  /**
+   * Lists the run, then has `prepare` get it ready and start it. One that can't start ends as failed, with a toast
+   * unless it's on screen. Null when it couldn't be saved.
+   */
+  async function launch(
+    newRun: NewRun,
+    pr: PullRequest,
+    prepare: (start: (at: RunStart) => Promise<void>) => Promise<void>,
+  ): Promise<ActionRun | null> {
+    const run = startRun(newRun, crypto.randomUUID(), nowIso())
     // Before it's listed, since being listed can put its terminal on screen.
     starting.value = new Set([...starting.value, run.id])
     try {
       // Saved before starting, so a run that starts can't go unrecorded.
       await save([run])
     } catch (e) {
-      starting.value = new Set([...starting.value].filter(id => id !== run.id))
-      toast.add({ title: `Couldn’t start ${run.actionName}: ${errorText(e)}`, color: 'error' })
-      return
+      doneStarting(run.id)
+      runs.value = runs.value.filter(({ id }) => id !== run.id)
+      sayFailed(run, errorText(e))
+      return null
     }
+
     reveal(run)
     try {
-      const cwd = await folderOf(pr)
-      if (!cwd) throw new Error(`Set a checkout for ${pr.repo} to run actions.`)
-      const { cols, rows } = lastTerminalSize()
-      await runStart({
-        runId: run.id,
-        command: run.command,
-        cwd,
-        env: { ...prEnv(pr), ...(run.mode === 'background' ? BACKGROUND_ENV : {}) },
-        cols,
-        rows,
-      })
+      await prepare(at => begin(run.id, pr, at))
     } catch (e) {
-      await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])
+      await failStart(run.id, errorText(e))
     } finally {
-      starting.value = new Set([...starting.value].filter(id => id !== run.id))
+      doneStarting(run.id)
     }
-  }
-
-  /** Picking an action that's already running on the PR shows that run rather than starting another. */
-  async function start(action: Action, pr: PullRequest) {
-    const running = runs.value.find(run => run.actionId === action.id && run.prKey === pr.key && isRunning(run))
-    if (running) {
-      if (running.dismissed) await save([{ ...running, dismissed: false }])
-      showRun(running)
-      if (running.mode === 'interactive') focusRequest.value = { runId: running.id }
-      return
-    }
-    await launch(action, pr)
-  }
-
-  /** The action as it's defined now, so a fixed command takes effect, or as it ran if it's gone. */
-  async function runAgain(run: ActionRun) {
-    const pr = snapshots.value.get(run.prKey)?.pr
-    if (!pr) {
-      toast.add({ title: 'That PR isn’t stored any more, so it can’t run again.', color: 'error' })
-      return
-    }
-    const action = actions.value.find(a => a.id === run.actionId) ?? {
-      id: run.actionId,
-      name: run.actionName,
-      command: run.command,
-      mode: run.mode,
-    }
-    await launch(action, pr)
+    return run
   }
 
   async function cancel(run: ActionRun) {
     if (!isRunning(run)) return
+
+    const isPreparing = starting.value.has(run.id) && !runningProcesses().some(({ runId }) => runId === run.id)
+    if (isPreparing) {
+      doneStarting(run.id)
+      await changeRun(run.id, run => endUnstarted(run, { status: 'cancelled', at: nowIso() }, true))
+      return
+    }
+
     cancelling.value = new Set([...cancelling.value, run.id])
     await attempt(
-      () => runCancel(run.id),
+      () => stopProcess(run.id),
       message => `Couldn’t cancel ${run.actionName}: ${message}`,
     )
   }
 
   return {
     runs,
-    currentPrRuns,
-    folderEntryList,
-    folderEntryTree,
-    runningCount,
-    selectedRunId,
-    panelVisible,
-    inActionsFolder,
+    states,
+    sessionNews,
+    reportOf,
+    hasNews: (run: ActionRun) => hasNews(run, sessionNews.value),
+    busyCount,
     unread,
     starting,
     cancelling,
-    focusRequest,
-    start,
-    runAgain,
+    launch,
     cancel,
     dismiss,
     clearFinished,

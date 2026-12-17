@@ -1,5 +1,5 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, prs, snapshots, teamStack } from '../../../.storybook/fixtures'
+import { API, WEB, prs, runs, snapshots, teamStack } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { usePrSelection } from '~/composables/usePrSelection'
@@ -25,6 +25,11 @@ export const CursorOnAPr = meta.story({
       },
     }),
   ],
+})
+
+/** A run on the middle PR that failed unseen. */
+export const RunNews = meta.story({
+  decorators: [withWorkspace({ runs: [{ ...runs[1]!, prKey: prs.refreshTokens.key }] })],
 })
 
 /** All three picked: each has its own reviewer and only some have each label, so both show faded. */

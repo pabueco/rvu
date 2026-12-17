@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { filePatch, isGenerated, type FileChange } from '@core/domain/prFiles'
 import { plural } from '@core/domain/words'
+import { itemsSince, type DiffItem } from '@core/views/diffItems'
 import type { AgentPanel } from '~/composables/useAgentQuestions'
-import { STARTING_POINT_BADGES } from '~/lib/badges'
+import { AGENT_ICON, STARTING_POINT_BADGES } from '~/lib/badges'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 const props = defineProps<{ file: FileChange }>()
@@ -11,7 +12,7 @@ const files = useFiles()
 const commands = usePrCommands()
 const attempt = useAttempt()
 const { currentPr, currentSubject, findThread } = useWorkspace()
-const { panel, panelConversation } = useAgentQuestions()
+const { panel, panelSubject } = useAgentQuestions()
 
 const file = toRef(props, 'file')
 const seen = computed(() => files.seenOf(file.value))
@@ -73,7 +74,7 @@ const differenceNote = computed(() => {
   return 'How your local version differs from GitHub’s: + only yours, − only on GitHub.'
 })
 
-/** Generated files the viewer asked to see anyway, for as long as the app runs. */
+/** Generated files the user asked to see anyway, for as long as the app runs. */
 const shownGenerated = ref(new Set<string>())
 const folded = computed(() => isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path))
 
@@ -91,19 +92,22 @@ const prKeys = computed(() => {
   return subject.kind === 'pr' ? [subject.key] : subject.stack.members.map(member => member.pr.key)
 })
 
-/** The agent's panel, when it's about lines of this file or a thread on it. */
+/** The agent's panel, when it's about lines of this file, or a thread or an item on it. */
 const agentPanel = computed(() => {
   const open = panel.value
   if (!open || !prKeys.value.includes(open.prKey)) return null
 
-  return pathOf(open) === file.value.path ? open : null
+  return pathsOf(open).includes(file.value.path) ? open : null
 })
 
-function pathOf(open: AgentPanel): string | null {
-  if (open.kind === 'thread') return findThread(open.threadKey)?.thread.path ?? null
+/** The files it shows beside. An item can have a card in more than one. */
+function pathsOf(open: AgentPanel): (string | null | undefined)[] {
+  const subject = panelSubject(open)
+  if (!subject) return []
 
-  const subject = panelConversation(open)?.subject
-  return subject?.kind === 'lines' ? subject.anchor.path : null
+  if (subject.kind === 'thread') return [findThread(subject.threadKey)?.thread.path]
+  if (subject.kind === 'lines') return [subject.anchor.path]
+  return files.itemPaths(open.prKey, subject.itemKey)
 }
 
 const scroller = ref<HTMLElement | null>(null)
@@ -127,6 +131,19 @@ const canShowWhole = computed(() => {
 })
 /** The toggle can be on for a path that is shown differently elsewhere, so the diff also needs the toggle to be offered. */
 const whole = computed(() => isWholeFile.value && canShowWhole.value)
+
+const fileItems = computed(() => files.itemsShownFor(file.value.path))
+/** Those the diff has lines for. A whole file has all lines, and a file without a diff none. */
+const drawnItems = computed(() => {
+  if (noLines.value) return []
+  return since.value && !whole.value ? itemsSince(fileItems.value, since.value.file) : fileItems.value
+})
+const distinctItems = (placed: DiffItem[]) => new Set(placed.map(({ item }) => item)).size
+const hiddenItems = computed(() => distinctItems(fileItems.value) - distinctItems(drawnItems.value))
+const hiddenItemsNote = computed(() => {
+  const [are, they] = hiddenItems.value === 1 ? ['isn’t', 'It’s'] : ['aren’t', 'They’re']
+  return `${plural(hiddenItems.value, 'item')} on this file ${are} in this diff. ${they} on the Agent tab.`
+})
 
 // A stack's diff is on no one PR's page on GitHub.
 const openOnGitHub = computed(() =>
@@ -157,7 +174,7 @@ const seenButton = computed(() =>
     : ({ icon: 'i-lucide-circle', label: 'Mark seen', variant: 'ghost', color: 'neutral' } as const),
 )
 
-// Only the Files tab reads through a list. Elsewhere, moving on is up to the viewer.
+// Only the Files tab reads through a list. Elsewhere, moving on is up to the user.
 const seenTip = computed(() => {
   if (seen.value === 'seen') return 'Mark not seen'
   return files.shown.value ? 'Mark seen, and go to the next file' : 'Mark seen'
@@ -262,6 +279,8 @@ async function toggleSeen() {
           <UButton label="Show in Remote" variant="link" size="xs" class="p-0" @click="files.setSource('remote')" />
         </CodeNote>
 
+        <CodeNote v-if="hiddenItems" :icon="AGENT_ICON">{{ hiddenItemsNote }}</CodeNote>
+
         <CodeNote v-if="file.previousPath && file.patch">
           Renamed from <span class="font-mono">{{ file.previousPath }}</span>
         </CodeNote>
@@ -296,6 +315,7 @@ async function toggleSeen() {
           :pr="currentPr"
           :file="diffFile"
           :patch="patch"
+          :agent-items="drawnItems"
           :load-contents="loadContents"
           :whole-file="whole"
           :new-side-only="newSideOnly"

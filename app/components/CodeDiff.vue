@@ -49,7 +49,10 @@ const emit = defineEmits<{
   wholeFileShown: [firstChange: HTMLElement]
 }>()
 defineSlots<{
+  /** Above the code. */
   default?: () => unknown
+  /** Below the code. */
+  footer?: () => unknown
   annotation?: (props: { annotationKey: string }) => unknown
 }>()
 
@@ -304,6 +307,7 @@ onBeforeUnmount(() => {
   <figure class="rounded-md border border-default overflow-hidden" :aria-label="label">
     <slot />
     <div ref="host" class="select-text" @pointerdown.capture="clearTintOnPlus" />
+    <slot name="footer" />
     <Teleport v-for="[key, target] in targets" :key="key" :to="target">
       <slot name="annotation" :annotation-key="key" />
     </Teleport>

@@ -46,7 +46,8 @@ Press `?` for keyboard shortcuts, `Cmd+K` to find PRs, people, and commands, or 
 - **PR management.** Check review and CI status, edit PRs, request reviews, and collect links from tools like Linear.
 - **Stacked PRs.** See what needs attention across manual and Graphite stacks, and update several PRs at once.
 - **Local and GitHub diffs.** Compare committed changes, comment on lines, and sync viewed files with GitHub.
-- **Worktrees and PR actions.** Find a PR's checkout, open files in your editor, and run your own shell commands.
+- **Worktrees and PR actions.** Check a PR out or find where it is, open files in your editor, and run your own prompts and shell commands on it.
+- **Agents.** Have Claude Code, Codex, or another agent review or explain a PR, answer its report point by point, and ask it about comments and lines.
 - **Keyboard navigation.** Jump between threads, files, and stacks, or find a PR by pasting its link into the command bar.
 - **Find on the page.** `Cmd+F` finds text in the window, code in diffs included, and highlights every match.
 - **Menu bar inbox.** Read threads and mark them done from the menu bar, with configurable desktop notifications.
@@ -126,7 +127,7 @@ The **Local** view shows threads only where the file content matches GitHub's. T
 
 ## Worktrees
 
-Set a local checkout and rvu lists all worktrees for the repo. It shows which PR or branch is checked out, how many files have uncommitted changes, and whether there are commits ahead of or behind GitHub. The PR header shows the matching checkout when one is available.
+Set a local checkout and rvu lists all worktrees for the repo. It shows which PR or branch is checked out, how many files have uncommitted changes, and whether there are commits ahead of or behind GitHub. The PR header shows the matching checkout, or a **Check out** button when there's none. It uses your main checkout, and its menu offers a new worktree next to it. rvu switches a checkout's branch only when you pick a checkout or run an action of yours that does.
 
 **Worktrees** marks a worktree with a branch **Free to reuse** when its PR is closed or merged and its working tree is clean. The branch must be at the PR's head commit or have had no commits since the PR closed. The main checkout stays **In use**.
 
@@ -134,7 +135,11 @@ Open a worktree in your editor, reveal it in Finder, or copy its path. **Setting
 
 ## PR actions
 
-Define a shell command in **Settings > Actions** and run it from **Run** in the PR header or from the command bar. It uses your login shell's environment and runs in the PR's worktree when available, or in the repo's local checkout. The command receives PR details through environment variables.
+An action is a prompt for an AI agent or a shell command. Define it in **Settings > Actions** and run it from **Run** in the PR header or from the command bar. **Review** and **Explain this PR** are there to start with. An action runs in the folder the PR is checked out in. When there are several, rvu asks which one. When there's none, it asks how to check the PR out and starts the action after that. Turn on **Checks out the PR** for an action that does this itself. Prompts in the background don't need the PR checked out.
+
+Prompts go to an agent you set up in **Settings > Agents** (see [Agents](#agents)), in a terminal in rvu or in the background. In the **Run** menu you can add a note and pick which comments and reported items the agent gets. rvu shows when an agent needs you, and can continue its session after it ended.
+
+Commands use your login shell's environment and receive the PR through environment variables.
 
 | Variable | Value |
 | --- | --- |
@@ -144,24 +149,44 @@ Define a shell command in **Settings > Actions** and run it from **Run** in the 
 | `RVU_BRANCH` | Head branch |
 | `RVU_BASE_BRANCH` | Base branch |
 | `RVU_HEAD_SHA` | Head commit |
+| `RVU_NOTE` | Note from the **Run** menu |
+| `RVU_ITEMS` | Comments and items ticked in the **Run** menu |
 
-For example, an action can check out the PR and run its tests.
+For example, an action can list the PR's commits.
 
 ```sh
-gh pr checkout "$RVU_PR_NUMBER" && pnpm test
+git log --oneline "origin/$RVU_BASE_BRANCH..HEAD"
 ```
 
-A background action shows its output in a read-only terminal. An interactive action lets you type in the terminal. Press `Cmd+J` for the current PR's runs or open **Actions** for runs across repos. Runs continue when you close the window, and rvu asks before quitting with active runs. [PR action reference](docs/SPEC.md#pr-actions)
+A command in the background shows its output in a read-only terminal. One in a terminal lets you type. Press `Cmd+J` for the current PR's runs or open **Actions** for runs across repos. Runs continue when you close the window, and rvu asks before quitting with active runs. [PR action reference](docs/SPEC.md#pr-actions)
+
+## Agents
+
+Agents report on a PR's **Agent** tab (`g e`), which only you see. A report has items, such as a problem with the code that shows it. Answer an item with **Agree** (`a`), **Done** (`d`), or **Dismiss** (`x`), and add a note. Items you agreed with start ticked in the **Run** menu, for an action that fixes them. Items about specific lines also show in the diff on the **Files** tab, where you can answer them too. **Comment on the PR** turns an item into a draft comment or reply, which you send yourself.
+
+Use **Ask agent** on a thread or on lines in a diff to ask about them, or write below an item to ask about it. The answers stay in rvu until you put one into a reply or comment.
+
+An agent is a set of shell commands in **Settings > Agents**, with examples for Claude Code and Codex. Only the command that starts it in the background is required.
+
+| Command | What it's for |
+| --- | --- |
+| Start, in the background | Questions and prompts in the background |
+| Follow up | The next message to the same session |
+| Fork | Questions about a reported item, in a copy of the session that made its report |
+| Start, in a terminal | Prompts in a terminal |
+| Continue, in a terminal | Going on with a session in rvu or in your own terminal |
+
+For questions and prompts in the background, agents read the PR in the folder it's checked out in, or in rvu's copy of the PR, a worktree of its own, when it isn't checked out. rvu asks which one to use when there are several folders, or when the folder misses commits that were pushed. [Agent tab reference](docs/SPEC.md#agent-tab)
 
 ## Menu bar and notifications
 
 Click the menu bar icon to read your inbox from any app. Click a thread to open it in rvu, `Cmd`-click to open it in the browser, or right-click to mark it read, unread, or done in the panel.
 
-Desktop notifications cover new threads that need you, review requests, approved PRs that need action, and completed actions. Change which notifications you receive and whether the Dock shows the inbox count in **Settings > Notifications**. Use **Settings > General** to hide the menu bar icon or start rvu in the background at login.
+Desktop notifications cover new threads that need you, review requests, approved PRs that need action, actions that finished or need you, and answers from agents. Change which notifications you receive and whether the Dock shows the inbox count in **Settings > Notifications**. Use **Settings > General** to hide the menu bar icon or start rvu in the background at login.
 
 ## Data storage
 
-rvu is a single-user app. It calls GitHub directly using your `gh` login. The token stays in memory in the Rust backend. Cached GitHub data, drafts, read markers, and settings are stored in `~/Library/Application Support/dev.pabueco.rvu/rvu.db`. You can read cached conversations offline. Removing a repo clears its cached data.
+rvu is a single-user app. It calls GitHub directly using your `gh` login. The token stays in memory in the Rust backend. Cached GitHub data, drafts, agents' reports, read markers, and settings are stored in `~/Library/Application Support/dev.pabueco.rvu/rvu.db`. You can read cached conversations offline. Removing a repo clears its cached data.
 
 ## Development
 

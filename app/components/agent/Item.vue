@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import type { QuestionSubject } from '@core/agents/conversation'
+import { awaitsYou, type Item } from '@core/agents/reports'
+import { renderLocally } from '~/lib/localMarkdown'
+
+/** One item of a report: what the agent says, the code it points at, the chat about it, and the user's answer. */
+const props = defineProps<{ item: Item }>()
+
+const { snapshots } = useWorkspace()
+const { chatOf } = useAgentQuestions()
+const { copyForAgent } = useItemActions()
+const { changed } = useCodeChanged(() => props.item)
+const attempt = useAttempt()
+
+const pr = computed(() => snapshots.value.get(props.item.prKey)?.pr ?? null)
+const subject = computed((): QuestionSubject => ({ kind: 'item', itemKey: props.item.key }))
+const chat = computed(() => chatOf(props.item.prKey, props.item.key))
+useConversationShown(() => chat.value?.id ?? null)
+
+const textHtml = computed(() => renderLocally(props.item.text))
+
+const menu = [
+  [
+    {
+      label: 'Copy for agent',
+      icon: 'i-lucide-copy',
+      kbds: ['C', 'A'],
+      onSelect: () => void attempt(() => copyForAgent(props.item)),
+    },
+  ],
+]
+</script>
+
+<template>
+  <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Item">
+    <AgentPaneHeader :menu="menu">
+      <UBadge v-if="awaitsYou(item)" label="Needs your decision" color="primary" variant="soft" class="shrink-0" />
+      <span v-if="item.important" class="shrink-0 text-sm font-semibold text-highlighted">! Important</span>
+      <InlineTag v-for="label in item.labels" :key="label" class="truncate">{{ label }}</InlineTag>
+    </AgentPaneHeader>
+
+    <AgentConversation v-if="pr" :key="`${item.prKey}:${item.key}`" :conversation="chat" :subject="subject" :pr="pr">
+      <p v-if="changed" class="flex items-center gap-1.5 text-sm text-warning">
+        <UIcon name="i-lucide-git-commit-horizontal" class="size-4 shrink-0" />
+        <span>Code changed since the report</span>
+      </p>
+
+      <h2 class="text-lg font-semibold text-highlighted select-text">{{ item.title }}</h2>
+      <!-- In a box of its own, as the markdown's styles take its margin. -->
+      <div v-if="item.text">
+        <MarkdownBody :html="textHtml" variant="comment" />
+      </div>
+      <AgentReferences
+        v-if="item.references.length"
+        :references="item.references"
+        :pr-key="item.prKey"
+        :code="item.code"
+      />
+
+      <AgentDoneByAgent :item="item" />
+
+      <div v-if="chat" class="flex items-center gap-2 text-sm text-muted">
+        <UIcon name="i-lucide-lock" class="size-3.5 shrink-0" />
+        <span>Only you see this</span>
+        <USeparator class="flex-1" />
+      </div>
+
+      <template #footer>
+        <AgentItemAnswers :item="item" />
+      </template>
+    </AgentConversation>
+  </section>
+</template>

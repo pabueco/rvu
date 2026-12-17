@@ -1,63 +1,76 @@
-import type { ActionMode } from '@core/actions/action'
+import type { CommandAction, PromptAction } from '@core/actions/action'
+import { EXPLAIN_PROMPT, REVIEW_PROMPT } from './agentPrompts'
 
 export interface ActionPreset {
-  name: string
   description: string
-  command: string
-  mode: ActionMode
+  action: Omit<CommandAction, 'id' | 'repos'> | Omit<PromptAction, 'id' | 'repos'>
 }
 
-// The whole prompt sits inside the command's double quotes, so its variables stay data.
-const REVIEW_PROMPT =
-  'Review PR #$RVU_PR_NUMBER in $RVU_REPO. Read the diff with gh pr diff $RVU_PR_NUMBER and the discussion with ' +
-  'gh pr view $RVU_PR_NUMBER --comments. List bugs and risky changes, most serious first.'
+const ADDRESS_COMMENTS =
+  "Look at each comment below and check whether it's right. Fix what is, and tell me what you left and why. " +
+  "Commit the changes and push when you're done."
+
+const CHECK_OUT =
+  'Check this PR out so I can work on it. Use a worktree of this repo whose PR is merged or closed and that has ' +
+  "nothing uncommitted. If there's none, add a new one next to this folder. Don't touch worktrees with uncommitted " +
+  'changes.'
+
+/** Reads the PR and reports on it. */
+const readingPrompt = (name: string, prompt: string): ActionPreset['action'] => ({
+  name,
+  does: 'prompt',
+  prompt,
+  takesItems: false,
+  agentId: null,
+  mode: 'background',
+  checksOutPr: false,
+})
+
+const REVIEW = readingPrompt('Review', REVIEW_PROMPT)
+const EXPLAIN = readingPrompt('Explain this PR', EXPLAIN_PROMPT)
+
+/** What everyone gets once, to change or delete. */
+export const DEFAULT_ACTIONS: readonly ActionPreset['action'][] = [REVIEW, EXPLAIN]
 
 /**
- * Examples the action editor offers to start from. Picking one only copies its text
- * into the editor, so nothing remembers which preset an action came from. Each one
- * works wherever the run happens, since that is usually not the PR's branch.
+ * Examples the action editor offers to start from. Picking one only copies its fields
+ * into the editor, so nothing remembers which preset an action came from.
  */
 export const ACTION_PRESETS: readonly ActionPreset[] = [
+  { description: 'An agent looks for problems the PR causes', action: REVIEW },
+  { description: 'An agent compares the PR with its description', action: EXPLAIN },
   {
-    name: 'Review with Claude Code',
-    description: 'Opus at high effort reviews the diff with you',
-    command: `claude --model opus --effort high "${REVIEW_PROMPT}"`,
-    mode: 'interactive',
+    description: 'An agent checks the ticked comments and fixes what’s right',
+    action: {
+      name: 'Address comments',
+      does: 'prompt',
+      prompt: ADDRESS_COMMENTS,
+      takesItems: true,
+      agentId: null,
+      mode: 'terminal',
+      checksOutPr: false,
+    },
   },
   {
-    name: 'Review with Codex',
-    description: 'Codex at high reasoning effort reviews the diff with you',
-    command: `codex -m gpt-6.2-sol -c model_reasoning_effort=high "${REVIEW_PROMPT}"`,
-    mode: 'interactive',
+    description: 'Runs pnpm test once, in the background',
+    action: {
+      name: 'Test',
+      does: 'command',
+      command: 'CI=1 pnpm test',
+      mode: 'background',
+      checksOutPr: false,
+    },
   },
   {
-    name: 'Summarize with Claude Code',
-    description: 'A few bullet points on what the PR changes and why',
-    command:
-      '{ gh pr view "$RVU_PR_NUMBER"; gh pr diff "$RVU_PR_NUMBER"; } | ' +
-      'claude -p --model sonnet --effort low "Summarize what this PR changes and why, in a few bullet points."',
-    mode: 'background',
-  },
-  {
-    name: 'Commits in this PR',
-    description: 'Each commit with the files it touched',
-    command:
-      'git fetch -q origin "$RVU_BASE_BRANCH" "pull/$RVU_PR_NUMBER/head" && ' +
-      'git log --stat "origin/$RVU_BASE_BRANCH..$RVU_HEAD_SHA"',
-    mode: 'background',
-  },
-  {
-    name: 'Who knows these files',
-    description: 'Who has committed most to the files this PR touches',
-    command:
-      String.raw`gh pr diff "$RVU_PR_NUMBER" --name-only | tr '\n' '\0' | ` +
-      'xargs -0 git shortlog -sn --no-merges HEAD -- | head -n 15',
-    mode: 'background',
-  },
-  {
-    name: 'Check out and test',
-    description: 'Switches the checkout to the PR’s branch, then runs pnpm test',
-    command: 'gh pr checkout "$RVU_PR_NUMBER" && CI=1 pnpm test',
-    mode: 'background',
+    description: 'An agent finds a worktree that’s free, or adds one',
+    action: {
+      name: 'Check out with Claude',
+      does: 'prompt',
+      prompt: CHECK_OUT,
+      takesItems: false,
+      agentId: null,
+      mode: 'terminal',
+      checksOutPr: true,
+    },
   },
 ]

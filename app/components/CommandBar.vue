@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { shownDescription } from '@core/domain/prTitle'
-import { actionsForRepo } from '@core/actions/action'
 import { prState } from '@core/domain/prStatus'
 import {
   commandBarPrs,
@@ -9,7 +8,8 @@ import {
   type CommandBarPerson,
   type CommandBarPr,
 } from '@core/views/commandBar'
-import { ACTION_MODES } from '~/lib/actionModes'
+import { actionIcon } from '~/lib/actionModes'
+import { keepMovedFocus } from '~/lib/keepMovedFocus'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/lib/badges'
 import { APP_COMMANDS, findShortcut, PR_COMMANDS, STACK_COMMANDS, type ShortcutId } from '~/lib/shortcuts'
@@ -27,8 +27,8 @@ const {
   currentStack,
   selectedStack,
 } = useWorkspace()
-const { checkouts, actions: prActions } = usePreferences()
-const { start } = useActionRuns()
+const { checkouts } = usePreferences()
+const { actionsOn, start } = usePrActions()
 const actions = useShortcutActions()
 const commands = usePrCommands()
 const stackCommands = useStackCommands()
@@ -53,18 +53,6 @@ const results = computed(() => searchCommandBar(entries.value, term.value))
 function run(action: () => void) {
   open.value = false
   action()
-}
-
-/**
- * A closing dialog hands focus back to what had it before. A command that moved it, such as
- * into the title it opened for editing, keeps it there instead: the field would take losing it
- * for clicking away.
- */
-function onCloseAutoFocus(event: Event) {
-  const focused = document.activeElement
-  const bar = event.target
-  if (!focused || focused === document.body || !(bar instanceof Element)) return
-  if (!bar.contains(focused)) event.preventDefault()
 }
 
 function prItem({ pr }: CommandBarPr) {
@@ -152,7 +140,7 @@ const prCommandIds = computed(() => {
 const runItems = computed(() => {
   const pr = currentPr.value
   if (!pr) return []
-  const forRepo = actionsForRepo(prActions.value, pr.repo)
+  const forRepo = actionsOn(pr)
   if (!forRepo.length) return []
   if (!checkouts.value[pr.repo]) {
     return [
@@ -163,9 +151,11 @@ const runItems = computed(() => {
       },
     ]
   }
-  return forRepo.map(action => ({
+  return forRepo.map(({ action, problem }) => ({
     label: `Run: ${action.name}`,
-    icon: ACTION_MODES[action.mode].icon,
+    description: problem ?? undefined,
+    disabled: problem !== null,
+    icon: actionIcon(action),
     onSelect: () => run(() => void start(action, pr)),
   }))
 })
@@ -195,7 +185,7 @@ const groups = computed(() => [
 <template>
   <UModal
     v-model:open="open"
-    :content="{ onCloseAutoFocus }"
+    :content="{ onCloseAutoFocus: keepMovedFocus }"
     title="Command bar"
     description="Search pull requests and people, or run a command."
     @after:leave="term = ''"

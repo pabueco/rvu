@@ -70,6 +70,8 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
   const term = new Terminal({
     allowProposedApi: true,
     disableStdin: !interactive,
+    // Piped output has bare line breaks, which would only move down a line.
+    convertEol: !interactive,
     cursorBlink: interactive,
     cursorInactiveStyle: 'none',
     fontFamily: font.family,

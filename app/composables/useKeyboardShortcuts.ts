@@ -1,23 +1,23 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
-import { sectionOf, type Finding } from '@core/agents/findings'
+import type { ItemAnswer } from '@core/agents/reports'
 import { canToggleResolved } from '@core/domain/types'
-import { isPage, isStackTab, type AgentSegment, type PrTab } from '@core/views/selection'
+import { isPage, isStackTab, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useActivityPage } from './useActivityPage'
-import { useAgentFindings } from './useAgentFindings'
-import { useAgentParts } from './useAgentParts'
-import { useAgentQuestions } from './useAgentQuestions'
+import { useAgentTab } from './useAgentTab'
 import { useAppDialogs } from './useAppDialogs'
 import { useAttempt } from './useAttempt'
 import { useDocumentComments } from './useDocumentComments'
 import { useDocuments } from './useDocuments'
 import { useFind } from './useFind'
+import { useItemActions } from './useItemActions'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
 import { useFiles } from './useFiles'
 import { usePrSelection } from './usePrSelection'
+import { useReports } from './useReports'
 import { useStacks } from './useStacks'
 import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { useThreadNavigation } from './useThreadNavigation'
@@ -60,15 +60,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     setDocumentReading,
     documentMarksHidden,
     setDocumentMarksHidden,
-    runPanelCollapsed,
-    setRunPanelCollapsed,
-    agentSegment,
   } = usePreferences()
   const navigation = useThreadNavigation()
   const files = useFiles()
-  const questions = useAgentQuestions()
-  const findings = useAgentFindings()
-  const parts = useAgentParts()
+  const agentTab = useAgentTab()
+  const { answer } = useReports()
+  const { commentOnPr, copyForAgent: copyItemForAgent } = useItemActions()
   const onScreen = useThreadAndFileOnScreen()
   const stacks = useStacks()
   const worktreesPage = useWorktreesPage()
@@ -80,6 +77,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const prSelection = usePrSelection()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
   const { openFind } = useFind()
+  const { togglePanel } = useRunPanel()
   const toast = useToast()
   const attempt = useAttempt()
 
@@ -117,34 +115,32 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (currentPr.value && currentStack.value) stacks.page.openFrom(currentPr.value.key)
   }
 
-  /** The finding Agent › Findings shows, which A, D, R R and C A decide on. */
-  function findingOnScreen() {
-    const onFindings = selection.value.kind === 'pr' && prTab.value === 'agent' && agentSegment.value === 'findings'
-    return onFindings ? findings.selectedFinding.value : null
+  /** The item the Agent tab shows, which A, D, X, R R and C A act on. */
+  function itemOnScreen() {
+    const shown = agentTab.selected.value
+    return shown?.kind === 'item' ? shown.item : null
   }
 
-  // An addressed finding stays in Addressed whatever is decided, and its footer offers no decision.
-  const decidable = (finding: Finding) => sectionOf(finding) !== 'addressed'
-
-  const agentSteps: Record<AgentSegment, (direction: 1 | -1) => void> = {
-    breakdown: parts.step,
-    findings: findings.step,
-    questions: questions.step,
+  /** On an item of the Agent tab, answers it, or takes the same answer back. Elsewhere, the key's other meaning. */
+  const answerItemOr = (kind: ItemAnswer['kind'], elsewhere: () => void) => () => {
+    const item = itemOnScreen()
+    if (item) void attempt(() => answer(item, kind))
+    else elsewhere()
   }
 
   const inDocumentsFolder = () => selection.value.kind === 'folder' && selection.value.id === 'documents'
 
-  /** The list in front of the viewer, which `j`, `k` and `n` move through. */
+  /** The list in front of the user, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
-    // Nothing there needs the viewer, so `n` has nothing to go to.
+    // Nothing there needs the user, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
     if (selection.value.kind === 'document' || inDocumentsFolder()) return { step: documents.step, next: () => {} }
     if (selection.value.kind === 'pr' && prTab.value === 'agent') {
-      return { step: agentSteps[agentSegment.value], next: () => {} }
+      return { step: agentTab.step, next: agentTab.selectNextAwaiting }
     }
     if (selection.value.kind === 'folder' && selection.value.id === 'drafts')
       return { step: navigation.stepDraft, next: navigation.nextNeedingYou }
@@ -203,9 +199,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goStack,
     stackUp: () => stacks.stepPr('up'),
     stackDown: () => stacks.stepPr('down'),
-    toggleSelecting: () => {
+    toggleSelecting: answerItemOr('dismiss', () => {
       if (prSelection.canSelect.value) prSelection.setSelecting(!prSelection.selecting.value)
-    },
+    }),
     toggleSeen: () => {
       const file = onScreen.file.value
       // Only the Files tab reads through a list.
@@ -220,13 +216,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     filterMine: () => filterBy('mine'),
     filterReviewing: () => filterBy('reviewing'),
     reply: () => {
-      const finding = findingOnScreen()
-      if (finding) {
-        // The viewer's own PR has nobody to comment to.
-        if (!commands.isMine.value && decidable(finding)) void attempt(() => findings.toggleComment(finding))
-        return
-      }
-      if (onScreen.thread.value) navigation.requestReplyFocus()
+      const item = itemOnScreen()
+      if (item) void attempt(() => commentOnPr(item))
+      else if (onScreen.thread.value) navigation.requestReplyFocus()
     },
     resolve: () => {
       const view = onScreen.thread.value
@@ -248,19 +240,11 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     reviewRequestChanges: () => void commands.startReview('request_changes'),
     editTitle: forStackOr(stackCommands.editName, commands.editTitle),
     editDescription: () => void commands.editDescription(),
-    markDone: () => {
-      const finding = findingOnScreen()
-      if (finding) {
-        if (decidable(finding)) void attempt(() => findings.toggleDismiss(finding))
-        return
-      }
+    markDone: answerItemOr('done', () => {
       const view = onScreen.thread.value
       if (view) void attempt(() => navigation.toggleDone(view))
-    },
-    agree: () => {
-      const finding = findingOnScreen()
-      if (finding && decidable(finding)) void attempt(() => findings.toggleAgree(finding))
-    },
+    }),
+    agree: answerItemOr('agree', () => {}),
     toggleReplyPlacement: () => void setReplyPlacement(replyPlacement.value === 'right' ? 'bottom' : 'right'),
     toggleSplitPreview: () => void setSplitPreview(!splitPreview.value),
     toggleDocumentMarks: () => {
@@ -286,8 +270,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
         void documentComments.copyForAgent(documents.shownDocumentId.value)
         return
       }
-      const finding = findingOnScreen()
-      if (finding) void attempt(() => findings.copyForAgent(finding))
+      const item = itemOnScreen()
+      if (item) void attempt(() => copyItemForAgent(item))
       else commands.copyForAgent()
     },
     commandBar: () => {
@@ -304,7 +288,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     },
     refreshPr: forStackOr(stackCommands.refresh, commands.refresh),
     toggleSidebar: () => void setSidebarHidden(!sidebarHidden.value),
-    toggleRunPanel: () => void setRunPanelCollapsed(!runPanelCollapsed.value),
+    toggleRunPanel: () => void togglePanel(),
     zoomIn: () => void setUiZoom(uiZoom.value + UI_ZOOM.step),
     zoomOut: () => void setUiZoom(uiZoom.value - UI_ZOOM.step),
     zoomReset: () => void setUiZoom(UI_ZOOM.default),

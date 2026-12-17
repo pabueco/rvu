@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { folderName, prOf, worktreeOf, worktreeSync, type LocalWorktree, type Worktree } from './worktrees'
+import {
+  folderName,
+  hasAllPushed,
+  prOf,
+  worktreeOf,
+  worktreesOf,
+  worktreeSync,
+  type LocalWorktree,
+  type Worktree,
+} from './worktrees'
 import type { PullRequest } from './types'
 
 const MAIN = 'a'.repeat(40)
@@ -45,6 +54,12 @@ describe('worktreeOf', () => {
   })
 })
 
+describe('worktreesOf', () => {
+  it('finds every folder the PR is in, the ones on its branch first', () => {
+    expect(worktreesOf(worktrees, pr()).map(({ path }) => path)).toEqual(['/w/site3', '/w/detached'])
+  })
+})
+
 describe('prOf', () => {
   it('takes the open PR on the branch over an older closed one', () => {
     const closed = pr({ status: 'closed', updatedAt: '2026-11-20T00:00:00Z' })
@@ -80,6 +95,14 @@ describe('worktreeSync', () => {
   it('counts against the PR’s head', () => {
     expect(worktreeSync(local(MAIN, { ahead: 1, behind: 2 }), pr())).toEqual({ kind: 'diverged' })
     expect(worktreeSync(local(MAIN, null), pr())).toEqual({ kind: 'unknown' })
+  })
+
+  it('has everything pushed at the PR’s head or ahead of it, and not when that can’t be told', () => {
+    expect(hasAllPushed(local(FEAT, null), pr())).toBe(true)
+    expect(hasAllPushed(local(MAIN, { ahead: 1, behind: 0 }), pr())).toBe(true)
+    expect(hasAllPushed(local(MAIN, { ahead: 0, behind: 2 }), pr())).toBe(false)
+    expect(hasAllPushed(local(MAIN, { ahead: 1, behind: 2 }), pr())).toBe(false)
+    expect(hasAllPushed(local(MAIN, null), pr())).toBe(false)
   })
 })
 

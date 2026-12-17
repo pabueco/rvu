@@ -1,6 +1,5 @@
-import type { Action } from '@core/actions/action'
-import type { Agent } from '@core/agents/agent'
-import type { ReviewType } from '@core/agents/reviewType'
+import { storedActions, type Action } from '@core/actions/action'
+import { storedAgents, type Agent } from '@core/agents/agent'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import type { LinkRule } from '@core/domain/commentLinks'
 import { DEFAULT_EDITOR, editorSettingFrom, type EditorSetting } from '@core/domain/editor'
@@ -13,7 +12,6 @@ import type { PeopleFilter } from '@core/views/activity'
 import type { ActivityCategory } from '@core/views/activityLines'
 import type { OverviewSort } from '@core/views/overview'
 import type { RoleFilter } from '@core/views/roleFilter'
-import type { AgentSegment } from '@core/views/selection'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
 import { clampedReading, DEFAULT_DOCUMENT_READING, storedReading, type DocumentReading } from '~/lib/documentReading'
 import { clampSize, CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
@@ -92,12 +90,9 @@ export const imageMaxWidthPreference = persistedSetting('imageMaxWidth', IMAGE_M
   normalize: next => clampSize(next, IMAGE_MAX_WIDTH),
 })
 export const showInMenuBarPreference = persistedSetting('showInMenuBar', true)
-export const agentsPreference = persistedSetting<Agent[]>('agents', [])
-export const reviewTypesPreference = persistedSetting<ReviewType[]>('reviewTypes', [])
-/** As picked. Questions use the first agent when it's unset or gone. */
-export const questionAgentPreference = persistedSetting<string | null>('questionAgent', null)
-/** The user's command that opens an agent's session in a terminal. Empty: sessions can only be copied. */
-export const terminalCommandPreference = persistedSetting('terminalCommand', '')
+export const agentsPreference = persistedSetting<Agent[]>('agents', [], { fromStored: storedAgents })
+/** As picked. The default agent is the first one when it's unset or gone. */
+export const defaultAgentPreference = persistedSetting<string | null>('questionAgent', null)
 
 const workspacePreferences = [
   checkoutsPreference,
@@ -132,9 +127,7 @@ const workspacePreferences = [
   documentMarksHiddenPreference,
   showInMenuBarPreference,
   agentsPreference,
-  reviewTypesPreference,
-  questionAgentPreference,
-  terminalCommandPreference,
+  defaultAgentPreference,
 ]
 
 /** The workspace's settings, one after another. */
@@ -154,10 +147,11 @@ export const codeDisplayPreference = persistedSetting<CodeDisplay>('codeDisplay'
 export const notificationsPreference = persistedSetting('notifications', DEFAULT_NOTIFICATION_SETTINGS, {
   fromStored: stored => ({ ...DEFAULT_NOTIFICATION_SETTINGS, ...stored }),
 })
-export const actionsPreference = persistedSetting<Action[]>('actions', [])
-export const runPanelCollapsedPreference = persistedSetting('runPanelCollapsed', false)
-/** The Agent tab's last segment, which every PR opens on. */
-export const agentSegmentPreference = persistedSetting<AgentSegment>('agentSegment', 'findings')
+export const actionsPreference = persistedSetting<Action[]>('actions', [], { fromStored: storedActions })
+/** Review and Explain came once, so deleting them is for good. */
+export const defaultActionsAddedPreference = persistedSetting('defaultActionsAdded', false)
+/** Whether the run panel is open on every PR. A run in a terminal opens it for its PR on its own. */
+export const runPanelOpenPreference = persistedSetting('runPanelOpen', false)
 export const autoSendPreference = persistedSetting('autoSendAfterPush', false)
 export const filesSourcePreference = persistedSetting<FileSource>('filesSource', 'remote')
 /** How stack names should read. Empty means the default. */

@@ -13,6 +13,7 @@ import { NEW_COMMENT_ID, type CommentPlace } from '@core/documents/comments'
 import type { MarkedComment } from '~/lib/documentAnnotations'
 import type { PickedWords } from '~/platform/documentSelection'
 import { boot, type App } from './harness/driver'
+import { stubLayout } from './harness/dom'
 import { tauri } from './harness/fakePlatform'
 import { addDocumentToDb, addRepoToDb, createWorld, reviseDocument, savedDocuments } from './harness/world'
 
@@ -547,7 +548,7 @@ describe('commenting on documents', () => {
     const menu = (await import('~/components/documents/SelectionMenu.vue')) as {
       default: typeof SelectionMenuComponent
     }
-    stubResizeObserver()
+    stubLayout()
     const range = document.createRange()
     range.getClientRects = () => [] as unknown as DOMRectList
     range.getBoundingClientRect = () => new DOMRect()
@@ -574,7 +575,7 @@ describe('commenting on documents', () => {
     const text = (await import('~/components/documents/CommentedText.vue')) as {
       default: typeof CommentedTextComponent
     }
-    stubResizeObserver()
+    stubLayout()
     const Menu = defineComponent({ props: { picked: { type: Object, required: true } }, setup: () => () => null })
     const page = mount(text.default, {
       attachTo: document.body,
@@ -613,7 +614,7 @@ describe('commenting on documents', () => {
     const text = (await import('~/components/documents/CommentedText.vue')) as {
       default: typeof CommentedTextComponent
     }
-    stubResizeObserver()
+    stubLayout()
     const htmlWith = (words: string) =>
       `<p>${words}</p><div class="doc-inline-comments" data-comments="${NEW_COMMENT_ID}"></div>`
     const page = mount(text.default, {
@@ -733,22 +734,32 @@ describe('commenting on documents', () => {
 
   it('asks before removing a document with a comment being written', async () => {
     const { world, app } = await worldWithPlanShown()
-    const { useAppDialogs } = await import('~/composables/useAppDialogs')
     await app.startDocumentComment('Steps', 'Which ones?')
     const reader = await mountReaderBesideTheList()
+    const remove = async () => {
+      await reader
+        .findAll('button')
+        .find(button => button.text() === 'Remove from Documents')!
+        .trigger('click')
+    }
 
     // Without its text, the reader offers the removal right there.
     await app.focus(false)
     delete world.documents.files[PLAN]
     await app.passTime(1000)
     await app.focus(true)
-    await reader
-      .findAll('button')
-      .find(button => button.text() === 'Remove from Documents')!
-      .trigger('click')
-
+    await remove()
+    expect(app.confirmQuestion()).toEqual({
+      title: 'Remove this document?',
+      description: 'The comment you’re writing is deleted with it.',
+      details: [],
+    })
+    await app.answerConfirm(false)
     expect(app.documents()).toHaveLength(1)
-    expect(useAppDialogs().removeDocumentId.value).not.toBeNull()
+
+    await remove()
+    await app.answerConfirm(true)
+    expect(app.documents()).toEqual([])
     reader.unmount()
   })
 })
@@ -1139,19 +1150,6 @@ describe('the words a comment is on', () => {
     expect(await linesFor(day, redis)).toEqual(['Before: “Redis”', 'Now: “the rate_limits table” · 1 more place'])
   })
 })
-
-/** jsdom has none. */
-function stubResizeObserver() {
-  onTestFinished(() => void vi.unstubAllGlobals())
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  )
-}
 
 /** Only its content, for what needs the app's providers around it. */
 const passThrough = defineComponent({

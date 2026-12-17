@@ -6,9 +6,11 @@ import {
   API,
   codeChangedByAPush,
   codeChangedByAPushHistory,
+  items,
   onlyRestacked,
   onlyRestackedHistory,
   pendingThread,
+  reports,
   reviewInProgress,
   snapshots,
   threads,
@@ -58,4 +60,16 @@ export const OnlyRestacked = meta.story({ decorators: [seeded(onlyRestacked, onl
 export const Pending = meta.story({
   decorators: [seeded(reviewInProgress)],
   render: () => cardOf(pendingThread.key),
+})
+
+/** What agents reported on the comment, one of them answered. */
+export const ItemsUnderAThread = meta.story({
+  decorators: [
+    withWorkspace({
+      repos: [API],
+      snapshots,
+      reports: Object.values(reports),
+      items: [items.onComment, items.answeredComment],
+    }),
+  ],
 })

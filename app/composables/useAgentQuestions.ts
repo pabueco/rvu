@@ -1,5 +1,7 @@
-import { questionAgent } from '@core/agents/agent'
-import { ANSWER_TOOL, answerForGitHub, answerReply, checkAnswer, parseAnswer } from '@core/agents/answer'
+import { BACKGROUND_ENV } from '@core/actions/env'
+import { continuedBy, type TerminalSession } from '@core/actions/session'
+import { agentSessionOf, defaultAgent } from '@core/agents/agent'
+import { ANSWER_TOOL, answerForGitHub, parseAnswer } from '@core/agents/answer'
 import {
   answerTurn,
   endTurn,
@@ -8,7 +10,6 @@ import {
   isUnread,
   latestSession,
   newConversation,
-  newestFirst,
   newTurn,
   nextToRun,
   planRun,
@@ -17,6 +18,7 @@ import {
   retryTurn,
   startTurn,
   updateTurn,
+  usableSession,
   withTurn,
   type Conversation,
   type QuestionSubject,
@@ -24,44 +26,46 @@ import {
   type Turn,
   type TurnRun,
 } from '@core/agents/conversation'
-import { findingForAgent, findingPlace } from '@core/agents/findingText'
-import { partForAgent } from '@core/agents/partText'
-import type { TerminalSession } from '@core/agents/variables'
-import type { ToolCall, ToolReply } from '@core/agents/mcp'
-import { followUpPrompt, questionPrompt, subjectText } from '@core/agents/prompt'
+import { unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
+import { followUpPrompt, itemText, linesText, questionPrompt, threadText } from '@core/agents/prompt'
+import type { CodeVersion } from '@core/agents/references'
+import type { Report } from '@core/agents/reports'
+import { READING_TOOLS } from '@core/agents/reportTools'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
+import { forkEnv } from '@core/agents/variables'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
-import { stepItem } from '@core/views/navigation'
-import { isQuestion } from '@core/views/questionList'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
-import { openFinding, useAgentFindings } from './useAgentFindings'
-import { allReviews, useAgentReviews } from './useAgentReviews'
-import { needsCheckout, useAgentRuns, type RunSetup } from './useAgentRuns'
+import { cleanUpCopies, inAgentFolder, needsCheckout, type AgentFolder } from './agentFolders'
+import { answerReading } from './reportCalls'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
+import { useReports } from './useReports'
+import { useRunPlace, type RunPlace } from './useRunPlace'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
+import { useWorktrees } from './useWorktrees'
+import { historyOf } from './workspace/history'
+import { startProcess, stopProcess } from './workspace/runProcess'
+import { openRunOf } from './workspace/runRecords'
 import { services, whenReady } from './workspace/services'
 
-/** What the side panel beside a thread or some lines is about. */
+/** What the side panel is about: a thread or an item, whose first message starts its question, or a question about lines. */
 export type AgentPanel =
-  { kind: 'thread'; prKey: string; threadKey: string } | { kind: 'lines'; prKey: string; conversationId: string }
+  { prKey: string; subject: Exclude<QuestionSubject, { kind: 'lines' }> } | { prKey: string; conversationId: string }
 
 /** Why Ask agent can't be used, and what fixes it. */
 export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
 
 const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
+const SESSION_OPEN = 'This session is open in the terminal. Go on there, or quit it first.'
 
-const { agents, questionAgentId, checkouts, notificationSettings, setAgentSegment } = usePreferences()
-const runs = useAgentRuns()
+const { agents, defaultAgentId, checkouts, notificationSettings } = usePreferences()
 // Shared and cheap to start, and `isWatched` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
 
 const conversations = shallowRef<Conversation[]>([])
-/** One for the whole app: the question Agent › Questions shows. */
-const selectedId = ref<string | null>(null)
 const panel = shallowRef<AgentPanel | null>(null)
 /**
  * The conversations components on screen show, once for each component: one beside another pane can mount
@@ -76,23 +80,16 @@ const find = (id: string) => conversations.value.find(conversation => conversati
 const conversationOfThread = (threadKey: string) =>
   conversations.value.find(({ subject }) => subject.kind === 'thread' && subject.threadKey === threadKey) ?? null
 
-/** A finding's one follow-up. */
-const followUpOf = (prKey: string, findingKey: string) =>
+/** An item's one chat. */
+const chatOf = (prKey: string, itemKey: string) =>
   conversations.value.find(
-    ({ prKey: key, subject }) => key === prKey && subject.kind === 'finding' && subject.findingKey === findingKey,
-  ) ?? null
-
-/** A part's one conversation. Every map numbers its parts from p1, so the review tells them apart. */
-const conversationOfPart = (reviewId: string, partId: string) =>
-  conversations.value.find(
-    ({ subject }) => subject.kind === 'part' && subject.reviewId === reviewId && subject.partId === partId,
+    ({ prKey: key, subject }) => key === prKey && subject.kind === 'item' && subject.itemKey === itemKey,
   ) ?? null
 
 /** The conversation a new message on this subject goes to, or null when it starts one. */
 function existingOf(prKey: string, subject: QuestionSubject): Conversation | null {
   if (subject.kind === 'thread') return conversationOfThread(subject.threadKey)
-  if (subject.kind === 'finding') return followUpOf(prKey, subject.findingKey)
-  if (subject.kind === 'part') return conversationOfPart(subject.reviewId, subject.partId)
+  if (subject.kind === 'item') return chatOf(prKey, subject.itemKey)
   return null
 }
 
@@ -120,35 +117,36 @@ const changeTurn = (id: string, turnId: string, edit: (turn: Turn) => Turn) =>
 
 const turnOf = (id: string, turnId: string) => find(id)?.turns.find(turn => turn.id === turnId) ?? null
 
-/** The current PR's questions, most recent activity first. */
-const prQuestions = computed(() => {
-  const prKey = useWorkspace().currentPr.value?.key
-  return newestFirst(
-    conversations.value.filter(conversation => conversation.prKey === prKey && isQuestion(conversation)),
-  )
-})
-
-/** The current PR's question Agent › Questions shows. */
-const selectedQuestion = computed(() => prQuestions.value.find(c => c.id === selectedId.value) ?? null)
-
-/** The question a panel shows, or null before a thread's first message. */
+/** The question a panel shows, or null before a thread's or an item's first message. */
 function panelConversation(open: AgentPanel): Conversation | null {
-  return open.kind === 'thread' ? conversationOfThread(open.threadKey) : find(open.conversationId)
+  return 'subject' in open ? existingOf(open.prKey, open.subject) : find(open.conversationId)
 }
 
-/** In front of the viewer, so its news is no news to them. */
+/** What a panel's question is about, or null once a question about lines is deleted. */
+function panelSubject(open: AgentPanel): QuestionSubject | null {
+  return 'subject' in open ? open.subject : (panelConversation(open)?.subject ?? null)
+}
+
+/** The open panel, when it's this thread's. */
+function panelOfThread(threadKey: string): AgentPanel | null {
+  const open = panel.value
+  const subject = open && panelSubject(open)
+  return subject?.kind === 'thread' && subject.threadKey === threadKey ? open : null
+}
+
+/** In front of the user, so its news is no news to them. */
 const isWatched = (id: string) => windowFocused.value && shownIds.value.includes(id)
 
-/** Questions with news the viewer is looking at, which are read at once. */
+/** Questions with news the user is looking at, which are read at once. */
 const watchedUnread = computed(() => conversations.value.filter(c => isWatched(c.id) && isUnread(c)))
 
 function blocker(pr: PullRequest): AskBlocker | null {
   if (!checkouts.value[pr.repo]) return { message: needsCheckout(pr.repo), fix: 'checkout' }
-  if (!questionAgent(agents.value, questionAgentId.value)) return { message: NO_AGENT, fix: 'agents' }
+  if (!defaultAgent(agents.value, defaultAgentId.value)) return { message: NO_AGENT, fix: 'agents' }
   return null
 }
 
-/** A thread's or finding's question gets the message as its next turn; lines start a new one. Returns the conversation's id. */
+/** The subject's conversation gets the message as its next turn; lines always start a new one. Returns its id. */
 async function ask(pr: PullRequest, subject: QuestionSubject, question: string): Promise<string> {
   const turn = newTurn(crypto.randomUUID(), question, nowIso())
   const existing = existingOf(pr.key, subject)
@@ -189,43 +187,98 @@ async function schedule(conversationId: string) {
   await schedule(conversationId)
 }
 
+/** The report whose item the conversation is about. Null for any other, and once it's deleted. */
+function reportAskedAbout({ prKey, subject }: Conversation): Report | null {
+  if (subject.kind !== 'item') return null
+
+  const { itemOf, reportOf } = useReports()
+  const item = itemOf(prKey, subject.itemKey)
+  return item && reportOf(prKey, item.reportKey)
+}
+
+/** Where the conversation goes on: where it was, as long as the PR is there, or else where the user wants it. */
+async function choosePlaceFor({ turns }: Conversation, pr: PullRequest): Promise<RunPlace | null> {
+  const { isOwnCopy, isCheckedOutIn } = useWorktrees()
+  const folder = turns.findLast(({ worktree }) => worktree !== null)?.worktree
+  if (folder && (isOwnCopy(folder) || (await isCheckedOutIn(folder, pr)))) return { folder }
+
+  return useRunPlace().choosePlace(pr, `Where should the agent read #${pr.number}?`, { copyWillDo: true })
+}
+
+/** rvu's copy takes the place of a folder that's gone. */
+async function placeOfSession(folder: string, pr: PullRequest): Promise<RunPlace> {
+  const { refresh, isGone, isOwnCopy } = useWorktrees()
+  if (isOwnCopy(folder)) return { folder }
+
+  await refresh(pr.repo)
+  return { folder: isGone(folder, pr.repo) ? null : folder }
+}
+
 async function startRun(conversation: Conversation, turn: Turn) {
-  const agent = questionAgent(agents.value, questionAgentId.value)
+  // Known before anything is awaited, as the report can be deleted meanwhile.
+  const report = reportAskedAbout(conversation)
+  const reporter = agents.value.find(({ id }) => id === report?.agent?.id)
+  const agent = reporter ?? defaultAgent(agents.value, defaultAgentId.value)
   if (!agent) throw new Error(NO_AGENT)
   const pr = useWorkspace().snapshots.value.get(conversation.prKey)?.pr
   if (!pr) throw new Error('That PR isn’t stored any more.')
 
-  await runs.startRun(pr, async setup => {
-    const plan = planRun(conversation, turn.id, agent, { folder: setup.worktree, newSessionId: crypto.randomUUID() })
-    const run = {
-      agentId: agent.id,
-      runId: setup.runId,
-      sessionId: plan.sessionId,
-      worktree: setup.worktree,
-      base: setup.base,
-      head: setup.head,
-    }
+  const usable = usableSession(conversation, turn.id, agent, report && agentSessionOf(report))
+  // A chat about an item stays where its session is, wherever the PR is by now.
+  const place =
+    usable && conversation.subject.kind === 'item'
+      ? await placeOfSession(usable.session.folder, pr)
+      : await choosePlaceFor(conversation, pr)
+  if (!place) {
+    await changeTurn(conversation.id, turn.id, queued => endTurn(queued, { exitCode: null, stopped: true }))
+    return
+  }
 
-    return {
-      command: plan.command,
+  await inAgentFolder(pr, place.folder, async at => {
+    const { folder, code } = at
+    const plan = planRun(conversation, turn.id, agent, usable, { folder, newSessionId: crypto.randomUUID() })
+    // Run twice at once, a session fails or splits in two, depending on the agent. Forking one that's open is fine.
+    if (plan.kind === 'continue' && openRunOf(plan.sessionId)) throw new Error(SESSION_OPEN)
+    const prompt = await promptFor(conversation, turn.question, plan, pr, at)
+
+    // From here on nothing is awaited until the process is known, so one that's deleted can't be missed.
+    const runId = crypto.randomUUID()
+    const isStarted = markStarted(conversation.id, turn.id, {
+      agentId: agent.id,
+      runId,
       sessionId: plan.sessionId,
-      prompt: await promptFor(conversation, turn.question, plan, setup),
-      files: {},
-      tools: [ANSWER_TOOL],
-      onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
-      onCall: call => answerCall(conversation.id, turn.id, setup, call),
-      onSession: async sessionId => {
-        await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
+      worktree: folder,
+      base: code.base,
+      head: code.head,
+      at: nowIso(),
+    })
+    if (!isStarted) return
+
+    await startProcess({
+      runId,
+      // The head it reads, which may not be the PR's newest.
+      pr: { ...pr, headOid: code.head },
+      command: plan.command,
+      folder,
+      sessionId: plan.sessionId,
+      tools: [ANSWER_TOOL, ...READING_TOOLS],
+      env: { ...BACKGROUND_ENV, ...(plan.kind === 'fork' ? forkEnv(plan.forkedFrom) : {}) },
+      input: { kind: 'stdin', text: prompt },
+      owner: {
+        onCall: async call => answerReading(pr.key, call) ?? (await answerCall(conversation.id, turn.id, call)),
+        onSession: async sessionId => {
+          await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
+        },
+        onEnd: async ({ exitCode }, stopped) => {
+          if (useWorktrees().isOwnCopy(folder)) cleanUpCopies()
+          await finishTurn(conversation.id, turn.id, { exitCode, stopped })
+        },
       },
-      onEnd: end =>
-        void finishTurn(conversation.id, turn.id, end).catch((e: unknown) =>
-          console.error('Couldn’t save how an answer ended', e),
-        ),
-    }
+    })
   })
 }
 
-/** Starts the turn unless it was stopped or deleted while its run was being prepared. */
+/** Starts the turn unless it was deleted while its run was being prepared. */
 function markStarted(conversationId: string, turnId: string, run: TurnRun): boolean {
   if (turnOf(conversationId, turnId)?.status !== 'queued') return false
 
@@ -235,64 +288,43 @@ function markStarted(conversationId: string, turnId: string, run: TurnRun): bool
   return true
 }
 
-/** The prompt, once the run folder it names exists. A continued session already has the rules. */
+/** A continued session already has the rules. */
 async function promptFor(
-  { subject, prKey }: Conversation,
+  { subject }: Conversation,
   question: string,
   plan: RunPlan,
-  setup: RunSetup,
-): Promise<(runDir: string) => string> {
-  const { pr, base, head, own } = setup
-  if (plan.kind === 'continue') return runDir => followUpPrompt({ question, base, head, runDir })
+  pr: PullRequest,
+  { code, inCopy, description }: AgentFolder,
+): Promise<string> {
+  if (plan.kind === 'continue') return followUpPrompt({ question, code })
 
-  const about = subjectText(subject, await contextOf(prKey, subject, setup))
-
-  return runDir =>
-    questionPrompt({
-      pr,
-      description: setup.description,
-      base,
-      head,
-      own,
-      runDir,
-      subject: about,
-      question,
-      earlier: plan.earlier,
-      review: useAgentReviews().reviewContextOf(prKey),
-    })
+  return questionPrompt({
+    pr,
+    description,
+    code,
+    inCopy,
+    subject: await subjectText(subject, pr, code),
+    question,
+    earlier: plan.earlier,
+    forked: plan.kind === 'fork',
+  })
 }
 
-async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup) {
-  if (subject.kind === 'thread') {
-    return { thread: useWorkspace().findThread(subject.threadKey), lines: null, finding: null, part: null }
-  }
-  if (subject.kind === 'finding') {
-    return { thread: null, lines: null, finding: findingTextOf(prKey, subject.findingKey, setup), part: null }
-  }
-  if (subject.kind === 'part') {
-    return { thread: null, lines: null, finding: null, part: partTextOf(subject, setup) }
-  }
+/** What the question is about, for the prompt. */
+async function subjectText(subject: QuestionSubject, pr: PullRequest, code: CodeVersion): Promise<string> {
+  if (subject.kind === 'thread') return threadText(subject.threadKey, useWorkspace().findThread(subject.threadKey))
+  if (subject.kind === 'lines') return linesText(subject.anchor, await linesOf(subject.anchor, pr, code))
 
-  return { thread: null, lines: await linesOf(subject.anchor, setup), finding: null, part: null }
+  // With its code as its agent read it, which the folder may not hold any more.
+  const { itemOf, textForAgent } = useReports()
+  const item = itemOf(pr.key, subject.itemKey)
+  return itemText(item && (await textForAgent(item, pr)))
 }
 
-/** The finding as the prompt gives it, with no code: the agent has the checkout to read. Null once it's gone. */
-function findingTextOf(prKey: string, findingKey: string, { pr }: RunSetup): string | null {
-  const finding = useAgentFindings().findingOf(prKey, findingKey)
-  return finding && findingForAgent(finding, pr, () => null)
-}
-
-/** The part as the prompt gives it, from the review whose map it's in. Null once either is gone. */
-function partTextOf({ reviewId, partId }: { reviewId: string; partId: string }, { pr }: RunSetup): string | null {
-  const review = allReviews.value.find(({ id }) => id === reviewId)
-  const part = review?.parts.find(({ id }) => id === partId)
-  return review && part ? partForAgent(part, review, pr) : null
-}
-
-async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {
+async function linesOf({ path, place }: NewCommentAnchor, pr: PullRequest, code: CodeVersion): Promise<string | null> {
   if (place.subject !== 'lines') return null
 
-  const text = await runs.fileAt(setup, path, place.side === 'old' ? 'base' : 'head')
+  const text = await historyOf(pr.repo).fileText(place.side === 'old' ? code.base : code.head, path)
   if (text === null) return null
 
   return text
@@ -301,19 +333,13 @@ async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Prom
     .join('\n')
 }
 
-/** Checks the answer against the run's own base and head, and keeps it only when it passes. */
-async function answerCall(conversationId: string, turnId: string, setup: RunSetup, call: ToolCall): Promise<ToolReply> {
-  if (call.tool !== ANSWER_TOOL.name) return { text: `Unknown tool ${call.tool}.`, isError: true }
+/** Keeps the answer as the agent gave it: only the call's shape is checked. */
+async function answerCall(conversationId: string, turnId: string, call: ToolCall): Promise<ToolReply> {
+  if (call.tool !== ANSWER_TOOL.name) return unknownTool(call)
 
-  const parsed = parseAnswer(call.arguments)
-  if (!parsed.ok) return { text: parsed.error, isError: true }
-
-  const result = checkAnswer(parsed.answer, await runs.readRegions(setup, parsed.answer.regions))
-  if (result.ok) {
-    const answer = { text: result.text, regions: result.regions, at: nowIso() }
-    await changeTurn(conversationId, turnId, running => answerTurn(running, answer))
-  }
-  return answerReply(result)
+  const answer = parseAnswer(call.arguments)
+  await changeTurn(conversationId, turnId, running => answerTurn(running, { ...answer, at: nowIso() }))
+  return { text: 'Answer received.', isError: false }
 }
 
 async function finishTurn(conversationId: string, turnId: string, end: { exitCode: number | null; stopped: boolean }) {
@@ -332,32 +358,45 @@ function notifyEnd(conversation: Conversation, turnId: string) {
   if (notification) notify(notification)
 }
 
-/** "a.ts:3", a part's title, or the PR's title for a thread not on code. */
+/** "a.ts:3", an item's title, or the PR's title for a thread not on code. */
 function placeOf({ subject, prKey }: Conversation): string {
   const { findThread, snapshots } = useWorkspace()
-  if (subject.kind === 'part') return subject.title
-  if (subject.kind === 'finding') {
-    const finding = useAgentFindings().findingOf(prKey, subject.findingKey)
-    if (finding) return findingPlace(finding)
+  if (subject.kind === 'item') {
+    const item = useReports().itemOf(prKey, subject.itemKey)
+    if (item) return item.title
   }
   const thread = subject.kind === 'thread' ? (findThread(subject.threadKey)?.thread ?? null) : null
   return subjectPlace(subject, thread) ?? snapshots.value.get(prKey)?.pr.title ?? prKey
 }
 
-/** The session to continue in a terminal, once an answer has named one and its agent can continue it. */
+/**
+ * The session to continue in a terminal, once an answer has named one and its agent can continue it. None while a
+ * message is being answered, which may be in that session.
+ */
 function terminalSession(conversationId: string): TerminalSession | null {
   const conversation = find(conversationId)
-  const session = conversation && latestSession(conversation)
-  const resumeCommand = agents.value.find(agent => agent.id === session?.agentId)?.terminalCommand
-  if (!session || !resumeCommand) return null
+  if (!conversation || !isSettled(conversation)) return null
 
-  return { worktree: session.worktree, resumeCommand, sessionId: session.sessionId }
+  const session = latestSession(conversation)
+  if (!session) return null
+
+  return continuedBy(agents.value, session, {
+    prKey: conversation.prKey,
+    name: `Question · ${placeOf(conversation)}`,
+    run: null,
+  })
 }
 
-/** A message whose run hasn't started ends as stopped, and its run never starts. */
+/** Whether a message is being answered in that session, which can't go on elsewhere meanwhile. */
+function isWorkingIn(sessionId: string): boolean {
+  return conversations.value.some(conversation =>
+    conversation.turns.some(turn => turn.status === 'running' && turn.sessionId === sessionId),
+  )
+}
+
 async function stop(conversationId: string, turnId: string) {
   const turn = turnOf(conversationId, turnId)
-  if (turn?.status === 'running' && turn.runId) await runs.stopRun(turn.runId)
+  if (turn?.status === 'running' && turn.runId) await stopProcess(turn.runId)
 }
 
 async function remove(conversationId: string) {
@@ -366,9 +405,8 @@ async function remove(conversationId: string) {
 
   // Out of the list before its run stops, so the run's end can't save it again.
   conversations.value = conversations.value.filter(c => c.id !== conversationId)
-  if (selectedId.value === conversationId) selectedId.value = null
   const running = conversation.turns.find(turn => turn.status === 'running')
-  if (running?.runId) await runs.stopRun(running.runId)
+  if (running?.runId) await stopProcess(running.runId)
   await services().store.deleteConversation(conversationId)
 }
 
@@ -406,37 +444,11 @@ function closePanel() {
 function answerOf(conversationId: string, turnId: string) {
   const conversation = find(conversationId)
   const answer = conversation?.turns.find(turn => turn.id === turnId)?.answer
-  return conversation && answer?.text ? { conversation, text: answer.text, regions: answer.regions } : null
+  return conversation && answer?.text ? { conversation, text: answer.text, references: answer.references } : null
 }
 
-const unreadCount = (prKey: string) =>
-  conversations.value.filter(
-    conversation => conversation.prKey === prKey && isQuestion(conversation) && isUnread(conversation),
-  ).length
-
-function step(direction: 1 | -1) {
-  const next = stepItem(
-    { items: prQuestions.value, keyOf: conversation => conversation.id, currentKey: selectedId.value, lastIndex: 0 },
-    direction,
-  )
-  if (next) selectedId.value = next.id
-}
-
-/** From a notification or a panel: Agent › Questions on its PR, with it selected. A follow-up opens its finding. */
-export function openQuestion(conversationId: string) {
-  const conversation = find(conversationId)
-  if (!conversation) return
-  if (conversation.subject.kind === 'finding') {
-    openFinding(conversation.prKey, conversation.subject.findingKey)
-    return
-  }
-
-  const { openPr, prTab } = useWorkspace()
-  openPr(conversation.prKey)
-  prTab.value = 'agent'
-  void setAgentSegment('questions')
-  selectedId.value = conversationId
-}
+const textForGitHub = (answer: NonNullable<ReturnType<typeof answerOf>>): string =>
+  answerForGitHub(answer, useReports().gitHubNames(answer.conversation.prKey))
 
 /** Puts these in place of the questions in memory, without storing them. For stories. */
 export function setQuestions(seeded: Conversation[]) {
@@ -460,17 +472,9 @@ async function load() {
   // Not awaited: each process gets a few seconds to stop, which would hold up every later feature's start.
   const running = unsettled.flatMap(conversation => conversation.turns).filter(turn => turn.status === 'running')
   for (const runId of runIdsOf(running)) {
-    runs.stopRun(runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
+    stopProcess(runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
   }
 
-  // A PR's questions open with its newest one, and so does deleting the one shown.
-  watch(
-    [prQuestions, selectedId],
-    ([list, selected]) => {
-      if (!list.some(conversation => conversation.id === selected)) selectedId.value = list[0]?.id ?? null
-    },
-    { immediate: true },
-  )
   // Coming into view is reading it.
   watch(watchedUnread, seen => {
     for (const conversation of seen) void change(conversation.id, c => ({ ...c, readAt: nowIso() }))
@@ -499,7 +503,7 @@ export function useAgentQuestions() {
     const view = useWorkspace().findThread(subject.threadKey)
     if (!view) throw new Error('That thread isn’t there any more.')
 
-    await useDrafts().appendToReply(view, answerForGitHub(answer))
+    await useDrafts().appendToReply(view, textForGitHub(answer))
     // Said either way: the box that took it can be out of sight, beside a file in a long diff.
     toast.add({ title: `Added to your reply in ${subjectLabel(subject, view)}` })
   }
@@ -514,20 +518,18 @@ export function useAgentQuestions() {
     if (!pr) throw new Error('That PR isn’t stored any more.')
 
     const { path, place } = subject.anchor
-    await useDrafts().startNewComment(pr, path, place, answerForGitHub(answer))
+    await useDrafts().startNewComment(pr, path, place, textForGitHub(answer))
     toast.add({ title: `Started a comment on ${subjectPlace(subject, null)}` })
   }
 
   return {
     conversations: shallowReadonly(conversations),
-    prQuestions,
-    selectedId,
-    selectedQuestion,
     panel: shallowReadonly(panel),
     panelConversation,
+    panelSubject,
+    panelOfThread,
     conversationOfThread,
-    followUpOf,
-    conversationOfPart,
+    chatOf,
     blocker,
     ask,
     askAgain,
@@ -536,10 +538,9 @@ export function useAgentQuestions() {
     remove,
     openPanel,
     closePanel,
-    unreadCount,
-    step,
     useInReply,
     useInComment,
     terminalSession,
+    isWorkingIn,
   }
 }

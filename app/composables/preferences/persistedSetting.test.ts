@@ -2,11 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { persistedSetting } from './persistedSetting'
 
 const saved = new Map<string, unknown>()
+let reading = Promise.resolve()
 
 vi.mock('../workspace/services', () => ({
   services: () => ({
     store: {
-      getSetting: async (key: string) => saved.get(key) ?? null,
+      getSetting: async (key: string) => {
+        const value = saved.get(key) ?? null
+        await reading
+        return value
+      },
       setSetting: async (key: string, value: unknown) => {
         saved.set(key, value)
       },
@@ -15,7 +20,10 @@ vi.mock('../workspace/services', () => ({
 }))
 
 describe('persistedSetting', () => {
-  beforeEach(() => saved.clear())
+  beforeEach(() => {
+    saved.clear()
+    reading = Promise.resolve()
+  })
 
   it('is the default until loaded, and when nothing was saved', async () => {
     const setting = persistedSetting('size', 3)
@@ -31,6 +39,20 @@ describe('persistedSetting', () => {
     const again = persistedSetting('size', 3)
     await again.load()
     expect(again.ref.value).toBe(5)
+  })
+
+  it('keeps a value set while the saved one is being read', async () => {
+    saved.set('size', 4)
+    let finishReading = () => {}
+    reading = new Promise(resolve => (finishReading = resolve))
+    const setting = persistedSetting('size', 3)
+
+    const loading = setting.load()
+    await setting.set(5)
+    finishReading()
+    await loading
+
+    expect(setting.ref.value).toBe(5)
   })
 
   it('loads a saved value through fromStored', async () => {

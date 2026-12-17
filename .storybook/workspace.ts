@@ -2,9 +2,9 @@
 import type { Decorator } from '@storybook-vue/nuxt'
 import { h } from 'vue'
 import type { ActionRun } from '@core/actions/run'
+import type { RunState } from '@core/actions/runState'
 import type { Conversation } from '@core/agents/conversation'
-import type { Finding } from '@core/agents/findings'
-import type { Review } from '@core/agents/review'
+import type { Item, Report } from '@core/agents/reports'
 import type { MentionableUser } from '@core/compose/editing'
 import type { DocumentComment, DocumentRound } from '@core/documents/comments'
 import type { DocumentEntry } from '@core/documents/documents'
@@ -15,21 +15,23 @@ import type { Draft } from '@core/drafts/drafts'
 import { emptyLocalState, type LocalState } from '@core/domain/threadView'
 import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection, StackTab } from '@core/views/selection'
+import { agentSelection, reportOnScreen } from '~/composables/agentSelection'
+import { overrides as collapsed } from '~/composables/collapsed/overrides'
 import { useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
-import { setFindings, useAgentFindings } from '~/composables/useAgentFindings'
-import { useAgentParts } from '~/composables/useAgentParts'
 import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
-import { setReviews } from '~/composables/useAgentReviews'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import { resetCommentWriting } from '~/composables/useCommentWriting'
 import { resetDocumentComments } from '~/composables/useDocumentComments'
 import { resetDocuments } from '~/composables/useDocuments'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
+import { resetPrActions } from '~/composables/usePrActions'
 import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
 import { useFiles } from '~/composables/useFiles'
+import { setReports, useReports } from '~/composables/useReports'
+import { useRunPanel } from '~/composables/useRunPanel'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/files/load'
 import { stackFiles } from '~/composables/files/stack'
@@ -59,11 +61,15 @@ export interface WorkspaceSeed {
   mentionables?: Record<string, MentionableUser[]>
   drafts?: Draft[]
   runs?: ActionRun[]
+  /** What running runs last said about themselves, by run id. */
+  runStates?: Record<string, RunState>
+  /** The ids of the running sessions that need the user or finished their turn. */
+  runNews?: string[]
   /** Questions to agents, with their messages. */
   questions?: Conversation[]
-  /** Reviews by agents, and what they found. */
-  reviews?: Review[]
-  findings?: Finding[]
+  /** Reports by agents, and their items. */
+  reports?: Report[]
+  items?: Item[]
   worktrees?: Record<string, LocalWorktree[]>
   prFiles?: PrFiles | null
   /** What the host suggests in onboarding. */
@@ -94,8 +100,8 @@ export async function resetPreferences() {
     preferences.codeDisplayPreference,
     preferences.notificationsPreference,
     preferences.actionsPreference,
-    preferences.runPanelCollapsedPreference,
-    preferences.agentSegmentPreference,
+    preferences.defaultActionsAddedPreference,
+    preferences.runPanelOpenPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,
     preferences.stackNameStylePreference,
@@ -145,15 +151,19 @@ export function resetWorkspace() {
   find.query.value = ''
   useDrafts().drafts.value = new Map()
   usePrSelection().setSelecting(false)
-  useActionRuns().runs.value = []
+  const actionRuns = useActionRuns()
+  actionRuns.runs.value = []
+  actionRuns.states.value = new Map()
+  actionRuns.starting.value = new Set()
+  actionRuns.sessionNews.value = new Set()
+  reportOnScreen.value = null
+  useRunPanel().openedFor.value = new Set()
+  resetPrActions()
   setQuestions([])
-  const questions = useAgentQuestions()
-  questions.selectedId.value = null
-  questions.closePanel()
-  setReviews([])
-  setFindings([])
-  useAgentFindings().selectedKey.value = null
-  useAgentParts().selectedPartId.value = null
+  useAgentQuestions().closePanel()
+  setReports([], [])
+  agentSelection.value = null
+  collapsed.value = {}
   useWorktrees().worktrees.value = {}
   prFilesState.value = null
   stackFiles.value = null
@@ -188,10 +198,9 @@ function closeDialogs() {
   dialogs.linkRuleEdit.value = null
   dialogs.actionEdit.value = null
   dialogs.agentEdit.value = null
-  dialogs.reviewTypeEdit.value = null
   dialogs.stopRunsRequest.value = null
-  dialogs.discardReviewOpen.value = false
-  dialogs.removeDocumentId.value = null
+  dialogs.confirmRequest.value = null
+  dialogs.choiceRequest.value = null
 }
 
 /**
@@ -243,9 +252,13 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.mentionables) workspace.mentionables.value = seed.mentionables
   if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
   if (seed.runs) useActionRuns().runs.value = seed.runs
+  if (seed.runStates) useActionRuns().states.value = new Map(Object.entries(seed.runStates))
+  if (seed.runNews) useActionRuns().sessionNews.value = new Set(seed.runNews)
   if (seed.questions) setQuestions(seed.questions)
-  if (seed.reviews) setReviews(seed.reviews)
-  if (seed.findings) setFindings(seed.findings)
+  if (seed.reports || seed.items) {
+    const { reports, items } = useReports()
+    setReports(seed.reports ?? reports.value, seed.items ?? items.value)
+  }
   if (seed.worktrees) {
     useWorktrees().worktrees.value = seed.worktrees
     answerGitWith(seed.worktrees)

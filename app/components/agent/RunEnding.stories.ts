@@ -5,7 +5,7 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import { inFrame } from '../../../.storybook/frame'
 import RunEnding from './RunEnding.vue'
 
-// Try again is the slot's, as the question's message and the review line each start their own again.
+// Try again is the slot's, as starting again is up to whoever shows this.
 const meta = preview.meta({
   component: RunEnding,
   decorators: [inFrame('w-[480px] p-4')],

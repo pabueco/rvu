@@ -4,6 +4,8 @@ import {
   API,
   agents,
   exportMerge,
+  itemChat,
+  items,
   fileTexts,
   parentPushMissing,
   prFiles,
@@ -11,6 +13,7 @@ import {
   prs,
   questions,
   questionsHistory,
+  reports,
   reviewedFiles,
   reviewedThenPushed,
   sendingComment,
@@ -18,6 +21,7 @@ import {
   snapshots,
   threads,
   writingCommentDraft,
+  viewer,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -25,6 +29,7 @@ import { withWorkspace } from '../../../.storybook/workspace'
 import { agentsPreference, codeDisplayPreference } from '~/composables/preferences/settings'
 import { useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useFiles } from '~/composables/useFiles'
+import { useStartingPoint } from '~/composables/useStartingPoint'
 import { DEFAULT_CODE_DISPLAY } from '~/lib/codeDisplay'
 import FileDiff from './FileDiff.vue'
 
@@ -109,7 +114,6 @@ export const AgentPanelOnLines = meta.story({
       setup: () => {
         void agentsPreference.set(agents)
         useAgentQuestions().openPanel({
-          kind: 'lines',
           prKey: prs.rateLimit.key,
           conversationId: questions.answeredOnLines.id,
         })
@@ -119,7 +123,38 @@ export const AgentPanelOnLines = meta.story({
   ],
 })
 
-/** The PR sam reviewed on s1, which jonas pushed to since, on its Files tab with `path` picked. */
+/** What agents reported at the file's lines, with jonas's thread among it: at their lines or beside the code. */
+const withItems = (comments: 'inline' | 'beside') => [
+  withWorkspace({
+    reports: Object.values(reports),
+    items: Object.values(items),
+    setup: () => void codeDisplayPreference.set({ ...DEFAULT_CODE_DISPLAY, comments }),
+  }),
+  picked('server/export.ts'),
+]
+
+export const ItemsBetweenLines = meta.story({ decorators: withItems('inline') })
+export const ItemsBeside = meta.story({ decorators: withItems('beside') })
+
+/** The chat about the item on lines 16–19, as the Agent tab has it, open beside the file. */
+export const AskingAboutAnItem = meta.story({
+  decorators: [
+    withWorkspace({
+      history: questionsHistory,
+      questions: [itemChat],
+      setup: () => {
+        void agentsPreference.set(agents)
+        useAgentQuestions().openPanel({
+          prKey: prs.rateLimit.key,
+          subject: { kind: 'item', itemKey: items.cutOff.key },
+        })
+      },
+    }),
+    ...withItems('inline'),
+  ],
+})
+
+/** The PR sam reviewed on s1, which jonas pushed to since, on its Files tab since that review, with `path` picked. */
 const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, path: string) => [
   withWorkspace({
     snapshots: [snapshot],
@@ -128,12 +163,27 @@ const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, path: str
     selection: { kind: 'pr', prKey: snapshot.pr.key },
     prFiles: { ...prFiles, headOid: snapshot.pr.headOid },
     files: reviewedFiles,
+    // Both belong to the visit and the head this seed starts.
+    setup: () => {
+      useStartingPoint().pick({ kind: 'review', login: viewer.login })
+      useFiles().select(path)
+    },
   }),
-  picked(path),
 ]
 
 /** Only the line s3 reworded since sam's review, with jonas's thread at it. */
 export const SinceYourReview = meta.story({ decorators: sinceReview(reviewedThenPushed, 'server/export.ts') })
+
+/** With what agents reported at s3: the items on other lines than the reworded one are counted in a note. */
+export const ItemsSinceYourReview = meta.story({
+  decorators: [
+    withWorkspace({
+      reports: Object.values(reports),
+      items: Object.values(items).map(item => ({ ...item, code: item.code && { ...item.code, head: 's3' } })),
+    }),
+    ...sinceReview(reviewedThenPushed, 'server/export.ts'),
+  ],
+})
 
 /** The pushes since left the test as sam reviewed it, so its whole change shows, saying so. */
 export const UnchangedSinceYourReview = meta.story({

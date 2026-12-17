@@ -32,6 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{ open: []; toggle: [range: boolean] }>()
 const { viewer, prLoad } = useWorkspace()
 const { of } = useWorktrees()
+const { unread } = useActionRuns()
 const now = useNow()
 
 const indent = computed(() => `${props.item.branchDepth * LANE}px`)
@@ -59,6 +60,7 @@ const labelNames = computed(() => labels.value.map(label => label.name).join(', 
 const checkedOut = computed(() => Boolean(of(props.item.pr)))
 
 const titleClass = computed(() => (props.item.pr.isDraft ? 'text-muted' : 'text-highlighted'))
+const hasUnreadRun = computed(() => unread.value.prs.has(props.item.pr.key))
 const description = computed(() => shownDescription(props.item.title))
 const status = computed(() => rowStatus(props.item))
 const statusLabel = computed(() => status.value?.label ?? '—')
@@ -109,15 +111,18 @@ useScrollIntoView(root, () => props.current)
     </span>
 
     <span class="min-w-0" :style="{ paddingLeft: indent }">
-      <button
-        type="button"
-        class="block w-full truncate text-left font-medium"
-        :class="titleClass"
-        :aria-current="current ? 'page' : undefined"
-        @click.stop="click"
-      >
-        <span>{{ description }}</span>
-      </button>
+      <span class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class="min-w-0 truncate text-left font-medium"
+          :class="titleClass"
+          :aria-current="current ? 'page' : undefined"
+          @click.stop="click"
+        >
+          <span>{{ description }}</span>
+        </button>
+        <UnreadDot v-if="hasUnreadRun" />
+      </span>
       <!-- Its facts are short and keep their room, so the labels and the folder give theirs up first. -->
       <span class="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden text-xs text-muted">
         <template v-if="showRepo">

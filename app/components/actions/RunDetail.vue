@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const { runs, selectedRunId, starting } = useActionRuns()
+const { runs, starting } = useActionRuns()
+const { selectedRunId } = useRunPanel()
 const { select } = useWorkspace()
 const copy = useCopy()
 
@@ -27,7 +28,8 @@ const run = computed(() => runs.value.find(r => r.id === selectedRunId.value) ??
             />
           </div>
 
-          <div class="flex items-center gap-1">
+          <!-- An agent's command says nothing about the run, as what it got came in variables. -->
+          <div v-if="!run.agent" class="flex items-center gap-1">
             <code class="min-w-0 flex-1 truncate font-mono text-xs text-muted select-text" :title="run.command">{{
               run.command
             }}</code>

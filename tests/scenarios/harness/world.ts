@@ -3,6 +3,7 @@ import type { Db, Row, SqlValue } from '@adapters/store/db'
 import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { ActionRun } from '@core/actions/run'
+import type { Item, Report } from '@core/agents/reports'
 import type { EditorLaunch } from '@core/domain/editor'
 import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import type { Draft } from '@core/drafts/drafts'
@@ -44,8 +45,6 @@ export interface World {
   opened: string[]
   /** How the editor was started each time, which says the file and line it went to. */
   editorLaunches: EditorLaunch[]
-  /** The variables the editor command got each time. */
-  editorEnvs: Record<string, string>[]
   /** What the native folder picker returns, or null when it is cancelled. */
   chosenFolder: string | null
   documents: {
@@ -69,6 +68,8 @@ export interface World {
   notificationClicked: ((id: number | undefined) => void) | null
   /** What the app listens for from the shell, such as the app menu's items, by event name. */
   eventHandlers: Map<string, (payload: unknown) => void>
+  /** An earlier start added Review and Explain, so a scenario has only the actions it defines. Unset to have them come. */
+  defaultActionsAdded: boolean
 }
 
 /** In memory, the way `adapters/store/sqliteStore.test.ts` runs the real store. */
@@ -108,10 +109,10 @@ export function createWorld(): World {
     copied: [],
     copyError: null,
     editorLaunches: [],
-    editorEnvs: [],
     notifications: [],
     notificationClicked: null,
     eventHandlers: new Map(),
+    defaultActionsAdded: true,
   }
 }
 
@@ -151,6 +152,14 @@ export async function addDraftToDb(world: World, draft: Draft) {
 export async function addRunsToDb(world: World, runs: ActionRun[]) {
   await migrate(world.db)
   await new SqliteStore(world.db).saveRuns(runs)
+}
+
+/** A report and its item, which the app already had stored before this scenario starts. */
+export async function addReportToDb(world: World, report: Report, item: Item) {
+  await migrate(world.db)
+  const store = new SqliteStore(world.db)
+  await store.saveReport(report)
+  await store.saveItem(item)
 }
 
 /** A file marked seen on this machine before this scenario starts, by the content it had. */

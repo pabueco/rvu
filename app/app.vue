@@ -18,7 +18,6 @@ if (!isPanel) {
   useMenuBar()
   useActionRuns()
   useAgentQuestions()
-  useAgentReviews()
   useEditor()
   useCodeDisplay()
   useWorktrees()
@@ -27,6 +26,7 @@ if (!isPanel) {
   useStacks()
   usePrSelection()
   useDocuments()
+  usePrActions()
 }
 
 // Here rather than in the shell, so a broken release can still be replaced from the

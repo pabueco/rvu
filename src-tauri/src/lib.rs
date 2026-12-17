@@ -1,4 +1,3 @@
-mod agent_runs;
 mod agent_worktrees;
 mod db;
 mod documents;
@@ -9,9 +8,11 @@ mod github;
 mod mcp;
 #[cfg(target_os = "macos")]
 mod mouse_nav;
+mod run_dirs;
 mod runs;
 mod shell_env;
 mod snapshot;
+mod state_codes;
 mod tools;
 #[cfg(target_os = "macos")]
 mod tray;
@@ -26,7 +27,6 @@ mod tray {
     pub(crate) fn show_panel(_app: &tauri::AppHandle) {}
 }
 
-use agent_runs::AgentRuns;
 use agent_worktrees::{AgentPaths, AgentWorktree, AgentWorktreeEntry};
 use db::{Db, Statement};
 use github::{GitHub, GithubRequest, GithubResponse};
@@ -323,7 +323,29 @@ async fn db_batch(db: State<'_, Db>, statements: Vec<Statement>) -> Result<(), S
 async fn run_start(app: AppHandle, spec: RunSpec) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let handle = app.clone();
+        let state_handle = app.clone();
         app.state::<Runs>().start(
+            spec,
+            &shell_env::shell(),
+            shell_env::login_env(),
+            move |state| {
+                let _ = state_handle.emit("run-state", state);
+            },
+            move |ended| {
+                let _ = handle.emit("run-ended", ended);
+            },
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Blocking, as `run_start` is.
+#[tauri::command]
+async fn run_start_piped(app: AppHandle, spec: PipedSpec) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let handle = app.clone();
+        app.state::<Runs>().start_piped(
             spec,
             &shell_env::shell(),
             shell_env::login_env(),
@@ -373,56 +395,30 @@ async fn runs_list(runs: State<'_, Runs>) -> Result<Vec<RunStatus>, String> {
     Ok(runs.list())
 }
 
-/// Blocking, because the first run waits for the login environment to resolve.
 #[tauri::command]
-async fn agent_run_start(app: AppHandle, spec: PipedSpec) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let handle = app.clone();
-        app.state::<AgentRuns>().0.start_piped(
-            spec,
-            &shell_env::shell(),
-            shell_env::login_env(),
-            move |ended| {
-                let _ = handle.emit("agent-run-ended", ended);
-            },
-        )
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-/// Blocking, for up to the grace period a run gets to stop.
-#[tauri::command]
-async fn agent_run_cancel(app: AppHandle, run_id: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<AgentRuns>().0.cancel(&run_id))
-        .await
-        .map_err(|e| e.to_string())
+async fn run_output(runs: State<'_, Runs>, run_id: String) -> Result<String, String> {
+    runs.output(&run_id, runs::OUTPUT_TAIL)
 }
 
 #[tauri::command]
-async fn agent_run_output(runs: State<'_, AgentRuns>, run_id: String) -> Result<String, String> {
-    runs.0.output(&run_id, agent_runs::OUTPUT_TAIL)
-}
-
-/// Deletes the logs and run folders of every agent run not in `keep`.
-#[tauri::command]
-async fn agent_runs_prune(
-    runs: State<'_, AgentRuns>,
-    paths: State<'_, AgentPaths>,
-    keep: Vec<String>,
-) -> Result<(), String> {
-    runs.0.prune(&keep);
-    agent_runs::prune_run_dirs(&paths.runs, &keep);
-    Ok(())
-}
-
-#[tauri::command]
-async fn agent_run_dir_write(
+async fn run_dir_write(
     paths: State<'_, AgentPaths>,
     run_id: String,
     files: std::collections::HashMap<String, String>,
 ) -> Result<String, String> {
-    agent_runs::write_run_dir(&paths.runs, &run_id, &files).map(|dir| dir.display().to_string())
+    run_dirs::write_run_dir(&paths.runs, &run_id, &files).map(|dir| dir.display().to_string())
+}
+
+/// Forgets finished runs and deletes logs and folders, except of the runs in `keep`.
+#[tauri::command]
+async fn runs_prune(
+    runs: State<'_, Runs>,
+    paths: State<'_, AgentPaths>,
+    keep: Vec<String>,
+) -> Result<(), String> {
+    runs.prune(&keep);
+    run_dirs::prune_run_dirs(&paths.runs, &keep);
+    Ok(())
 }
 
 /// rvu's MCP server, which agents report through.
@@ -444,8 +440,8 @@ async fn mcp_open(
 }
 
 #[tauri::command]
-async fn mcp_close(mcp: State<'_, McpServer>, token: String) -> Result<(), String> {
-    mcp.0.close(&token);
+async fn mcp_close(mcp: State<'_, McpServer>, run_id: String) -> Result<(), String> {
+    mcp.0.close(&run_id);
     Ok(())
 }
 
@@ -459,19 +455,11 @@ async fn mcp_reply(
     Ok(())
 }
 
-/// Stops action runs and agent runs together, so quitting waits one grace period, not two.
-fn cancel_every_run(app: &AppHandle) {
-    std::thread::scope(|scope| {
-        scope.spawn(|| app.state::<AgentRuns>().0.cancel_all());
-        app.state::<Runs>().cancel_all();
-    });
-}
-
 /// After the person confirmed quitting with runs going. Waits for them to stop, then exits.
 #[tauri::command]
 async fn app_quit(app: AppHandle) -> Result<(), String> {
     let handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || cancel_every_run(&handle))
+    tauri::async_runtime::spawn_blocking(move || handle.state::<Runs>().cancel_all())
         .await
         .map_err(|e| e.to_string())?;
     app.exit(0);
@@ -482,7 +470,7 @@ async fn app_quit(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn app_restart(app: AppHandle) -> Result<(), String> {
     let handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || cancel_every_run(&handle))
+    tauri::async_runtime::spawn_blocking(move || handle.state::<Runs>().cancel_all())
         .await
         .map_err(|e| e.to_string())?;
     // The new version gets these arguments too, and after launch at login
@@ -495,12 +483,6 @@ async fn app_restart(app: AppHandle) -> Result<(), String> {
         tauri::process::restart(&env);
     })
     .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn runs_prune(runs: State<'_, Runs>, keep: Vec<String>) -> Result<(), String> {
-    runs.prune(&keep);
-    Ok(())
 }
 
 pub(crate) const MAIN_WINDOW: &str = "main";
@@ -533,8 +515,7 @@ const QUIT_MENU_ID: &str = "quit";
 /// Where every way to quit leads. With runs going, the window asks first, and its
 /// Quit calls `app_quit`. Closing the window only hides it, so runs keep going then.
 pub(crate) fn request_quit(app: &AppHandle) {
-    // Quitting stops agents' runs too, so they count as much as actions'.
-    let running = app.state::<Runs>().running_count() + app.state::<AgentRuns>().0.running_count();
+    let running = app.state::<Runs>().running_count();
     if running == 0 {
         app.exit(0);
         return;
@@ -677,17 +658,15 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         db_select,
         db_batch,
         run_start,
+        run_start_piped,
         run_attach,
         run_input,
         run_resize,
         run_cancel,
         runs_list,
+        run_output,
+        run_dir_write,
         runs_prune,
-        agent_run_start,
-        agent_run_cancel,
-        agent_run_output,
-        agent_runs_prune,
-        agent_run_dir_write,
         mcp_port,
         mcp_open,
         mcp_close,
@@ -743,17 +722,15 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         db_select,
         db_batch,
         run_start,
+        run_start_piped,
         run_attach,
         run_input,
         run_resize,
         run_cancel,
         runs_list,
+        run_output,
+        run_dir_write,
         runs_prune,
-        agent_run_start,
-        agent_run_cancel,
-        agent_run_output,
-        agent_runs_prune,
-        agent_run_dir_write,
         mcp_port,
         mcp_open,
         mcp_close,
@@ -806,9 +783,7 @@ pub fn run() {
             app.manage(documents::CommentImages(dir.join("documents")));
             app.manage(GitHub::new());
             app.manage(Runs::new(dir.join("runs")));
-            let agent_paths = AgentPaths::new(&dir)?;
-            app.manage(AgentRuns(Runs::new(agent_paths.runs.clone())));
-            app.manage(agent_paths);
+            app.manage(AgentPaths::new(&dir)?);
             let handle = app.handle().clone();
             let mcp = Mcp::start(&dir.join("mcp-port"), mcp::CALL_TIMEOUT, move |call| {
                 let _ = handle.emit_to(MAIN_WINDOW, "mcp-call", call);

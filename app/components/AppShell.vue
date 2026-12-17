@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { isRunning, isUnread } from '@core/actions/run'
 import { folderById } from '@core/views/folders'
 import { listenTo } from '~/platform/tauri'
 
@@ -9,22 +8,14 @@ useDisplaySize()
 useChangeToasts()
 
 const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, goForward } = useWorkspace()
-const { sidebarHidden, setSidebarHidden, setRunPanelCollapsed, agentSegment } = usePreferences()
+const { sidebarHidden, setSidebarHidden } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
-const { currentPrRuns, panelVisible, inActionsFolder } = useActionRuns()
+const { panelVisible } = useRunPanel()
 const { prsShown: stackPrsShown } = useStacks()
-const { selectedQuestion } = useAgentQuestions()
-const { selectedFinding } = useAgentFindings()
-const { selectedPart, shownMap } = useAgentParts()
+const { selected: onAgentTab } = useAgentTab()
 const { active: onboardingActive } = useOnboarding()
 const { openDocumentId } = useDocuments()
-
-/** For the button that brings the runs back: whether one is going, or is news. */
-const hiddenRuns = computed(() => ({
-  running: currentPrRuns.value.some(isRunning),
-  unread: currentPrRuns.value.some(isUnread),
-}))
 
 let stopListening: (() => void)[] = []
 onMounted(async () => {
@@ -121,36 +112,15 @@ const list = computed(() => {
               />
             </template>
             <template v-else-if="list === 'agent'">
-              <template v-if="agentSegment === 'breakdown'">
-                <AgentPart v-if="selectedPart && shownMap" :part="selectedPart" :review="shownMap" />
-              </template>
-              <template v-else-if="agentSegment === 'findings'">
-                <AgentFinding v-if="selectedFinding" :finding="selectedFinding" />
-              </template>
-              <template v-else-if="agentSegment === 'questions'">
-                <AgentQuestionDetail v-if="selectedQuestion" :conversation="selectedQuestion" />
-              </template>
+              <AgentReport v-if="onAgentTab?.kind === 'report'" :report="onAgentTab.report" />
+              <AgentItem v-else-if="onAgentTab?.kind === 'item'" :item="onAgentTab.item" />
+              <AgentQuestionDetail v-else-if="onAgentTab" :conversation="onAgentTab.conversation" />
             </template>
             <DetailThreadDetail v-else />
           </UDashboardPanel>
         </div>
       </div>
       <ActionsRunPanel v-if="panelVisible" />
-      <AppTooltip v-else-if="currentPrRuns.length && !inActionsFolder" shortcut="toggleRunPanel" side="left">
-        <UButton
-          :icon="hiddenRuns.running ? 'i-lucide-loader-circle' : 'i-lucide-panel-right-open'"
-          variant="ghost"
-          color="neutral"
-          class="absolute bottom-2 right-2 z-10"
-          :ui="{ leadingIcon: hiddenRuns.running ? 'animate-spin' : '' }"
-          aria-label="Show the runs"
-          @click="setRunPanelCollapsed(false)"
-        >
-          <template v-if="hiddenRuns.unread" #trailing>
-            <UnreadDot />
-          </template>
-        </UButton>
-      </AppTooltip>
       <FindBar class="absolute inset-x-0 bottom-4 z-20 mx-auto w-fit" />
     </UDashboardGroup>
     <CommandBar />
@@ -159,12 +129,12 @@ const list = computed(() => {
     <!-- After Settings, which opens it, so it stacks on top. -->
     <ActionsEditDialog />
     <AgentEditDialog />
-    <AgentReviewTypeDialog />
     <HelpDialog v-model:open="helpOpen" />
     <ShortcutsDialog v-model:open="shortcutsOpen" />
     <OnboardingPanel v-if="onboardingActive" mode="setup" :open="true" />
     <OnboardingPanel v-else-if="addRepoOpen" v-model:open="addRepoOpen" mode="add" />
-    <DetailDiscardReviewDialog />
-    <DocumentsRemoveDialog />
+    <ActionsChoiceDialog />
+    <!-- Last, as other dialogs can ask too, so it stacks on top. -->
+    <ConfirmDialog />
   </div>
 </template>

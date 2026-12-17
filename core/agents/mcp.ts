@@ -18,12 +18,9 @@ export interface ToolReply {
   isError: boolean
 }
 
-/** "<okText>", or the errors with isError. */
-export function toolReply(result: { ok: true } | { ok: false; errors: string[] }, okText: string): ToolReply {
-  if (!result.ok) return { text: result.errors.join('\n'), isError: true }
+export const refused = (text: string): ToolReply => ({ text, isError: true })
 
-  return { text: okText, isError: false }
-}
+export const unknownTool = ({ tool }: ToolCall): ToolReply => refused(`Unknown tool ${tool}.`)
 
 /** The config an agent reads to find rvu's server. */
 export function mcpConfig(url: string): string {

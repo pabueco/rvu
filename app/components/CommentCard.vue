@@ -3,7 +3,12 @@
  * The frame every comment beside code or a document shares: a header that says where the comment
  * stands, and that folds the card to one row, which is then the button that opens it.
  */
-const props = defineProps<{ collapsed: boolean; selected?: boolean }>()
+const props = defineProps<{
+  collapsed: boolean
+  selected?: boolean
+  /** Dashed as what only the user sees is. */
+  dashed?: boolean
+}>()
 const emit = defineEmits<{ toggle: [] }>()
 defineSlots<{
   badges(): unknown
@@ -17,7 +22,11 @@ defineSlots<{
 }>()
 
 const ui = computed(() => ({
-  root: ['w-full overflow-visible', props.selected && 'ring-primary'],
+  root: [
+    'w-full overflow-visible',
+    props.selected && 'ring-primary',
+    props.dashed && 'border border-dashed border-accented ring-0',
+  ],
   header: 'p-1.5 sm:px-1.5',
   body: 'p-0 sm:p-0',
   footer: 'px-3 py-2 sm:px-3',

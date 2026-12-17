@@ -25,9 +25,6 @@ export type PrTab = 'conversation' | 'files' | 'agent'
 export const isPrTab = (value: unknown): value is PrTab =>
   value === 'conversation' || value === 'files' || value === 'agent'
 
-/** What the PR's Agent tab lists. */
-export type AgentSegment = 'breakdown' | 'findings' | 'questions'
-
 /** What a stack's page shows. */
 export type StackTab = 'prs' | 'conversation' | 'files'
 

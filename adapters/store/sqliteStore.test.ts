@@ -3,9 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { endRun, startRun } from '../../core/actions/run'
 import { newComment, sentInRound, type DocumentComment } from '../../core/documents/comments'
 import { withOpened, type DocumentEntry } from '../../core/documents/documents'
-import type { Finding } from '../../core/agents/findings'
-import type { Review } from '../../core/agents/review'
-import { review as reviewOf } from '../../core/testing/builders'
+import { item, newRun, report } from '../../core/testing/builders'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
@@ -68,6 +66,11 @@ function snapshot(number: number, repo = 'o/r'): PullSnapshot {
   }
 }
 
+function closedSnapshot(number: number, updatedAt = '2026-01-01'): PullSnapshot {
+  const { pr, ...rest } = snapshot(number)
+  return { ...rest, pr: { ...pr, status: 'closed', updatedAt } }
+}
+
 const document = (id: string): DocumentEntry =>
   withOpened([], `/docs/${id}.md`, '2026-12-14T10:00:00Z', () => id).documents[0]!
 
@@ -79,6 +82,15 @@ const documentComment = (documentId: string, id: string): DocumentComment =>
     body: 'Why?',
     now: '2026-12-14T11:00:00Z',
   })
+
+/** A database as it was before the migration with this statement ran. */
+async function databaseBefore(statement: string) {
+  const db = nodeDb()
+  const version = MIGRATIONS.findIndex(statements => statements.some(sql => sql.includes(statement)))
+  for (const statements of MIGRATIONS.slice(0, version)) await db.batch(statements.map(sql => ({ sql })))
+  await db.batch([{ sql: `PRAGMA user_version = ${version}` }])
+  return db
+}
 
 describe('migrations', () => {
   it('reaches the latest schema and records it', async () => {
@@ -107,6 +119,47 @@ describe('migrations', () => {
     await migrate(db)
 
     expect((await new SqliteStore(db).loadLocalState()).overrides).toEqual({ T: { state: 'done', at: 't1' } })
+  })
+
+  it('deletes reviews, findings and the questions about them, and keeps the other questions', async () => {
+    const db = await databaseBefore('DROP TABLE agent_review')
+    const lines = { subject: 'lines', side: 'new', startSide: 'new', start: 1, end: 2 }
+    const region = { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'x', role: 'r', commit: 'h', changed: true }
+    const question = (id: string, subject: { kind: string; [field: string]: unknown }) => {
+      const answer = { text: 'because', regions: [region], at: '2026-12-01T10:05:00Z' }
+      const turn = { ...newTurn(`${id}-t`, 'why?', '2026-12-01T10:00:00Z'), answer }
+      const data = { id, prKey: 'o/r#1', subject, createdAt: turn.askedAt, readAt: null, turns: [turn] }
+      return {
+        sql: 'INSERT INTO agent_conversation (id, pr_key, data) VALUES (?, ?, ?)',
+        params: [id, 'o/r#1', JSON.stringify(data)],
+      }
+    }
+    await db.batch([
+      { sql: `INSERT INTO agent_review (id, pr_key, data) VALUES ('r1', 'o/r#1', '{}')` },
+      { sql: `INSERT INTO agent_finding (pr_key, key, data) VALUES ('o/r#1', 'f1', '{}')` },
+      question('thread', { kind: 'thread', threadKey: 'o/r#1:t:finding' }),
+      question('lines', { kind: 'lines', anchor: { path: 'a.ts', place: lines, commit: 'h' } }),
+      question('item', { kind: 'item', itemKey: 'i1' }),
+      question('finding', { kind: 'finding', findingKey: 'f1' }),
+      question('part', { kind: 'part', reviewId: 'r1', partId: 'p1', title: 'Moves the helpers' }),
+      { sql: `INSERT INTO setting (key, value) VALUES ('reviewTypes', '[]')` },
+      { sql: `INSERT INTO setting (key, value) VALUES ('agentSegment', '"findings"')` },
+      { sql: `INSERT INTO setting (key, value) VALUES ('reviewBots', '["coderabbitai"]')` },
+    ])
+
+    await migrate(db)
+
+    const tables = await db.select(`SELECT name FROM sqlite_master WHERE name IN ('agent_review', 'agent_finding')`)
+    expect(tables).toEqual([])
+
+    const kept = await new SqliteStore(db).listConversations()
+    expect(kept.map(({ id }) => id)).toEqual(['thread', 'lines', 'item'])
+    for (const { turns } of kept) {
+      expect(turns[0]!.answer!.references).toEqual([{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }])
+    }
+
+    const settings = await db.select(`SELECT key FROM setting WHERE key != 'cache_version'`)
+    expect(settings.map(({ key }) => key)).toEqual(['reviewBots'])
   })
 
   it('wipes the cache on a new cache version but keeps local state', async () => {
@@ -294,14 +347,10 @@ describe('SqliteStore', () => {
   })
 
   it('prunes old closed PRs, unless they have a draft', async () => {
-    const closed = (n: number, updatedAt: string) => {
-      const s = snapshot(n)
-      return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt } }
-    }
     await store.putSnapshots([
-      closed(1, '2026-01-01'),
-      closed(2, '2026-09-01'),
-      closed(3, '2026-01-01'),
+      closedSnapshot(1, '2026-01-01'),
+      closedSnapshot(2, '2026-09-01'),
+      closedSnapshot(3, '2026-01-01'),
       { ...snapshot(4), pr: { ...snapshot(4).pr, updatedAt: '2026-01-01' } },
     ])
     await store.saveDraft(newDraft('T', 'o/r#3', 't'))
@@ -331,15 +380,35 @@ describe('SqliteStore', () => {
       const saved = conversation('c1', 'o/r#1')
       saved.turns[0]!.answer = {
         text: 'because',
-        regions: [
-          { path: 'a.ts', at: 'head', start: 1, end: 2, firstLine: 'x', role: 'r', commit: 'h', changed: true },
-        ],
+        references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }],
         at: '2026-12-01T10:05:00Z',
       }
 
       await store.saveConversation(saved)
 
       expect(await store.listConversations()).toEqual([saved])
+    })
+
+    it("reads an earlier version's answer, whose code was in regions", async () => {
+      const saved = conversation('c1', 'o/r#1')
+      const region = {
+        path: 'a.ts',
+        at: 'head',
+        start: 1,
+        end: 2,
+        firstLine: 'x',
+        role: 'r',
+        commit: 'h',
+        changed: true,
+      }
+      const answer = { text: 'because', regions: [region], at: '2026-12-01T10:05:00Z' }
+      await store.saveConversation({ ...saved, turns: [{ ...saved.turns[0]!, answer }] } as unknown as Conversation)
+
+      expect((await store.listConversations())[0]!.turns[0]!.answer).toEqual({
+        text: 'because',
+        references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 2 }],
+        at: '2026-12-01T10:05:00Z',
+      })
     })
 
     it('replaces a conversation saved again', async () => {
@@ -368,11 +437,7 @@ describe('SqliteStore', () => {
     })
 
     it('goes with a pruned closed PR', async () => {
-      const closed = (n: number) => {
-        const s = snapshot(n)
-        return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt: '2026-01-01' } }
-      }
-      await store.putSnapshots([closed(1), closed(2)])
+      await store.putSnapshots([closedSnapshot(1), closedSnapshot(2)])
       await store.saveConversation(conversation('c1', 'o/r#1'))
       await store.saveConversation(conversation('c2', 'o/r#3'))
 
@@ -382,87 +447,94 @@ describe('SqliteStore', () => {
     })
   })
 
-  describe('reviews and findings', () => {
-    const review = (id: string, prKey: string, summary = ''): Review =>
-      reviewOf({ id, prKey, typeName: 'Default', runId: `${id}-run`, finished: { summary, notCovered: '' } })
+  describe('reports and items', () => {
+    const keysOf = (records: { prKey: string; key: string }[]) => records.map(({ prKey, key }) => `${prKey} ${key}`)
 
-    const finding = (prKey: string, key: string, title = 'Drops rows'): Finding => ({
-      prKey,
-      key,
-      order: 1,
-      kind: 'Regression',
-      severity: 'medium',
-      title,
-      before: 'kept',
-      now: 'dropped',
-      regions: [],
-      howToCheck: 'run it',
-      unconfirmed: '',
-      threadKey: null,
-      found: { reviewId: 'r1', typeName: 'Default', base: 'b1', head: 'h1', own: false, at: '2026-12-12T10:00:00Z' },
-      decision: null,
-      addressed: null,
+    it('a report and an item come back as they were, and saving again replaces them', async () => {
+      const savedItem = item({
+        answer: { kind: 'agree', note: 'soon', at: '2026-12-12T11:00:00Z' },
+        draft: { threadKey: 'd1', createdAt: '2026-12-12T11:00:00Z' },
+      })
+      await store.saveReport(report())
+      await store.saveItem(savedItem)
+
+      expect(await store.listReports()).toEqual([report()])
+      expect(await store.listItems()).toEqual([savedItem])
+
+      await store.saveReport(report({ title: 'Second look' }))
+      await store.saveItem({ ...savedItem, title: 'Other title' })
+
+      expect((await store.listReports()).map(({ title }) => title)).toEqual(['Second look'])
+      expect((await store.listItems()).map(({ title }) => title)).toEqual(['Other title'])
     })
 
-    const closed = (n: number) => {
-      const s = snapshot(n)
-      return { ...s, pr: { ...s.pr, status: 'closed' as const, updatedAt: '2026-01-01' } }
+    it('lists items in the order they were reported, also after one changed', async () => {
+      for (const key of ['i1', 'i2', 'i10']) await store.saveItem(item({ key }))
+      await store.saveItem(item({ key: 'i1', title: 'Changed' }))
+
+      expect((await store.listItems()).map(({ key }) => key)).toEqual(['i1', 'i2', 'i10'])
+    })
+
+    it('deleting a report takes its items and no others, and keeps their keys as used', async () => {
+      await store.saveReport(report({ key: 'r1' }))
+      await store.saveReport(report({ key: 'r2' }))
+      await store.saveReport(report({ key: 'r1', prKey: 'o/r#2' }))
+      await store.saveItem(item({ key: 'i1', reportKey: 'r1' }))
+      await store.saveItem(item({ key: 'i2', reportKey: 'r2' }))
+      await store.saveItem(item({ key: 'i1', reportKey: 'r1', prKey: 'o/r#2' }))
+
+      await store.deleteReport('o/r#1', 'r1')
+
+      expect(keysOf(await store.listReports()).sort()).toEqual(['o/r#1 r2', 'o/r#2 r1'])
+      expect(keysOf(await store.listItems()).sort()).toEqual(['o/r#1 i2', 'o/r#2 i1'])
+      expect(keysOf(await store.listUsedKeys()).sort()).toEqual(['o/r#1 i1', 'o/r#1 r1'])
+    })
+
+    it('deletes a report again that a late save brought back', async () => {
+      const saveBoth = async () => {
+        await store.saveReport(report())
+        await store.saveItem(item())
+      }
+      await saveBoth()
+      await store.deleteReport('o/r#1', 'r1')
+      await saveBoth()
+
+      await store.deleteReport('o/r#1', 'r1')
+
+      expect(await store.listReports()).toEqual([])
+      expect(await store.listItems()).toEqual([])
+      expect(keysOf(await store.listUsedKeys()).sort()).toEqual(['o/r#1 i1', 'o/r#1 r1'])
+    })
+
+    /** On each PR a report with an item, and another that was deleted. */
+    async function seedReports(prKeys: string[]) {
+      for (const prKey of prKeys) {
+        await store.saveReport(report({ prKey, key: 'r1' }))
+        await store.saveReport(report({ prKey, key: 'r2' }))
+        await store.saveItem(item({ prKey, reportKey: 'r1' }))
+        await store.deleteReport(prKey, 'r2')
+      }
     }
 
-    it('a review and a finding round-trip, and saving again replaces them', async () => {
-      const savedReview = review('r1', 'o/r#1', 'first')
-      const savedFinding = finding('o/r#1', 'f1')
-      await store.saveReview(savedReview)
-      await store.saveFinding(savedFinding)
-
-      expect(await store.listReviews()).toEqual([savedReview])
-      expect(await store.listFindings()).toEqual([savedFinding])
-
-      await store.saveReview(review('r1', 'o/r#1', 'second'))
-      await store.saveFinding(finding('o/r#1', 'f1', 'Other title'))
-
-      expect((await store.listReviews()).map(r => r.finished?.summary)).toEqual(['second'])
-      expect((await store.listFindings()).map(f => f.title)).toEqual(['Other title'])
-    })
-
-    it('a review saved with parts and a map reads back equal', async () => {
-      const mapped = { uncovered: [{ path: 'a.ts', at: 'head' as const, start: 3, end: 4 }], generated: ['lock.json'] }
-      const withMap: Review = { ...review('r1', 'o/r#1'), scope: 'map', parts: [], mapped }
-      await store.saveReview(withMap)
-
-      expect(await store.listReviews()).toEqual([withMap])
-    })
-
-    it('keeps findings with the same key on different PRs apart', async () => {
-      await store.saveFinding(finding('o/r#1', 'f1'))
-      await store.saveFinding(finding('o/r#2', 'f1'))
-
-      expect((await store.listFindings()).map(f => f.prKey).sort()).toEqual(['o/r#1', 'o/r#2'])
-    })
-
-    it('removing a repo removes its reviews and findings', async () => {
-      await store.saveReview(review('r1', 'o/r#1'))
-      await store.saveReview(review('r2', 'o/s#1'))
-      await store.saveFinding(finding('o/r#1', 'f1'))
-      await store.saveFinding(finding('o/s#1', 'f1'))
+    it("go with their repo's removal, and so do the used keys", async () => {
+      await seedReports(['o/r#1', 'o/s#1'])
 
       await store.removeRepo('o/r')
 
-      expect((await store.listReviews()).map(r => r.id)).toEqual(['r2'])
-      expect((await store.listFindings()).map(f => f.prKey)).toEqual(['o/s#1'])
+      expect(keysOf(await store.listReports())).toEqual(['o/s#1 r1'])
+      expect(keysOf(await store.listItems())).toEqual(['o/s#1 i1'])
+      expect(keysOf(await store.listUsedKeys())).toEqual(['o/s#1 r2'])
     })
 
-    it('pruning a closed PR removes its reviews and findings', async () => {
-      await store.putSnapshots([closed(1), closed(2)])
-      await store.saveReview(review('r1', 'o/r#1'))
-      await store.saveReview(review('r2', 'o/r#3'))
-      await store.saveFinding(finding('o/r#1', 'f1'))
-      await store.saveFinding(finding('o/r#3', 'f1'))
+    it('go with a pruned closed PR, and so do the used keys', async () => {
+      await store.putSnapshots([closedSnapshot(1)])
+      await seedReports(['o/r#1', 'o/r#3'])
 
       await store.pruneClosed('2026-06-01')
 
-      expect((await store.listReviews()).map(r => r.id)).toEqual(['r2'])
-      expect((await store.listFindings()).map(f => f.prKey)).toEqual(['o/r#3'])
+      expect(keysOf(await store.listReports())).toEqual(['o/r#3 r1'])
+      expect(keysOf(await store.listItems())).toEqual(['o/r#3 i1'])
+      expect(keysOf(await store.listUsedKeys())).toEqual(['o/r#3 r2'])
     })
   })
 
@@ -474,22 +546,21 @@ describe('SqliteStore', () => {
   })
 
   it('round-trips runs in every state, newest first', async () => {
-    const action = { id: 'a', name: 'Test', command: 'pnpm test', mode: 'interactive' as const }
-    const pr = { key: 'o/r#1', title: 'Fix it' }
-    const running = startRun(action, pr, 'r1', '2026-11-09T10:00:00Z')
+    const action = newRun({ mode: 'terminal', prTitle: 'Fix it' })
+    const running = startRun(action, 'r1', '2026-11-09T10:00:00Z')
     const failed = endRun(
-      startRun(action, pr, 'r2', '2026-11-09T10:01:00Z'),
+      startRun(action, 'r2', '2026-11-09T10:01:00Z'),
       { status: 'failed', at: '2026-11-09T10:02:00Z', exitCode: 2, error: null },
       false,
     )
     const unstarted = endRun(
-      startRun(action, pr, 'r3', '2026-11-09T10:03:00Z'),
+      startRun(action, 'r3', '2026-11-09T10:03:00Z'),
       { status: 'failed', at: '2026-11-09T10:03:00Z', exitCode: null, error: 'no folder' },
       false,
     )
     const cancelled = {
       ...endRun(
-        startRun(action, pr, 'r4', '2026-11-09T10:04:00Z'),
+        startRun(action, 'r4', '2026-11-09T10:04:00Z'),
         { status: 'cancelled', at: '2026-11-09T10:05:00Z' },
         false,
       ),
@@ -501,13 +572,71 @@ describe('SqliteStore', () => {
     expect(await store.listRuns()).toEqual([cancelled, unstarted, failed, running])
   })
 
-  it('updates and deletes runs', async () => {
+  it('keeps what a run was given and where it ran', async () => {
     const run = startRun(
-      { id: 'a', name: 'Test', command: 'true', mode: 'background' },
-      { key: 'o/r#1', title: 'T' },
+      newRun({
+        folder: '/code/web',
+        agent: { id: 'claude', name: 'Claude Code', sessionId: null },
+        note: 'Mind the cache',
+        items: [
+          { kind: 'comment', key: 'o/r#1:c1' },
+          { kind: 'item', key: 'i1' },
+        ],
+        code: { base: 'b1', head: 'h1', snapshot: false },
+      }),
       'r1',
       '2026-11-09T10:00:00Z',
     )
+    await store.saveRuns([run])
+    expect(await store.listRuns()).toEqual([run])
+  })
+
+  it('reads a run saved before runs kept the code they read', async () => {
+    const db = nodeDb()
+    await migrate(db)
+    const older = new SqliteStore(db)
+    const run = startRun(newRun({ note: 'Be quick' }), 'r1', '2026-11-09T10:00:00Z')
+    await older.saveRuns([run])
+    await db.batch([{ sql: `UPDATE action_run SET input = json_remove(input, '$.code')` }])
+
+    expect(await older.listRuns()).toEqual([run])
+  })
+
+  it('reads a run saved before runs kept their input', async () => {
+    const db = await databaseBefore('action_run ADD COLUMN input')
+    await db.batch([
+      {
+        sql: `INSERT INTO action_run (id, action_id, action_name, command, mode, pr_key, pr_title, started_at, dismissed)
+              VALUES ('r1', 'a', 'Dev', 'pnpm dev', 'interactive', 'o/r#1', 'T', '2026-11-09T10:00:00Z', 0)`,
+      },
+    ])
+
+    await migrate(db)
+
+    expect(await new SqliteStore(db).listRuns()).toEqual([
+      {
+        id: 'r1',
+        actionId: 'a',
+        actionName: 'Dev',
+        command: 'pnpm dev',
+        mode: 'terminal',
+        prKey: 'o/r#1',
+        prTitle: 'T',
+        folder: null,
+        agent: null,
+        note: '',
+        items: [],
+        code: null,
+        startedAt: '2026-11-09T10:00:00Z',
+        end: null,
+        readAt: null,
+        dismissed: false,
+      },
+    ])
+  })
+
+  it('updates and deletes runs', async () => {
+    const run = startRun(newRun({ command: 'true' }), 'r1', '2026-11-09T10:00:00Z')
     await store.saveRuns([run])
     const ended = endRun(run, { status: 'succeeded', at: '2026-11-09T10:01:00Z' }, true)
     await store.saveRuns([ended])

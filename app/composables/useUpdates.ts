@@ -1,9 +1,8 @@
-import { isRunning } from '@core/actions/run'
 import { errorText } from '~/lib/errorText'
 import { appRestart, checkForUpdate, listenTo, type Update } from '~/platform/tauri'
 import { UPDATE_CHECK_EVERY_MS } from '~/lib/time'
-import { useActionRuns } from './useActionRuns'
 import { useAppDialogs } from './useAppDialogs'
+import { runningProcesses } from './workspace/runProcess'
 
 const OFFER_TOAST = 'update-offer'
 /** Its own toast, because the offer's closes itself once Install is clicked. */
@@ -21,7 +20,6 @@ let installing = false
  */
 export function useUpdates() {
   const toast = useToast()
-  const { runs } = useActionRuns()
   const { stopRunsRequest } = useAppDialogs()
 
   function replaceOffered(update: Update | null) {
@@ -84,11 +82,11 @@ export function useUpdates() {
   }
 
   /**
-   * Restarting stops the runs that are going, so with any it asks first, as quitting does.
+   * Restarting stops the runs that are going, questions' too, so with any it asks first, as quitting does.
    * The answer goes to whatever is offered by then, as a newer version may have come in.
    */
   function confirmInstall() {
-    const running = runs.value.filter(isRunning).length
+    const running = runningProcesses().length
     if (!running) {
       if (offered) void install(offered)
       return

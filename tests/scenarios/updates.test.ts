@@ -1,12 +1,12 @@
-import type { Action } from '@core/actions/action'
 import { describe, expect, it } from 'vitest'
-import { pr, snapshot } from '@core/testing/builders'
+import { commandAction, pr, snapshot } from '@core/testing/builders'
+import { claude } from './harness/commentedPr'
 import { boot, UPDATE_CHECK_EVERY_MS } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 
 const VERSION = '1.4.0'
 const OFFER = `rvu ${VERSION} is available`
-const watch: Action = { id: 'watch', name: 'Watch', command: 'pnpm dev', mode: 'background', repos: null }
+const watch = commandAction({ id: 'watch', name: 'Watch', command: 'pnpm dev' })
 
 const shown = (world: World) => world.toasts.map(toast => toast.title)
 
@@ -70,14 +70,24 @@ describe('an update is out', () => {
 })
 
 describe('with runs going', () => {
-  /** A run of `watch` is going when the update is offered. */
-  async function openAppWithARunGoing() {
+  /** PR 1, checked out. */
+  async function openAppWithAPr() {
     const world = createWorld()
     world.github.seed(snapshot(pr(1)))
+    world.git.setWorktrees('/src/r', [{ path: '/src/r', head: 'h1', branch: 'b1' }])
     await addRepoToDb(world, 'o/r')
     const app = await boot(world, { updates: true })
     await app.setCheckout('o/r', '/src/r')
+    return { app, world }
+  }
+
+  /** A run of `watch` is going when the update is offered. */
+  async function openAppWithARunGoing() {
+    const { app, world } = await openAppWithAPr()
     await app.defineActions([watch])
+    // With the panel closed, a background run says so in a toast, which these tests don't count.
+    await app.openPr(1)
+    await app.openRunPanel()
     await app.runAction('watch', 1)
     world.updater.offer(VERSION)
     await app.checkForUpdatesFromMenu()
@@ -86,6 +96,21 @@ describe('with runs going', () => {
 
   it('installing asks first', async () => {
     const { app, world } = await openAppWithARunGoing()
+
+    await app.chooseOnToast('Install')
+
+    expect(app.stopRunsQuestion()).toEqual({ running: 1, reason: 'update' })
+    expect(world.updater.downloaded).toEqual([])
+  })
+
+  it('asks first while a question is being answered', async () => {
+    const { app, world } = await openAppWithAPr()
+    await app.defineAgents([claude])
+    // The question's agent reads the PR's commits.
+    world.git.setHistory('/src/r', { repo: 'o/r', parents: { base: [], h1: ['base'] }, diffs: {} })
+    await app.askAgent(1, { path: 'a.ts', start: 1, end: 1 }, 'Why 42?')
+    world.updater.offer(VERSION)
+    await app.checkForUpdatesFromMenu()
 
     await app.chooseOnToast('Install')
 

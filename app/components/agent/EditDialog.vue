@@ -1,33 +1,34 @@
 <script setup lang="ts">
 import { PR_VARIABLES } from '@core/actions/env'
 import { validateAgent, type Agent } from '@core/agents/agent'
-import { AGENT_VARIABLES, TERMINAL_VARIABLES } from '@core/agents/variables'
+import { AGENT_VARIABLES, FORK_VARIABLES, TERMINAL_START_VARIABLES } from '@core/agents/variables'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
-import { insertAtCursor } from '~/lib/insertAtCursor'
 
 // Makes or changes an agent. Saving writes the list at once, like the action editor does.
 const { agentEdit } = useAppDialogs()
 const { agents, setAgents } = usePreferences()
 const attempt = useAttempt()
 
-type CommandField = 'start' | 'continue' | 'terminal'
-type Textarea = { textareaRef: HTMLTextAreaElement | null }
+type CommandKey = 'start' | 'continue' | 'fork' | 'terminalStart' | 'terminalContinue'
 
 const name = ref('')
-const commands = reactive<Record<CommandField, string>>({ start: '', continue: '', terminal: '' })
+const commands = reactive<Record<CommandKey, string>>({
+  start: '',
+  continue: '',
+  fork: '',
+  terminalStart: '',
+  terminalContinue: '',
+})
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
 const saving = ref(false)
-const inputs: Partial<Record<CommandField, Textarea | null>> = {}
-/** A function ref, since a `:ref` inside `v-for` collects an array. */
-const keepInput = (field: CommandField) => (input: unknown) => {
-  inputs[field] = input as Textarea | null
-}
 
 const runVariables = [...AGENT_VARIABLES, ...PR_VARIABLES]
+const forkVariables = [...FORK_VARIABLES, ...PR_VARIABLES]
+const terminalStartVariables = [...TERMINAL_START_VARIABLES, ...PR_VARIABLES]
 
 interface Field {
-  key: CommandField
+  key: CommandKey
   label: string
   help: string
   variables: readonly { name: string; description: string }[]
@@ -37,34 +38,67 @@ interface Field {
   maxrows: number
 }
 
-/** The three commands' fields, in the order an agent uses them. */
-const fields: Field[] = [
+interface FieldGroup {
+  title: string
+  fields: Field[]
+}
+
+/** The commands' fields: how an agent runs in the background, and how it runs in a terminal. */
+const groups: FieldGroup[] = [
   {
-    key: 'start',
-    label: 'Start command',
-    help: 'Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in your own checkout for your PRs.',
-    variables: runVariables,
-    filledIn: undefined,
-    rows: 3,
-    maxrows: 10,
+    title: 'In the background',
+    fields: [
+      {
+        key: 'start',
+        label: 'Start',
+        help: 'Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in your own checkout for your PRs.',
+        variables: runVariables,
+        filledIn: undefined,
+        rows: 3,
+        maxrows: 10,
+      },
+      {
+        key: 'continue',
+        label: 'Follow up · optional',
+        help: 'Sends the next message. Without it, each message starts a new session with the conversation so far in its prompt.',
+        variables: runVariables,
+        filledIn: undefined,
+        rows: 3,
+        maxrows: 10,
+      },
+      {
+        key: 'fork',
+        label: 'Fork · optional',
+        help: 'Asks about an item of a report, in a copy of the session that made the report. Without it, a new session starts with the item’s text.',
+        variables: forkVariables,
+        filledIn: undefined,
+        rows: 3,
+        maxrows: 10,
+      },
+    ],
   },
   {
-    key: 'continue',
-    label: 'Continue command · optional',
-    help: 'Sends the next message. Without it, each message starts a new session with the conversation so far in its prompt.',
-    variables: runVariables,
-    filledIn: undefined,
-    rows: 3,
-    maxrows: 10,
-  },
-  {
-    key: 'terminal',
-    label: 'Terminal command · optional',
-    help: 'Continues the conversation in a terminal, for Copy session command and Continue in terminal.',
-    variables: TERMINAL_VARIABLES,
-    filledIn: 'Filled in as text when you copy or continue a session',
-    rows: 2,
-    maxrows: 6,
+    title: 'In a terminal',
+    fields: [
+      {
+        key: 'terminalStart',
+        label: 'Start · optional',
+        help: 'Starts a conversation you can talk in. The prompt comes as $RVU_PROMPT.',
+        variables: terminalStartVariables,
+        filledIn: undefined,
+        rows: 2,
+        maxrows: 6,
+      },
+      {
+        key: 'terminalContinue',
+        label: 'Continue · optional',
+        help: 'Continues the conversation, for Copy session command and Continue in terminal.',
+        variables: AGENT_VARIABLES,
+        filledIn: 'Filled in as text when you copy a session’s command',
+        rows: 2,
+        maxrows: 6,
+      },
+    ],
   },
 ]
 
@@ -84,7 +118,9 @@ watch(
     name.value = edit.agent?.name ?? ''
     commands.start = edit.agent?.startCommand ?? ''
     commands.continue = edit.agent?.continueCommand ?? ''
-    commands.terminal = edit.agent?.terminalCommand ?? ''
+    commands.fork = edit.agent?.forkCommand ?? ''
+    commands.terminalStart = edit.agent?.terminalStartCommand ?? ''
+    commands.terminalContinue = edit.agent?.terminalContinueCommand ?? ''
     presetName.value = undefined
   },
   { immediate: true },
@@ -96,25 +132,23 @@ const presetItems = AGENT_PRESETS.map(preset => ({
   description: preset.description,
 }))
 
-/** Replaces what was typed: the examples sit above the fields, so they're picked before typing. */
+/** Adding replaces what was typed, since the examples sit above the fields. Editing only fills what's empty. */
 function applyPreset(picked: string) {
   const preset = AGENT_PRESETS.find(candidate => candidate.name === picked)
   if (!preset) return
   presetName.value = preset.name
-  name.value = preset.agent.name
-  commands.start = preset.agent.startCommand
-  commands.continue = preset.agent.continueCommand ?? ''
-  commands.terminal = preset.agent.terminalCommand ?? ''
-}
 
-function insertVariable(field: CommandField, variable: string) {
-  const area = inputs[field]?.textareaRef ?? null
-  const inserted = insertAtCursor(area, commands[field], variable)
-  commands[field] = inserted.value
-  void nextTick(() => {
-    area?.focus()
-    area?.setSelectionRange(inserted.cursor, inserted.cursor)
-  })
+  const example: Record<CommandKey, string> = {
+    start: preset.agent.startCommand,
+    continue: preset.agent.continueCommand ?? '',
+    fork: preset.agent.forkCommand ?? '',
+    terminalStart: preset.agent.terminalStartCommand ?? '',
+    terminalContinue: preset.agent.terminalContinueCommand ?? '',
+  }
+  if (!editing.value) name.value = preset.agent.name
+  for (const key of Object.keys(example) as CommandKey[]) {
+    if (!editing.value || !commands[key].trim()) commands[key] = example[key]
+  }
 }
 
 /** An empty optional command is none. */
@@ -125,7 +159,9 @@ const draft = computed<Agent>(() => ({
   name: name.value.trim(),
   startCommand: commands.start,
   continueCommand: optional(commands.continue),
-  terminalCommand: optional(commands.terminal),
+  forkCommand: optional(commands.fork),
+  terminalStartCommand: optional(commands.terminalStart),
+  terminalContinueCommand: optional(commands.terminalContinue),
 }))
 
 const problem = computed(() => validateAgent(draft.value))
@@ -153,11 +189,10 @@ async function save() {
     <template #body>
       <form class="space-y-4" @submit.prevent="save">
         <USelectMenu
-          v-if="!editing"
           :model-value="presetName"
           :items="presetItems"
           value-key="value"
-          placeholder="Start from an example"
+          :placeholder="editing ? 'Fill empty fields from an example…' : 'Start from an example'"
           :search-input="false"
           class="w-full"
           @update:model-value="applyPreset"
@@ -167,27 +202,22 @@ async function save() {
           <UInput v-model="name" class="w-full" placeholder="Claude Code · Opus" autofocus />
         </UFormField>
 
-        <UFormField v-for="field in fields" :key="field.key" :label="field.label" :help="field.help">
-          <template #hint>
-            <ActionsVariablesPopover
-              :variables="field.variables"
-              :filled-in="field.filledIn"
-              @insert="insertVariable(field.key, $event)"
-            />
-          </template>
-          <UTextarea
-            :ref="keepInput(field.key)"
+        <fieldset v-for="group in groups" :key="group.title" class="space-y-4">
+          <legend class="mb-2 text-sm font-medium text-highlighted">
+            {{ group.title }}
+          </legend>
+          <CommandField
+            v-for="field in group.fields"
+            :key="field.key"
             v-model="commands[field.key]"
-            class="w-full"
-            :ui="{ base: 'font-mono text-xs' }"
+            :label="field.label"
+            :help="field.help"
+            :variables="field.variables"
+            :filled-in="field.filledIn"
             :rows="field.rows"
-            autoresize
             :maxrows="field.maxrows"
-            autocapitalize="off"
-            autocomplete="off"
-            spellcheck="false"
           />
-        </UFormField>
+        </fieldset>
 
         <div class="flex items-center justify-between gap-3">
           <p class="text-sm text-muted" role="status">
