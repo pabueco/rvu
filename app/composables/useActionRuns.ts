@@ -226,7 +226,7 @@ const shownRunId = computed(() => {
 /** The run in front of the viewer, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
-/** The report in front of the viewer, if any. What its runs do is no news to them either. */
+/** The report in front of the viewer, if any. Its items and its runs' ends are no news to them. */
 const watchedReport = computed(() => {
   const shown = reportOnScreen.value
   return windowFocused.value && shown ? useReports().reportOf(shown.prKey, shown.key) : null
@@ -353,9 +353,11 @@ async function onEnded(ended: RunEnded) {
   await processEnded(ended.runId)
 }
 
+const isRunOfWatchedReport = ({ id }: ActionRun) =>
+  watchedReport.value !== null && runsOfReport(watchedReport.value, useReports().items.value).has(id)
+
 async function recordEnd(run: ActionRun, exit: RunEnded) {
-  const report = reportOf(run)
-  const watched = watchedRunId.value === run.id || (report !== null && report === watchedReport.value)
+  const watched = watchedRunId.value === run.id || isRunOfWatchedReport(run)
   // Quitting a session that had nothing to do is no news, though a finished turn nobody saw still is.
   const rested = runStatus(run, states.value.get(run.id)) === 'idle'
   const known = watched || (rested && !sessionNews.value.has(run.id))
@@ -364,7 +366,9 @@ async function recordEnd(run: ActionRun, exit: RunEnded) {
   await save([ended])
 
   const notification =
-    watched || rested ? null : runNotification(ended, report, prNumberOf(run.prKey), notificationSettings.value.runs)
+    watched || rested
+      ? null
+      : runNotification(ended, reportOf(ended), prNumberOf(run.prKey), notificationSettings.value.runs)
   if (notification) notify(notification)
 
   // Actions often add worktrees, or commit in them.
@@ -433,12 +437,16 @@ function watchSelection() {
   )
 }
 
-/** Coming into view is reading it, and so is an item that becomes news in view. */
+/** Coming into view is reading it, also by being there at the start, and so is an item that becomes news in view. */
 function watchReading() {
-  watch(watchedRunId, id => {
-    const run = findRun(id)
-    if (run && hasNews(run, news.value)) void markRead(run)
-  })
+  watch(
+    watchedRunId,
+    id => {
+      const run = findRun(id)
+      if (run && hasNews(run, news.value)) void markRead(run)
+    },
+    { immediate: true },
+  )
   watch(
     () => windowFocused.value && reportOnScreen.value,
     () => {

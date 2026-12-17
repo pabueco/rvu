@@ -959,6 +959,64 @@ describe('news', () => {
     expect(runOf(again, runId)).toMatchObject({ status: 'interrupted', unread: true, dismissed: false })
   })
 
+  /** PR 1 with the panel open and the window focused, as the app comes back on the place it was left at. */
+  async function comeBack(app: App) {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    return app.restart()
+  }
+
+  it('a run on screen when the app opens again is read', async () => {
+    const { app, world, runId, add } = await openReporting()
+    await app.openPr(1)
+    await app.openRunPanel()
+    await add(needsYou)
+    world.runs.quit()
+    await app.settle()
+    expect(runOf(app, runId).unread).toBe(true)
+
+    const again = await comeBack(app)
+
+    expect(again.runPanel().shown).toBe(runId)
+    expect(runOf(again, runId).unread).toBe(false)
+  })
+
+  it('and so is an item that comes after the page reloaded with its run on screen', async () => {
+    const { app, runId, add } = await openReporting()
+    await app.openPr(1)
+    await app.openRunPanel()
+    await add(needsYou)
+
+    const again = await comeBack(app)
+    expect(again.runPanel().shown).toBe(runId)
+    expect(runOf(again, runId).unread).toBe(false)
+
+    await again.passTime(1000)
+    await report(again, runId, 'report_item', needsYou)
+    expect(runOf(again, runId)).toMatchObject({ status: 'running', unread: false })
+  })
+
+  it('a continued run that ends while a report it added to is on screen is read, also if it started another', async () => {
+    const { app, world } = await openApp({ agent: codex })
+    await app.focus(false)
+    const first = await start(app)
+    await report(app, first, 'report', aReport, inSession('thread-1'))
+    await end(app, first)
+    await app.passTime(1000)
+    await app.continueRun(first)
+    const continued = app.runs()[0]!.id
+    await report(app, continued, 'report_item', anItem, inSession('thread-1'))
+    await report(app, continued, 'report', aReport, inSession('thread-1'))
+    await showReport(app)
+    await app.focus(true)
+    const before = world.notifications.length
+
+    await end(app, continued)
+
+    expect(app.agentSelection()).toBe('r1')
+    expect(runOf(app, continued)).toMatchObject({ status: 'succeeded', unread: false })
+    expect(world.notifications).toHaveLength(before)
+  })
+
   it('Open report is there once the run reported', async () => {
     const { app } = await openApp()
     const runId = await start(app)
