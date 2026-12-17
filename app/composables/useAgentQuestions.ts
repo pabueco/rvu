@@ -204,7 +204,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
   // A chat about an item stays where its session is. Any other question goes where the PR is.
   const session = conversation.subject.kind === 'item' ? usableSession(conversation, turn.id, agent, origin) : null
   const launchOf = async (setup: RunSetup): Promise<AgentLaunch> => {
-    const here = { folder: setup.worktree, newSessionId: crypto.randomUUID() }
+    const here = { folder: setup.folder, newSessionId: crypto.randomUUID() }
     const plan = planRun(conversation, turn.id, agent, here, origin)
     // Run twice at once, a session fails or splits in two, depending on the agent. Forking one that's open is fine.
     if (plan.kind === 'continue' && (await isOpenInTerminal(plan.sessionId))) throw new Error(SESSION_OPEN)
@@ -213,9 +213,9 @@ async function startRun(conversation: Conversation, turn: Turn) {
       agentId: agent.id,
       runId: setup.runId,
       sessionId: plan.sessionId,
-      worktree: setup.worktree,
-      base: setup.base,
-      head: setup.head,
+      worktree: setup.folder,
+      base: setup.code.base,
+      head: setup.code.head,
     }
 
     return {
@@ -258,18 +258,16 @@ async function promptFor(
   plan: RunPlan,
   setup: RunSetup,
 ): Promise<(runDir: string) => string> {
-  const { pr, base, head, own } = setup
-  if (plan.kind === 'continue') return runDir => followUpPrompt({ question, base, head, runDir })
+  const { pr, code, description } = setup
+  if (plan.kind === 'continue') return runDir => followUpPrompt({ question, code, runDir })
 
   const about = subjectText(subject, await contextOf(prKey, subject, setup))
 
   return runDir =>
     questionPrompt({
       pr,
-      description: setup.description,
-      base,
-      head,
-      own,
+      description,
+      code,
       runDir,
       subject: about,
       question,

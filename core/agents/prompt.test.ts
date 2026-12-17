@@ -6,15 +6,15 @@ import { followUpPrompt, questionPrompt, subjectText, type QuestionPromptInput }
 const input: QuestionPromptInput = {
   pr: { number: 7, repo: 'o/r', title: 'Add plans', headOid: 'ppppppp' } as PullRequest,
   description: 'Adds monthly plans.',
-  base: 'bbbbbbb',
-  head: 'hhhhhhh',
+  code: { base: 'bbbbbbb', head: 'hhhhhhh', snapshot: false },
   runDir: '/data/run 1',
   subject: 'plans.ts:12 (PR #7)',
   question: 'why the lock?',
   earlier: [],
-  own: false,
   forked: false,
 }
+
+const inOwnFolder: QuestionPromptInput = { ...input, code: { ...input.code, snapshot: true } }
 
 describe('questionPrompt', () => {
   it('asks for markers right after the statement they back', () => {
@@ -61,7 +61,7 @@ describe('questionPrompt', () => {
   })
 
   it("in the viewer's own folder, the prompt says it's theirs and only to read", () => {
-    const prompt = questionPrompt({ ...input, own: true })
+    const prompt = questionPrompt(inOwnFolder)
 
     expect(prompt).toContain("the developer's own checkout")
     expect(prompt).toContain('HEAD here means hhhhhhh')
@@ -82,7 +82,7 @@ describe('questionPrompt', () => {
 
   it('a fork is told its folder is the one it worked in, which may have changed since', () => {
     const inCopy = questionPrompt({ ...input, forked: true })
-    const inOwn = questionPrompt({ ...input, forked: true, own: true })
+    const inOwn = questionPrompt({ ...inOwnFolder, forked: true })
 
     expect(inCopy).toContain("rvu's own worktree of the PR, checked out at HEAD (hhhhhhh).")
     expect(inOwn).toContain("the developer's own checkout.")
@@ -90,15 +90,15 @@ describe('questionPrompt', () => {
     for (const prompt of [inCopy, inOwn]) {
       expect(prompt).toContain("It's the folder you worked in, and may be on another branch or commit by now.")
     }
-    expect(questionPrompt({ ...input, own: true })).not.toContain('the folder you worked in')
+    expect(questionPrompt(inOwnFolder)).not.toContain('the folder you worked in')
   })
 
   it("a fork in the viewer's own folder is told the PR's head, which the folder may not be at", () => {
     const sentence = "The PR's head on GitHub is ppppppp"
 
-    expect(questionPrompt({ ...input, forked: true, own: true })).toContain(sentence)
+    expect(questionPrompt({ ...inOwnFolder, forked: true })).toContain(sentence)
     expect(questionPrompt({ ...input, forked: true })).not.toContain(sentence)
-    expect(questionPrompt({ ...input, own: true })).not.toContain(sentence)
+    expect(questionPrompt(inOwnFolder)).not.toContain(sentence)
   })
 
   it('puts earlier messages before the question, in order, when starting again', () => {
@@ -131,7 +131,7 @@ describe('questionPrompt', () => {
 })
 
 describe('followUpPrompt', () => {
-  const followUp = { question: 'why?', base: 'b2', head: 'h2', runDir: '/data/run 2' }
+  const followUp = { question: 'why?', code: { base: 'b2', head: 'h2', snapshot: false }, runDir: '/data/run 2' }
 
   it('is the question and a short reminder', () => {
     expect(followUpPrompt(followUp)).toMatch(/^The developer asks:\nwhy\?\n\n\(Same rules/)

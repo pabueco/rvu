@@ -3,7 +3,6 @@ import { isRunning } from '@core/actions/run'
 import { numberedDiff } from '@core/agents/diff'
 import type { McpTool } from '@core/agents/mcp'
 import type { CodeVersion, Version } from '@core/agents/references'
-import type { FileChange } from '@core/domain/prFiles'
 import type { PullRequest } from '@core/domain/types'
 import {
   agentRunCancel,
@@ -23,23 +22,27 @@ import { historyOf } from './workspace/history'
 import { OUTSIDE_RUN, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
-/** Where a run works, at which head, and the diff from the merge base. */
-export interface RunSetup {
-  runId: string
+/**
+ * Where an agent runs, and the code it reads there: rvu's worktree of the PR, or the viewer's own folder at a snapshot,
+ * where it may only read and run tests.
+ */
+interface PreparedFolder {
+  folder: string
+  code: CodeVersion
+}
+
+/** What a run there works with, before it's known which run that is. */
+export interface FolderSetup extends PreparedFolder {
   pr: PullRequest
-  /** Where the agent runs: rvu's worktree of the PR, or the viewer's own folder that has their PR checked out. */
-  worktree: string
-  /** In the viewer's own folder, at a snapshot: the agent may only read and run tests there. */
-  own: boolean
-  base: string
-  head: string
-  files: FileChange[]
+  /** For the run's own folder: the diff from the merge base. */
+  files: Record<string, string>
   /** The PR's description as rvu has it, for the prompt. */
   description: string | null
 }
 
-/** Before it's known which run works there. */
-export type FolderSetup = Omit<RunSetup, 'runId'>
+export interface RunSetup extends FolderSetup {
+  runId: string
+}
 
 export interface AgentLaunch {
   command: string
@@ -163,17 +166,14 @@ async function prepareRun(pr: PullRequest, moveToHead: boolean, inCopy = false):
   return setupIn(pr, await onWorktree(pr.key, () => prepareFolder(pr, checkout, moveToHead, inCopy)))
 }
 
-async function setupIn(pr: PullRequest, { folder, own, code }: PreparedFolder): Promise<FolderSetup> {
-  const { base, head } = code
-  const files = await historyOf(pr.repo).diff(base, head)
+async function setupIn(pr: PullRequest, prepared: PreparedFolder): Promise<FolderSetup> {
+  const { base, head } = prepared.code
+  const changes = await historyOf(pr.repo).diff(base, head)
 
   return {
+    ...prepared,
     pr,
-    worktree: folder,
-    own,
-    base,
-    head,
-    files,
+    files: { 'diff.txt': numberedDiff(changes) },
     description: descriptionOf(pr.key),
   }
 }
@@ -204,16 +204,10 @@ async function codeIn(pr: PullRequest, folder: string): Promise<CodeVersion> {
   return { base: await mergeBaseOf(pr, head), head, snapshot: true }
 }
 
-interface PreparedFolder {
-  folder: string
-  own: boolean
-  code: CodeVersion
-}
-
 /** A folder of the viewer's, at a snapshot. Null when there's none to take, as when it's gone. */
 async function viewersFolder(pr: PullRequest, folder: string): Promise<PreparedFolder | null> {
   const code = await codeIn(pr, folder).catch(() => null)
-  return code && { folder, own: true, code }
+  return code && { folder, code }
 }
 
 /**
@@ -228,13 +222,13 @@ async function prepareFolder(
   inCopy: boolean,
 ): Promise<PreparedFolder> {
   const ownFolder = inCopy ? null : await ownFolderOf(pr)
-  if (ownFolder) return { folder: ownFolder, own: true, code: await codeIn(pr, ownFolder) }
+  if (ownFolder) return { folder: ownFolder, code: await codeIn(pr, ownFolder) }
 
   await ensureCommits(pr, [pr.headOid, pr.baseOid])
   const moves = moveToHead && !(await hasSessionInCopy(pr.key))
   const { path, head } = await agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moves)
 
-  return { folder: path, own: false, code: { base: await mergeBaseOf(pr, head), head, snapshot: false } }
+  return { folder: path, code: { base: await mergeBaseOf(pr, head), head, snapshot: false } }
 }
 
 /** True once the process started; false when the run was no longer wanted. */
@@ -253,13 +247,13 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: bo
     return await startProcess({
       runId,
       // The worktree's head, which is the PR's only when no other run held it, or the snapshot.
-      pr: { ...pr, headOid: setup.head },
+      pr: { ...pr, headOid: setup.code.head },
       command: launch.command,
-      folder: setup.worktree,
+      folder: setup.folder,
       sessionId: launch.sessionId,
       tools: launch.tools,
       answers: launch.answers,
-      files: { 'diff.txt': numberedDiff(setup.files) },
+      files: setup.files,
       env: { ...BACKGROUND_ENV, ...launch.env },
       input: { kind: 'stdin', text: launch.prompt, inPanel: false },
       onStart,
@@ -276,12 +270,8 @@ async function stopRun(runId: string): Promise<void> {
   await agentRunCancel(runId)
 }
 
-async function fileAt(
-  setup: Pick<RunSetup, 'pr' | 'base' | 'head'>,
-  path: string,
-  at: Version,
-): Promise<string | null> {
-  return historyOf(setup.pr.repo).fileText(at === 'base' ? setup.base : setup.head, path)
+async function fileAt({ pr, code }: RunSetup, path: string, at: Version): Promise<string | null> {
+  return historyOf(pr.repo).fileText(code[at], path)
 }
 
 async function onEnded({ runId, exitCode }: RunEnded) {

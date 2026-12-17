@@ -61,19 +61,16 @@ export const promptText = (task: Task): string => joinParts([taskText(task), REP
 export function backgroundPromptText({
   description,
   code,
-  own,
   runDir,
   ...task
 }: Task & {
   description: string | null
   code: CodeVersion
-  /** In the viewer's own folder, at a snapshot, rather than rvu's worktree. */
-  own: boolean
   runDir: string
 }): string {
   return joinParts([
     taskText(task),
-    whereSection({ base: code.base, head: code.head, own }),
+    whereSection(code),
     TRUST_RULES,
     descriptionSection(description),
     dataSection(runDir),

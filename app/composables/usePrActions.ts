@@ -14,8 +14,6 @@ import { usesVariable } from '@core/actions/env'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
 import type { ActionRun, NewRun, StartOptions } from '@core/actions/run'
 import { isGoing } from '@core/actions/runState'
-import { numberedDiff } from '@core/agents/diff'
-import type { CodeVersion } from '@core/agents/references'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
@@ -100,15 +98,13 @@ function inputFor(
   const task = { ...given, prompt: action.prompt }
   if (!setup) return { env: { RVU_PROMPT: promptText(task) }, prompt: null, files: {} }
 
-  const { description, own } = setup
+  const { description, code, files } = setup
   return {
     env: {},
-    prompt: runDir => backgroundPromptText({ ...task, description, code: codeRead(setup), own, runDir }),
-    files: { 'diff.txt': numberedDiff(setup.files) },
+    prompt: runDir => backgroundPromptText({ ...task, description, code, runDir }),
+    files,
   }
 }
-
-const codeRead = ({ base, head, own }: FolderSetup): CodeVersion => ({ base, head, snapshot: own })
 
 /** Once, for new and existing users alike, beside the actions they have. */
 async function addDefaultActions() {
@@ -214,7 +210,7 @@ export function usePrActions() {
       agent: agent && { id: agent.id, name: agent.name, sessionId: knowsSession ? sessionId : null },
       note,
       items: found.map(item => item.ref),
-      code: setup && codeRead(setup),
+      code: setup && setup.code,
     }
 
     return { run, options: { sessionId, ...inputFor(action, { pr, note, items: found }, setup) } }
@@ -269,7 +265,7 @@ export function usePrActions() {
 
     const prepareAndLaunch = async (): Promise<string | null> => {
       try {
-        if (isBackgroundPrompt(action)) return await withSetup(pr, setup => launchIn(setup.worktree, setup))
+        if (isBackgroundPrompt(action)) return await withSetup(pr, setup => launchIn(setup.folder, setup))
 
         const folder = knownFolder ?? (await checkedOutIn(pr)) ?? (action.checksOutPr ? checkout : null)
         if (folder) return await launchIn(folder, null)

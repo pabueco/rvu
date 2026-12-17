@@ -3,35 +3,30 @@ import { fenced, threadForAgent } from '../domain/threadForAgent'
 import type { ThreadView } from '../domain/threadView'
 import type { PullRequest } from '../domain/types'
 import type { QuestionSubject } from './conversation'
+import type { CodeVersion } from './references'
 
 export interface QuestionPromptInput {
   pr: PullRequest
   description: string | null
-  base: string
-  head: string
+  /** A snapshot is of the viewer's own folder, rather than rvu's worktree. */
+  code: CodeVersion
   runDir: string
   subject: string
   question: string
   earlier: { question: string; answer: string }[]
-  /** In the viewer's own folder, at a snapshot, rather than rvu's worktree. */
-  own: boolean
   /** The session is a fork of the one that reported the item asked about. */
   forked: boolean
 }
 
-interface Where {
-  base: string
-  head: string
-  own: boolean
-  /** For a session that worked in the folder before: the PR's head on GitHub, which the folder may not be at any more. */
-  returningTo?: string
-}
-
-/** Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, where it only reads. */
-export function whereSection({ base, head, own, returningTo }: Where): string {
+/**
+ * Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, read at a
+ * snapshot, where it only reads. `returningTo` is for a session that worked in the folder before: the PR's head on
+ * GitHub, which the folder may not be at any more.
+ */
+export function whereSection({ base, head, snapshot }: CodeVersion, returningTo?: string): string {
   const sinceThen = returningTo ? " It's the folder you worked in, and may be on another branch or commit by now." : ''
 
-  if (own) {
+  if (snapshot) {
     const folder = returningTo ? "the developer's own checkout" : "the developer's own checkout of the PR"
     const prHead = returningTo
       ? ` The PR's head on GitHub is ${returningTo}: if the folder is on another branch, HEAD and diff.txt aren't the PR's code.`
@@ -98,13 +93,11 @@ const forkedOpening = (pr: PullRequest) =>
 export function questionPrompt({
   pr,
   description,
-  base,
-  head,
+  code,
   runDir,
   subject,
   question,
   earlier,
-  own,
   forked,
 }: QuestionPromptInput): string {
   const conversation = earlier.map(
@@ -114,7 +107,7 @@ export function questionPrompt({
   return [
     forked ? forkedOpening(pr) : opening(pr),
     TRUST_SECTION,
-    whereSection({ base, head, own, returningTo: forked ? pr.headOid : undefined }),
+    whereSection(code, forked ? pr.headOid : undefined),
     `## How to answer
 
 - Answer the question in the first sentence, then show why.
@@ -136,14 +129,13 @@ Answer only with the answer tool, once, when you're done; text outside it is nev
 /** For a session that already has the rules. Each run has its own folder, and the worktree may have moved since the session began. */
 export function followUpPrompt({
   question,
-  base,
-  head,
+  code,
   runDir,
-}: Pick<QuestionPromptInput, 'question' | 'base' | 'head' | 'runDir'>): string {
+}: Pick<QuestionPromptInput, 'question' | 'code' | 'runDir'>): string {
   return [
     `The developer asks:\n${question}`,
     '(Same rules: answer first, a reference for each statement about the code, and only through the answer tool.)',
-    `HEAD is now ${head} and BASE ${base}. This message's data is in ${runDir}.`,
+    `HEAD is now ${code.head} and BASE ${code.base}. This message's data is in ${runDir}.`,
   ].join('\n\n')
 }
 
