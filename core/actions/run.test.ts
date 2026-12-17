@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   endedSilently,
   endRun,
-  failedToStart,
+  endUnstarted,
   isUnread,
   outcomeOf,
   reconcile,
@@ -94,7 +94,8 @@ describe('endedSilently', () => {
   it('is no command, session in a terminal, or run that failed or is still going', () => {
     expect(endedSilently({ ...silent, agent: null }, null)).toBe(false)
     expect(endedSilently({ ...silent, mode: 'terminal' }, null)).toBe(false)
-    expect(endedSilently(failedToStart(backgroundPrompt(), 'no checkout', T1, false), null)).toBe(false)
+    const failed = endRun(backgroundPrompt(), { status: 'failed', at: T1, exitCode: 1, error: null }, false)
+    expect(endedSilently(failed, null)).toBe(false)
     expect(endedSilently(backgroundPrompt(), null)).toBe(false)
   })
 })
@@ -120,13 +121,11 @@ describe('endRun and isUnread', () => {
     expect(isUnread(running())).toBe(false)
   })
 
-  it("says why a run couldn't start", () => {
-    expect(failedToStart(running(), 'no checkout', T1, false).end).toEqual({
-      status: 'failed',
-      at: T1,
-      exitCode: null,
-      error: 'no checkout',
-    })
+  it('has no session to continue when it never had a process', () => {
+    const run = backgroundPrompt()
+    const withSession = { ...run, agent: run.agent && { ...run.agent, sessionId: 's1' } }
+
+    expect(endUnstarted(withSession, { status: 'cancelled', at: T1 }, true).agent).toMatchObject({ sessionId: null })
   })
 })
 

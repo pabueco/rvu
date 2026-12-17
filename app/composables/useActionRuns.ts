@@ -1,7 +1,7 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
 import {
   endRun,
-  failedToStart,
+  endUnstarted,
   isRunning,
   isUnread,
   outcomeOf,
@@ -13,6 +13,7 @@ import {
   type ActionRun,
   type LiveRun,
   type NewRun,
+  type RunEnd,
 } from '@core/actions/run'
 import {
   hasNews,
@@ -315,8 +316,6 @@ export interface RunStart {
   prompt: string | null
 }
 
-const cancelled = (run: ActionRun): ActionRun => endRun(run, { status: 'cancelled', at: nowIso() }, true)
-
 function doneStarting(runId: string) {
   starting.value = new Set([...starting.value].filter(id => id !== runId))
 }
@@ -399,7 +398,9 @@ export function useActionRuns() {
     const isCancelled = cancelling.value.has(runId)
     if (!isCancelled && shownRunId.value !== runId) sayFailed(run, error)
     forgetProgress(runId)
-    await save([isCancelled ? cancelled(run) : failedToStart(run, error, nowIso(), watchedRunId.value === runId)])
+    const at = nowIso()
+    const end: RunEnd = isCancelled ? { status: 'cancelled', at } : { status: 'failed', at, exitCode: null, error }
+    await save([endUnstarted(run, end, watchedRunId.value === runId)])
   }
 
   /**
@@ -441,7 +442,7 @@ export function useActionRuns() {
     const isPreparing = starting.value.has(run.id) && !runningProcesses().some(({ runId }) => runId === run.id)
     if (isPreparing) {
       doneStarting(run.id)
-      await changeRun(run.id, cancelled)
+      await changeRun(run.id, run => endUnstarted(run, { status: 'cancelled', at: nowIso() }, true))
       return
     }
 

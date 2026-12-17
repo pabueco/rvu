@@ -103,12 +103,8 @@ export function endRun(run: ActionRun, end: RunEnd, watched: boolean): ActionRun
 }
 
 /** It never had a process, so there's no session of it to continue. */
-export const failedToStart = (run: ActionRun, error: string, at: string, watched: boolean): ActionRun =>
-  endRun(
-    { ...run, agent: run.agent && { ...run.agent, sessionId: null } },
-    { status: 'failed', at, exitCode: null, error },
-    watched,
-  )
+export const endUnstarted = (run: ActionRun, end: RunEnd, watched: boolean): ActionRun =>
+  endRun({ ...run, agent: run.agent && { ...run.agent, sessionId: null } }, end, watched)
 
 function endTitle(name: string, end: Extract<RunEnd, { status: 'succeeded' | 'failed' }>): string {
   if (end.status === 'succeeded') return `✓ ${name}`

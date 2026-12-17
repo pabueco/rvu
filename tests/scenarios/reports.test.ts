@@ -21,6 +21,13 @@ const codex: Agent = {
   terminalContinueCommand: 'codex resume "$RVU_SESSION_ID"',
 }
 
+/** Takes the session id rvu gives it. */
+const resumable: Agent = {
+  ...claude,
+  startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
+  terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
+}
+
 const inSession = (id: string) => ({ 'x-codex-turn-metadata': { thread_id: id } })
 
 const aReport = { title: 'Address comments', introduction: 'Two things are left.' }
@@ -659,6 +666,27 @@ describe('a prompt in the background', () => {
     expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h1'])
   })
 
+  it('so does one before the first has a process', async () => {
+    const { app, world } = await openReview()
+    const prepared = world.agents.holdPrepare()
+    const first = app.runAction('review', 1)
+    await app.settle()
+    // Saving where it runs comes between preparing the copy and starting the process.
+    let saved = () => {}
+    vi.spyOn(world.db, 'batch').mockImplementationOnce(() => new Promise(resolve => (saved = resolve)))
+    prepared()
+    await app.settle()
+    await push(app, 'h2')
+
+    const second = app.runAction('explain', 1)
+    await app.settle()
+    saved()
+    await Promise.all([first, second])
+
+    expect(moves(world)).toEqual([true, false])
+    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h1'])
+  })
+
   it("in a folder that can't be read says why, and never reads rvu's copy instead", async () => {
     const { app, world } = await openReview({ mine: true })
     vi.spyOn(world.agents, 'snapshot').mockRejectedValueOnce(new Error('index.lock exists'))
@@ -719,13 +747,7 @@ describe('a prompt in the background', () => {
 
   it('cut off by quitting while its folder is prepared, it has no session to continue', async () => {
     const { app, world } = await openReview({ mine: true })
-    await app.defineAgents([
-      {
-        ...claude,
-        startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
-        terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
-      },
-    ])
+    await app.defineAgents([resumable])
     world.agents.holdSnapshot()
     void app.runAction('review', 1)
     await app.settle()
@@ -737,6 +759,7 @@ describe('a prompt in the background', () => {
 
   it('cancelled while it is spawned, it ends as cancelled and says nothing, also if that fails', async () => {
     const { app, world } = await openReview()
+    await app.defineAgents([resumable])
     world.runs.failStart(new Error('No such folder'))
     const spawned = world.runs.holdStart()
     const started = app.runAction('review', 1)
@@ -747,7 +770,7 @@ describe('a prompt in the background', () => {
     spawned()
     await started
 
-    expect(app.runs()).toMatchObject([{ status: 'cancelled' }])
+    expect(app.runs()).toMatchObject([{ status: 'cancelled', agent: { sessionId: null } }])
     expect(world.toasts).toEqual([])
   })
 
@@ -780,13 +803,7 @@ describe('a prompt in the background', () => {
 
   it('has no session to show while it goes, and one to continue after', async () => {
     const { app } = await openReview()
-    await app.defineAgents([
-      {
-        ...claude,
-        startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
-        terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
-      },
-    ])
+    await app.defineAgents([resumable])
     const runId = await start(app, 'review')
     await report(app, runId, 'report', aReport)
 
@@ -798,13 +815,7 @@ describe('a prompt in the background', () => {
 
   it("can't go on once the PR closed, as rvu's copy goes then, but shows while it's open", async () => {
     const { app, world } = await openReview()
-    await app.defineAgents([
-      {
-        ...claude,
-        startCommand: 'claude -p --session-id "$RVU_SESSION_ID"',
-        terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"',
-      },
-    ])
+    await app.defineAgents([resumable])
     const runId = await start(app, 'review')
     await report(app, runId, 'report', aReport)
     await end(app, runId)
