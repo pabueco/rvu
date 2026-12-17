@@ -5,10 +5,7 @@ import { fileOf } from '../domain/threadActivity'
 import type { ThreadView } from '../domain/threadView'
 import type { ThreadRecord } from '../domain/types'
 
-/**
- * A comment or an item an action was given to work on. Runs stored by older versions may hold `kind: 'finding'`,
- * which nothing reads any more.
- */
+/** A comment or an item an action was given to work on. */
 export interface ItemRef {
   kind: 'comment' | 'item'
   key: string

@@ -17,7 +17,7 @@ export const reporter: Agent = {
 
 /** Line 3 of `a.ts`, which the PR changes, and the lines around it, which it doesn't. */
 export const around = { kind: 'lines', path: 'a.ts', at: 'head', start: 1, end: 5 } as const
-export const pushed = { base: 'base', head: 'h1', snapshot: false }
+const pushed = { base: 'base', head: 'h1', snapshot: false }
 export const neverPushed = { base: 'older', head: 'snap1', snapshot: true }
 
 /** By Claude Code's session `s1`, in the folder the PR is checked out in, read at `h1`. Its run isn't there any more. */

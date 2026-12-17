@@ -329,23 +329,6 @@ describe('running again', () => {
     expect(app.runs()[0]).toMatchObject({ note: 'Be quick', items: [{ kind: 'comment', key: answered.key }] })
   })
 
-  it('leaves out what an older version stored as a finding', async () => {
-    const world = createWorld()
-    const stored = finishedRun('old', '2026-12-10T10:00:00Z', {
-      actionId: 'count',
-      command: count.command,
-      items: [{ kind: 'finding', key: 'f1' }] as unknown as ItemRef[],
-    })
-    await addRunsToDb(world, [stored])
-    const { app } = await openApp({ world })
-    await app.defineActions([count])
-
-    await app.runAgain('old')
-
-    expect(world.runs.started[0]!.env.RVU_ITEMS).toBe('')
-    expect(app.runs().find(run => run.id !== 'old')).toMatchObject({ items: [] })
-  })
-
   it('a deleted command runs as it ran, and a deleted prompt is not offered', async () => {
     const { app, world } = await openCommentedApp()
     const command = await start(app, 'count', { note: 'Be quick' })

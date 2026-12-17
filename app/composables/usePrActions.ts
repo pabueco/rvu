@@ -171,7 +171,7 @@ export function usePrActions() {
     }
   }
 
-  /** The comment or item as it reads now. Null once it's gone, as is a finding that a run from an older version had: no item has its key. */
+  /** The comment or item as it reads now. Null once it's gone. */
   async function textOf(ref: ItemRef, pr: PullRequest): Promise<string | null> {
     if (ref.kind === 'comment') {
       const view = findThread(ref.key)
