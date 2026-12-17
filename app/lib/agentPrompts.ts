@@ -40,7 +40,7 @@ For each item:
 - The title says what the change does, in the code's terms: "Retries failed exports up to 3 times", not "Export changes".
 - The text is a few sentences on what the code doesn't show at a glance: how the pieces connect, or why a change was needed. Don't walk through files.
 - The references are the changed code it's about.
-- Nothing needs the developer, unless the code doesn't do what a claim says, or only part of it. Then say what's missing. If an earlier item already asks for the same, or the developer dismissed one about it, explain it without asking again.
+- Nothing needs the developer, unless the code doesn't do what a claim says, or only part of it. Then say what's missing. Check list_reports for that: if an earlier item already asks for the same, or the developer dismissed one about it, explain it without asking again.
 
 The report's introduction says what the PR does and how that compares with its description.
 

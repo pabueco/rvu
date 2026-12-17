@@ -26,13 +26,19 @@ export function persistedSetting<T>(
 ): PersistedSetting<T> {
   const { fromStored, normalize = next => next } = options
   const current = shallowRef<T>(defaultValue)
+  let timesSet = 0
 
   async function load() {
+    const before = timesSet
     const stored = await services().store.getSetting<T>(key)
+    // Set while it was read, so what was read is older.
+    if (timesSet !== before) return
+
     current.value = fromStored ? fromStored(stored) : (stored ?? defaultValue)
   }
 
   async function set(next: T) {
+    timesSet++
     current.value = normalize(next)
     await services().store.setSetting(key, current.value)
   }

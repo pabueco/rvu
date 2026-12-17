@@ -22,7 +22,7 @@ import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
 import { DEFAULT_ACTIONS } from '~/lib/actionPresets'
 import { errorText } from '~/lib/errorText'
-import { defaultActionsAddedPreference } from './preferences/settings'
+import { actionsPreference, defaultActionsAddedPreference } from './preferences/settings'
 import { useActionRuns, type LaunchOptions } from './useActionRuns'
 import { useAgentFindings } from './useAgentFindings'
 import { useAgentRuns, type FolderSetup } from './useAgentRuns'
@@ -103,9 +103,10 @@ async function addDefaultActions() {
   await defaultActionsAddedPreference.load()
   if (defaultActionsAddedPreference.ref.value) return
 
-  const { actions, setActions } = usePreferences()
+  // Not left to the runs, whose load may still be going: saving without the viewer's own would lose them.
+  await actionsPreference.load()
   const added = DEFAULT_ACTIONS.map(action => ({ ...action, id: crypto.randomUUID(), repos: null }))
-  await setActions([...actions.value, ...added])
+  await actionsPreference.set([...actionsPreference.ref.value, ...added])
   await defaultActionsAddedPreference.set(true)
 }
 
@@ -114,8 +115,6 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  // Started first, as they load the saved actions.
-  useActionRuns()
   whenReady(addDefaultActions)
 }
 
