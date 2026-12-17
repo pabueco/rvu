@@ -1,5 +1,4 @@
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import type { ItemRef } from '@core/actions/items'
 import { commandAction, fileChange, promptAction } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, onTestFinished } from 'vitest'
@@ -12,8 +11,8 @@ import type { World } from './harness/world'
 const test = commandAction()
 
 /** The Run menu of the PR with things to address, open. It sits outside the mounted component, as any popover does. */
-async function openMenu(setUp: (app: App) => Promise<void> = async () => {}) {
-  const opened = await openCommentedApp({}, { agreed: true })
+async function openMenu(setUp: (app: App) => Promise<void> = async () => {}, informing = false) {
+  const opened = await openCommentedApp({}, { agreed: true, informing })
   const { app, pullRequest } = opened
   await app.defineActions([address, count, test])
   await setUp(app)
@@ -281,17 +280,24 @@ describe('an item the user agreed with, from the run menu', () => {
     expect(menu.entries()).toHaveLength(2)
   })
 
-  it('is left out of a run that started from a finding of an older version', async () => {
-    const { app, world, answered } = await openMenu()
-    const stored = [
-      { kind: 'comment', key: answered.key },
-      { kind: 'finding', key: 'f1' },
-    ] as ItemRef[]
+  it('shows information only while there is text in the search, and does not count it', async () => {
+    const { app, menu } = await openMenu(async () => {}, true)
+    await menu.openList('Address comments')
+    const search = document.querySelector<HTMLInputElement>('input[placeholder^="Search"]')!
+    const typeInSearch = async (text: string) => {
+      search.value = text
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+      await app.passTime(200)
+    }
+    expect(menu.entries()).toHaveLength(3)
 
-    await app.runAction('address', 1, { items: stored, fresh: true })
+    await typeInSearch('replica')
+    expect(menu.entries()).toEqual([expect.stringContaining('Reads from the replica')])
 
-    expect(app.runs()[0]!.items).toEqual([{ kind: 'comment', key: answered.key }])
-    expect(world.runs.started[0]!.env.RVU_PROMPT).toContain('@anna: It is the answer')
+    await typeInSearch('')
+    expect(menu.entries()).toHaveLength(3)
+    await menu.click('Back')
+    expect(menu.count('Address comments')).toBe('2')
   })
 })
 

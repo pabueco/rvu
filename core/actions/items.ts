@@ -1,5 +1,6 @@
-import { placeOfLines } from '../agents/references'
+import type { CodeLines } from '../agents/references'
 import { awaitsYou, isSettled, type Item, type Report } from '../agents/reports'
+import { pathWithLines } from '../domain/codeLocation'
 import { previewOf } from '../domain/preview'
 import { fileOf } from '../domain/threadActivity'
 import type { ThreadView } from '../domain/threadView'
@@ -67,13 +68,22 @@ function commentItem(view: ThreadView): PickableItem | null {
   }
 }
 
+const fileName = (path: string) => path.split('/').pop() ?? path
+
+/** "export.ts:20", as a comment has it, and "before this PR" for lines at base. */
+function placeOfItemLines({ path, at, start, end }: CodeLines): string {
+  const place = pathWithLines(fileName(path), { start, end })
+
+  return at === 'base' ? `${place} before this PR` : place
+}
+
 /** The first lines or file an item points at, in plain text. An item may point at a comment only, or at nothing. */
 function placeOfItem({ references }: Item, report: Report): string {
   const lines = references.find(reference => reference.kind === 'lines')
-  if (lines) return placeOfLines(lines).replaceAll('`', '')
+  if (lines) return placeOfItemLines(lines)
 
   const file = references.find(reference => reference.kind === 'file')
-  return file ? file.path : report.title
+  return file ? fileName(file.path) : report.title
 }
 
 /** Settled items are left out. One the user agreed with is ticked, one that needs them is undecided. */

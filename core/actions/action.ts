@@ -63,7 +63,7 @@ export function validateAction(action: Action): string | null {
   return null
 }
 
-/** Whether the action is given the comments or findings the viewer ticked. */
+/** Whether the action is given the comments or items the viewer ticked. */
 export const takesItems = (action: Action): boolean =>
   action.does === 'prompt' ? action.takesItems : usesVariable(action.command, 'RVU_ITEMS')
 

@@ -98,7 +98,7 @@ describe('pickableItems', () => {
 
     expect(first).toMatchObject({
       from: 'Bug, Export',
-      place: 'server/export.ts:20-24 before this PR',
+      place: 'export.ts:20-24 before this PR',
       preview: 'Title of i1',
     })
   })
@@ -115,7 +115,7 @@ describe('pickableItems', () => {
     )
 
     expect(items.map(item => [item.from, item.place])).toEqual([
-      [null, 'server/export.ts'],
+      [null, 'export.ts'],
       [null, 'Address comments'],
       [null, 'Address comments'],
     ])

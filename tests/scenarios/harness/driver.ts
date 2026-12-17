@@ -311,7 +311,7 @@ export interface App {
   defineActions(actions: Action[]): Promise<void>
   /** What PR `o/r#<number>`'s Run menu lists, with which are going and why one can't run. */
   actionsOn(number: number): { name: string; going: boolean; problem: string | null }[]
-  /** Picks the action on PR `o/r#<number>`, with the note and the comments or findings ticked by then. */
+  /** Picks the action on PR `o/r#<number>`, with the note and the comments or items ticked by then. */
   runAction(actionId: string, number: number, options?: StartOptions): Promise<void>
   /** What the app asks to check out before an action can start, and what that action starts with then. */
   checkoutQuestion(): { number: number; actionId: string; options: StartOptions; choices: string[] } | null

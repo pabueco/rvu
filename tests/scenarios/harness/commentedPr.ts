@@ -39,11 +39,14 @@ const agreedItem = item({
   code: { base: 'base', head: 'h1', snapshot: false },
 })
 
+/** Only informs: it needs nobody and has no answer. */
+const informingItem = item({ key: 'i2', title: 'Reads from the replica', needsYou: false })
+
 /**
  * PR 1 by anna, checked out, with a comment that needs the viewer and one that waits for anna. `agreed` adds a report
- * with an item the viewer agreed with. `address` is a prompt for `claude`, and `count` a command that takes everything.
+ * with an item the viewer agreed with, and `informing` one more that only informs. `address` is a prompt for `claude`, and `count` a command that takes everything.
  */
-export async function openCommentedApp(extra: Partial<PullRequest> = {}, { agreed = false } = {}) {
+export async function openCommentedApp(extra: Partial<PullRequest> = {}, { agreed = false, informing = false } = {}) {
   const world = createWorld()
   const pullRequest = pr(1, { title: 'Fix login', ...extra })
   const answered = codeThread(pullRequest, 'T1', { path: 'a.ts' })
@@ -63,6 +66,7 @@ export async function openCommentedApp(extra: Partial<PullRequest> = {}, { agree
   ])
   await addRepoToDb(world, 'o/r')
   if (agreed) await addReportToDb(world, report(), agreedItem)
+  if (informing) await addReportToDb(world, report(), informingItem)
 
   const app = await boot(world)
   await app.setCheckout('o/r', CHECKOUT)

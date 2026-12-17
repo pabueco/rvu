@@ -46,6 +46,13 @@ const ticked = computed<ItemRef[]>({
   },
 })
 
+/** What the list shows without a search: information is only there to be found. */
+const listed = computed(() =>
+  items.value.filter(
+    item => item.section !== 'information' || ticked.value.some(ref => itemId(ref) === itemId(item.ref)),
+  ),
+)
+
 const forRepo = computed(() => actionsOn(props.pr))
 const hasNote = computed(() => note.value.trim() !== '')
 
@@ -80,7 +87,7 @@ const rows = computed(() => {
     problem,
     disabled: problem !== null || (hasNote.value && !takesNote(action)),
     takesItems: takesItems(action),
-    countLabel: `${ticked.value.length} of ${items.value.length} comments and items for ${action.name}`,
+    countLabel: `${ticked.value.length} of ${listed.value.length} comments and items for ${action.name}`,
   }))
 })
 

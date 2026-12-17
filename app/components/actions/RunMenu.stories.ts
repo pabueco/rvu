@@ -24,7 +24,7 @@ async function openMenu({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Run' }))
 }
 
-// The rate-limit PR: open comments by the viewer and coderabbit, an item agreed with, two to decide, and two that only inform.
+// The rate-limit PR: open comments by the viewer and coderabbit, an item agreed with, three to decide, and two that only inform.
 const meta = preview.meta({
   component: RunMenu,
   args: { pr: prs.rateLimit },
