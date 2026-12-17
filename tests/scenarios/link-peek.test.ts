@@ -3,8 +3,11 @@ import type { LinkTarget } from '@core/domain/linkTargets'
 import type { Commit, PrSignals } from '@core/domain/types'
 import { HostError } from '@core/sync/interfaces'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
+import type CardComponent from '~/components/peek/Card.vue'
+import type { Peek } from '~/components/peek/usePeek'
 import { boot, type App } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
 
@@ -19,7 +22,7 @@ const CODE: LinkTarget = { kind: 'code', repo: 'o/r', sha: SHA, path: 'src/a.ts'
 const signals: PrSignals = { reviewDecision: 'approved', mergeable: 'conflicting', checks: null }
 
 const own = pr(1, { title: 'Mine', author: me })
-const thread = codeThread(own, 'T1')
+const thread = codeThread(own, 'T1', { isResolved: true })
 const asked = { ...comment(thread.key, own.key, anna, '2025-12-31T10:00:00Z'), url: `${own.url}#discussion_r1` }
 
 const elsewhere = pr(5, { key: 'x/y#5', nodeId: 'xy5', repo: 'x/y', title: 'Elsewhere', signals })
@@ -49,6 +52,17 @@ async function bootWithPrs(prepare: (world: World) => Promise<void> | void = () 
   world.github.seed(snapshot(elsewhere))
   world.github.seedCommit('x/y', commit)
   return { world, app, ...(await peeking(app)) }
+}
+
+/** Gives `o/r` a checkout that has the linked file. */
+async function addCheckout(world: World) {
+  world.git.setHistory(CHECKOUT, {
+    repo: 'o/r',
+    parents: { [SHA]: [] },
+    diffs: {},
+    files: { [`${SHA}:src/a.ts`]: 'the file' },
+  })
+  await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
 }
 
 /** Hovers links by their targets, as the popover does. Null is leaving. */
@@ -169,15 +183,7 @@ describe('what a hovered link shows', () => {
   })
 
   it('reads code from the checkout', async () => {
-    const { hover } = await bootWithPrs(async world => {
-      world.git.setHistory(CHECKOUT, {
-        repo: 'o/r',
-        parents: { [SHA]: [] },
-        diffs: {},
-        files: { [`${SHA}:src/a.ts`]: 'the file' },
-      })
-      await new SqliteStore(world.db).setSetting('checkouts', { 'o/r': CHECKOUT })
-    })
+    const { hover } = await bootWithPrs(addCheckout)
     expect(await hover(CODE)).toEqual({ kind: 'code', target: CODE, text: 'the file' })
   })
 
@@ -195,5 +201,95 @@ describe('what a hovered link shows', () => {
       kind: 'failed',
       message: 'Couldn’t read this code from the local checkout.',
     })
+  })
+})
+
+/** The card for a peek, with what its footer says and its link. */
+async function cardOf(peek: Peek) {
+  const card = (await import('~/components/peek/Card.vue')) as { default: typeof CardComponent }
+  const wrapper = mount(card.default, { props: { peek }, global: { stubs: { CodeDiff: true } } })
+  const footer = wrapper.find('footer')
+  const link = footer.exists() ? footer.find('button') : null
+
+  return {
+    wrapper,
+    footer: footer.exists() ? footer.text() : null,
+    link: link?.exists() ? link.text() : null,
+    open: () => footer.get('button').trigger('click'),
+  }
+}
+
+describe('the card of a hovered link', () => {
+  it('a pr rvu has can be opened there', async () => {
+    const { app, hover } = await bootWithPrs()
+    const card = await cardOf(await hover(OWN))
+    expect(card.link).toBe('Open in rvu')
+
+    await card.open()
+    await app.settle()
+    const { selection } = await import('~/composables/workspace/state')
+    expect(selection.value).toEqual({ kind: 'pr', prKey: 'o/r#1' })
+    expect(card.wrapper.emitted('opened')).toHaveLength(1)
+  })
+
+  it("a pr rvu doesn't have has no link", async () => {
+    const { hover } = await bootWithPrs()
+    const card = await cardOf(await hover(ELSEWHERE))
+
+    expect(card.link).toBeNull()
+    expect(card.footer).toBe('Approved')
+  })
+
+  it("a merged pr rvu doesn't have has no footer", async () => {
+    const { world, hover } = await bootWithPrs()
+    world.github.seed(snapshot({ ...elsewhere, status: 'closed', merged: true }))
+
+    const card = await cardOf(await hover(ELSEWHERE))
+    expect(card.wrapper.text()).toContain('Merged')
+    expect(card.footer).toBeNull()
+  })
+
+  it('a comment opens in its thread', async () => {
+    const { app, hover } = await bootWithPrs()
+    const card = await cardOf(await hover({ kind: 'comment', repo: 'o/r', number: 1, anchor: 'discussion_r1' }))
+    await card.open()
+    await app.settle()
+
+    const { openedAt, selectedThreadKey, selection } = await import('~/composables/workspace/state')
+    expect(selection.value).toEqual({ kind: 'pr', prKey: 'o/r#1' })
+    expect(selectedThreadKey.value).toBe(thread.key)
+    expect(openedAt.value.messageId).toBe(asked.id)
+  })
+
+  it('a comment says what came of its thread', async () => {
+    const { hover } = await bootWithPrs(world => {
+      const reply = comment(thread.key, own.key, me, '2025-12-31T11:00:00Z')
+      world.github.seed(snapshot(own, { threads: [thread], events: [asked, reply] }))
+    })
+    const card = await cardOf(await hover({ kind: 'comment', repo: 'o/r', number: 1, anchor: 'discussion_r1' }))
+
+    expect(card.footer).toContain('1 reply')
+    expect(card.footer).toContain('Resolved')
+  })
+
+  it('code opens in the editor at its first line', async () => {
+    const { world, app, hover } = await bootWithPrs(addCheckout)
+    const card = await cardOf(await hover(CODE))
+    expect(card.link).toBe('Open in VS Code')
+
+    await card.open()
+    await app.settle()
+    expect(world.editorLaunches).toEqual([
+      { kind: 'program', program: 'code', args: [CHECKOUT, '-g', `${CHECKOUT}/src/a.ts:10`] },
+    ])
+    expect(world.editorEnvs).toEqual([{ RVU_FOLDER: CHECKOUT, RVU_FILE: `${CHECKOUT}/src/a.ts`, RVU_LINE: '10' }])
+  })
+
+  it('code without a checkout says so', async () => {
+    const { hover } = await bootWithPrs()
+    const card = await cardOf(await hover(CODE))
+
+    expect(card.wrapper.text()).toContain('No local checkout set for o/r')
+    expect(card.footer).toBeNull()
   })
 })

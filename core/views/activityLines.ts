@@ -1,7 +1,7 @@
 import { mentionsLogin } from '../domain/mentions'
 import { wrapsInlineCommentsOnly } from '../domain/reviewers'
 import { fileOf, reviewVerdict } from '../domain/threadActivity'
-import { isMessage, sameLogin, threadMessages, type StatePolicy } from '../domain/threadState'
+import { isMessage, messagesAfter, sameLogin, threadMessages, type StatePolicy } from '../domain/threadState'
 import { collapseTimeline, isInlineOnly, pushLabel, type TimelineItem } from '../domain/threadTimeline'
 import { isUnreadMessage, type LocalState } from '../domain/threadView'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '../domain/types'
@@ -232,9 +232,7 @@ const isUnread = (event: ConvEvent, thread: ThreadRecord, { s, viewer, local }: 
 /** A comment with its thread, and how many messages followed it there. */
 function commentOf(event: ConvEvent, scope: PrScope): ActivityComment {
   const thread = threadOf(event, scope)
-  const messages = threadMessages(scope.s, thread, scope.policy)
-  const replies = messages.filter(message => Date.parse(message.at) > Date.parse(event.at)).length
-  return { event, thread, replies }
+  return { event, thread, replies: messagesAfter(event, scope.s, thread, scope.policy).length }
 }
 
 function commentLine(event: ConvEvent, scope: PrScope): ActivityLine {

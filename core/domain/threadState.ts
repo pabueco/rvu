@@ -121,6 +121,16 @@ export function threadMessages(s: PullSnapshot, thread: ThreadRecord, policy?: S
     .sort((a, b) => a.at.localeCompare(b.at))
 }
 
+/** What came after a message in its thread. */
+export function messagesAfter(
+  message: ConvEvent,
+  s: PullSnapshot,
+  thread: ThreadRecord,
+  policy?: StatePolicy,
+): ConvEvent[] {
+  return threadMessages(s, thread, policy).filter(other => Date.parse(other.at) > Date.parse(message.at))
+}
+
 /**
  * Whether the reviewer's standing verdict is an approval given after this review.
  * Comment reviews say nothing about that, and a verdict can be taken back by a
