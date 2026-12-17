@@ -47,6 +47,7 @@ export type ShortcutId =
   | 'copyLocalCheckout'
   | 'copyPrLink'
   | 'copyGitHubLink'
+  | 'copyPrId'
   | 'copyTitle'
   | 'copyForAgent'
   | 'toggleWholeFile'
@@ -176,6 +177,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'copyLocalCheckout', keys: ['C', 'O'], label: 'Copy local checkout command', group: 'Copy' },
   { id: 'copyPrLink', keys: ['C', 'L'], label: 'Copy link to PR', group: 'Copy' },
   { id: 'copyGitHubLink', keys: ['C', 'G'], label: 'Copy link to GitHub', group: 'Copy' },
+  { id: 'copyPrId', keys: ['C', 'I'], label: 'Copy PR ID', group: 'Copy' },
   { id: 'copyTitle', keys: ['C', 'T'], label: 'Copy the title or the stack’s name', group: 'Copy' },
   {
     id: 'copyForAgent',
@@ -281,6 +283,7 @@ export const PR_COMMANDS: ShortcutId[] = [
   'copyLocalCheckout',
   'copyPrLink',
   'copyGitHubLink',
+  'copyPrId',
   'copyTitle',
 ]
 

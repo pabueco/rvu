@@ -91,6 +91,7 @@ describe('opening links', () => {
 describe('copying', () => {
   it.each([
     ['copy branch', 'b1', 'Copied branch name'],
+    ['copy PR ID', '1', 'Copied PR ID'],
     ['copy title', 'Fix login', 'Copied title'],
     ['copy PR link', PR_URL, 'Copied link to PR'],
     ['copy GitHub link', PR_URL, 'Copied link to GitHub'],
@@ -106,6 +107,15 @@ describe('copying', () => {
 
     expect(world.copied).toEqual([text])
     expect(world.toasts).toEqual([{ title, description: text, duration: 2000 }])
+  })
+
+  it('c i copies nothing without a PR on screen', async () => {
+    const { world } = await worldWithPr()
+    const app = await boot(world)
+
+    await app.shortcut('copyPrId')
+
+    expect(world.copied).toEqual([])
   })
 
   it('on Graphite, the checkout commands and the PR link are its own', async () => {

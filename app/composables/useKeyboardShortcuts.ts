@@ -279,6 +279,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyLocalCheckout: forStackOr(stackCommands.copyLocalCheckout, commands.copyLocalCheckout),
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
+    copyPrId: () => void commands.copyPrId(),
     copyTitle: forStackOr(stackCommands.copyName, commands.copyTitle),
     copyForAgent: () => {
       if (documents.shownDocumentId.value) {
