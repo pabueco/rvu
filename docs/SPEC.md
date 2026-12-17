@@ -397,7 +397,7 @@ A repo's checkout is often one of several folders it's checked out in. The app r
 - `?` shows them all, and the help button explains setup.
 - `Cmd/Ctrl+K` opens the command bar, and `Cmd/Ctrl+J` shows or hides the runs.
 - `Cmd/Ctrl+R` refreshes the open PR, or everything when none is open. `Cmd/Ctrl+Shift+R` reloads everything. The sidebar's status line says what's being refreshed, and shows the sync details on hover.
-- In a terminal, every key goes to the program, and the app's shortcuts are off until focus leaves it. Only the native menu's keys still work there: Add Repo, Reload Everything, Quit, and copy and paste.
+- In a terminal, every key goes to the program, and the app's shortcuts are off until focus leaves it. `Shift+Enter` goes to it as `Option+Enter`, which agents take as a new line. Only the native menu's keys still work there: Add Repo, Reload Everything, Quit, and copy and paste.
 - `Cmd/Ctrl+Enter` sends, `Cmd/Ctrl+Shift+Enter` saves as "send after next push".
 
 ## Integrations
