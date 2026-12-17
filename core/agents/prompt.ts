@@ -33,7 +33,8 @@ You may read, search and run tests. Don't change, commit or stash anything, and 
   return `## Where you are
 
 The working folder is rvu's own worktree of the PR, checked out at HEAD (${head}). BASE is the merge base (${base}). Compare BASE with HEAD, never with the base branch's current tip.
-You may read, search, build, run tests and install dependencies here. Don't commit, push or create branches: the worktree shares its branches with the developer's own checkout.`
+You may read, search, build, run tests and install dependencies here. Don't commit, push or create branches: the worktree shares its branches with the developer's own checkout.
+Other agents may be reading the same folder, so leave the PR's files as they are. To try something out, add files of your own and remove them when you're done. To run BASE, use a copy outside the folder.`
 }
 
 /** The rules on trust, without what only a question has to add. */

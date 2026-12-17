@@ -76,6 +76,10 @@ describe('backgroundPromptText', () => {
     expect(backgroundPromptText({ ...input, own: true })).toContain("the developer's own checkout of the PR")
   })
 
+  it('keeps the agent from changing the files that other agents on the PR read', () => {
+    expect(backgroundPromptText(input)).toContain('Other agents may be reading the same folder')
+  })
+
   it('ends with how to say something, as nobody reads the output', () => {
     expect(backgroundPromptText(input)).toMatch(/Nobody reads what you print.*rvu's tools.*$/)
   })
