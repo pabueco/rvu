@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { endRun, startRun, type ActionRun } from '../actions/run'
-import { newRun } from '../testing/builders'
+import { finishedRun, newRun, report } from '../testing/builders'
 import type { PrRole } from '../domain/roles'
 import {
   folderRuns,
@@ -38,11 +38,14 @@ describe('formatElapsed', () => {
   })
 })
 
+/** A prompt in the background that succeeded. */
+const prompt = finishedRun('prompt', at(1), { agent: { id: 'claude', name: 'Claude Code', sessionId: 's1' } })
+
 describe('runCard', () => {
   const now = new Date(at(10)).getTime()
 
   it('counts up while running', () => {
-    expect(runCard(run('r', 'p', 9), undefined, false, now)).toEqual({
+    expect(runCard(run('r', 'p', 9), undefined, null, false, now)).toEqual({
       status: 'running',
       name: 'Run tests',
       detail: null,
@@ -54,7 +57,7 @@ describe('runCard', () => {
 
   it('says what a session needs the viewer for', () => {
     const blocked = { phase: 'blocked', message: 'approve Bash: touch made.txt' } as const
-    expect(runCard(run('r', 'p', 9), blocked, true, now)).toMatchObject({
+    expect(runCard(run('r', 'p', 9), blocked, null, true, now)).toMatchObject({
       status: 'needs_you',
       detail: null,
       message: 'approve Bash: touch made.txt',
@@ -65,7 +68,7 @@ describe('runCard', () => {
 
   it('says how a failure ended, and when', () => {
     const failed = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: 1, error: null }, false)
-    expect(runCard(failed, undefined, true, now)).toMatchObject({
+    expect(runCard(failed, undefined, null, true, now)).toMatchObject({
       status: 'failed',
       detail: 'exit 1',
       time: '5m',
@@ -76,23 +79,25 @@ describe('runCard', () => {
       { status: 'failed', at: at(5), exitCode: null, error: 'no such folder' },
       false,
     )
-    expect(runCard(unstarted, undefined, true, now).detail).toBe('couldn’t start')
-    const silent = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: 0, error: null }, false)
-    expect(runCard(silent, undefined, true, now).detail).toBe('no report')
+    expect(runCard(unstarted, undefined, null, true, now).detail).toBe('couldn’t start')
+  })
+
+  it('says when a prompt in the background succeeded without a report', () => {
+    expect(runCard(prompt, undefined, null, true, now)).toMatchObject({ status: 'succeeded', detail: 'no report' })
+    expect(runCard(prompt, undefined, report(), true, now).detail).toBeNull()
   })
 })
 
 describe('statusText', () => {
-  const ended = (exitCode: number) =>
-    endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode, error: null }, false)
-
   it('is the status, with how a failure ended', () => {
-    expect(statusText(run('r', 'p', 1), undefined)).toBe('Running')
-    expect(statusText(ended(1), undefined)).toBe('Failed · exit 1')
+    const failed = endRun(run('r', 'p', 1), { status: 'failed', at: at(5), exitCode: 1, error: null }, false)
+
+    expect(statusText(run('r', 'p', 1), undefined, null)).toBe('Running')
+    expect(statusText(failed, undefined, null)).toBe('Failed · exit 1')
   })
 
   it('says when a prompt reported nothing', () => {
-    expect(statusText(ended(0), undefined)).toBe('Ended without a report')
+    expect(statusText(prompt, undefined, null)).toBe('Succeeded · no report')
   })
 })
 

@@ -13,15 +13,17 @@ const { agents } = usePreferences()
 const { isOwnCopy } = useWorktrees()
 
 const state = computed(() => states.value.get(props.run.id))
-const card = computed(() => runCard(props.run, state.value, hasNews(props.run), props.now))
+const report = computed(() => reportOf(props.run))
+const card = computed(() => runCard(props.run, state.value, report.value, hasNews(props.run), props.now))
 const duration = computed(() => {
   const end = props.run.end ? new Date(props.run.end.at).getTime() : props.now
   return formatElapsed(end - new Date(props.run.startedAt).getTime())
 })
-const status = computed(() => (cancelling.value.has(props.run.id) ? 'Cancelling…' : statusText(props.run, state.value)))
+const status = computed(() =>
+  cancelling.value.has(props.run.id) ? 'Cancelling…' : statusText(props.run, state.value, report.value),
+)
 const sessionText = computed(() => sessionLine(props.run))
 const session = computed(() => sessionOf(props.run, agents.value))
-const report = computed(() => reportOf(props.run))
 const inOwnCopy = computed(() => isOwnCopy(props.run.folder))
 const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end.error : null))
 </script>

@@ -22,13 +22,7 @@ import { useWorkspace } from './useWorkspace'
 
 type CodeNow = () => Promise<CodeVersion | null>
 
-interface Answered {
-  reply: ToolReply
-  /** It started, changed or marked something. */
-  reported: boolean
-}
-
-const recorded = (text: string): Answered => ({ reply: { text, isError: false }, reported: true })
+const recorded = (text: string): ToolReply => ({ text, isError: false })
 
 /** For any agent on the PR. Null for a tool that doesn't only read. */
 export function answerReading(prKey: string, call: ToolCall): ToolReply | null {
@@ -47,7 +41,7 @@ export function answerReading(prKey: string, call: ToolCall): ToolReply | null {
 }
 
 /** `codeNow` is asked only when a report starts or a call points at lines. */
-export async function answerReporting(run: ActionRun, call: ToolCall, codeNow: CodeNow): Promise<Answered> {
+export async function answerReporting(run: ActionRun, call: ToolCall, codeNow: CodeNow): Promise<ToolReply> {
   switch (call.tool) {
     case 'report':
       return startOrChangeReport(run, call.arguments, codeNow)
@@ -56,7 +50,7 @@ export async function answerReporting(run: ActionRun, call: ToolCall, codeNow: C
     case 'mark_done':
       return markItemDone(run, call.arguments)
     default:
-      return { reply: answerReading(run.prKey, call) ?? unknownTool(call), reported: false }
+      return answerReading(run.prKey, call) ?? unknownTool(call)
   }
 }
 
@@ -66,7 +60,7 @@ export async function answerReporting(run: ActionRun, call: ToolCall, codeNow: C
 const codeOfLines = async (references: Reference[] | undefined, codeNow: CodeNow) =>
   pointsAtLines(references ?? []) ? codeNow() : null
 
-async function startOrChangeReport(run: ActionRun, args: unknown, codeNow: CodeNow): Promise<Answered> {
+async function startOrChangeReport(run: ActionRun, args: unknown, codeNow: CodeNow): Promise<ToolReply> {
   const report = parseReport(args)
   const { saveReport, nextKeyOn } = useReports()
 
@@ -83,7 +77,7 @@ async function startOrChangeReport(run: ActionRun, args: unknown, codeNow: CodeN
   return recorded(`Changed ${report.key}.`)
 }
 
-async function addOrChangeItem(run: ActionRun, args: unknown, codeNow: CodeNow): Promise<Answered> {
+async function addOrChangeItem(run: ActionRun, args: unknown, codeNow: CodeNow): Promise<ToolReply> {
   const item = parseItem(args)
   const { saveItem, nextKeyOn } = useReports()
   const { id: runId, prKey } = run
@@ -102,7 +96,7 @@ async function addOrChangeItem(run: ActionRun, args: unknown, codeNow: CodeNow):
 }
 
 /** In any report on the PR. */
-async function markItemDone(run: ActionRun, args: unknown): Promise<Answered> {
+async function markItemDone(run: ActionRun, args: unknown): Promise<ToolReply> {
   const { key, note } = parseDone(args)
   const item = itemToChange(run.prKey, key)
 

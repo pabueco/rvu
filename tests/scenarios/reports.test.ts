@@ -100,7 +100,6 @@ describe('reporting', () => {
   it("an action's agent reports two items, numbered i1 and i2", async () => {
     const { app } = await openApp()
     const runId = await start(app)
-    expect(runOf(app, runId).reported).toBe(false)
 
     expect(await report(app, runId, 'report', aReport)).toContain('r1')
     expect(await report(app, runId, 'report_item', { ...anItem, labels: ['Bug'], needs_you: true })).toContain('i1')
@@ -120,7 +119,6 @@ describe('reporting', () => {
       { key: 'i1', reportKey: 'r1', title: anItem.title, labels: ['Bug'], needsYou: true, important: false },
       { key: 'i2', reportKey: 'r1', title: 'Cleared too', needsYou: false },
     ])
-    expect(runOf(app, runId).reported).toBe(true)
   })
 
   it('two items reported at once each get their own number', async () => {
@@ -144,20 +142,6 @@ describe('reporting', () => {
       { key: 'i1', title: 'First' },
       { key: 'i2', title: 'Second' },
     ])
-  })
-
-  it('a report is kept when the run can’t be saved, so its agent doesn’t send it again', async () => {
-    const { app, world } = await openApp()
-    const runId = await start(app)
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const failing = failSavingRuns(world)
-
-    await report(app, runId, 'report', aReport)
-
-    expect(app.reports(1)).toMatchObject([{ key: 'r1' }])
-    expect(logged).toHaveBeenCalledOnce()
-    failing.mockRestore()
-    logged.mockRestore()
   })
 
   it('calls are answered after a reload, also when an ended run can’t be saved', async () => {
@@ -184,7 +168,6 @@ describe('reporting', () => {
 
     expect(app.reports(1)).toEqual([])
     expect(app.items(1)).toEqual([])
-    expect(runOf(app, runId).reported).toBe(false)
   })
 
   it("a command's agent can report too", async () => {
@@ -213,7 +196,7 @@ describe('reporting', () => {
       { key: 'r1', title: 'Address comments' },
       { key: 'r2', title: 'Second look' },
     ])
-    expect(runOf(reloaded, runId)).toMatchObject({ status: 'running', reported: true })
+    expect(runOf(reloaded, runId)).toMatchObject({ status: 'running' })
   })
 
   it('after the only report is deleted and the app restarted, the next one is r2', async () => {
@@ -262,7 +245,6 @@ describe("the user's answers", () => {
         answer: { kind: 'done', note: 'With a test', by: { name: 'Codex', note: 'Every tab logs out now' } },
       },
     ])
-    expect(runOf(app, other).reported).toBe(true)
   })
 
   it('an agent can’t mark a dismissed item done', async () => {
@@ -275,7 +257,6 @@ describe("the user's answers", () => {
     )
 
     expect(app.items(1)).toMatchObject([{ answer: { kind: 'dismiss', note: 'On purpose' } }])
-    expect(runOf(app, other).reported).toBe(false)
   })
 
   it("an agent's change keeps the user's answer and note", async () => {
@@ -448,7 +429,7 @@ describe('the code a report is about', () => {
     await app.settle()
 
     const restarted = await app.restart()
-    expect(runOf(restarted, runId)).toMatchObject({ status: 'cancelled', reported: true })
+    expect(runOf(restarted, runId)).toMatchObject({ status: 'cancelled' })
     expect(restarted.reports(1)).toMatchObject([{ key: 'r1', runId }])
   })
 })
@@ -472,7 +453,6 @@ describe('what agents can read', () => {
     expect(await read(app, other, 'list_reports')).toMatchObject([
       { id: 'r1', items: [{ id: 'i1', answer: { kind: 'dismiss', note: 'On purpose', by: 'the developer' } }] },
     ])
-    expect(runOf(app, other).reported).toBe(false)
   })
 
   it("a question's agent can list, and not report", async () => {
@@ -822,18 +802,18 @@ describe('a prompt in the background', () => {
     expect(app.reportSession(1, 'r1')).toBeNull()
   })
 
-  it('ending without a report is a failure, and its output stays', async () => {
+  it('ending without a report succeeds, and says so', async () => {
     const { app, world } = await openReview()
     const runId = await start(app, 'review')
     await call(app, runId, 'list_reports')
 
     await end(app, runId)
 
-    expect(runOf(app, runId)).toMatchObject({ status: 'failed', error: null, unread: true })
-    expect(world.notifications.map(({ title }) => title)).toEqual(['✗ Review ended without a report'])
+    expect(runOf(app, runId)).toMatchObject({ status: 'succeeded', unread: true })
+    expect(world.notifications.map(({ title }) => title)).toEqual(['Review ended without a report'])
 
     const restarted = await app.restart()
-    expect(runOf(restarted, runId)).toMatchObject({ status: 'failed', dismissed: false })
+    expect(runOf(restarted, runId)).toMatchObject({ status: 'succeeded', dismissed: false })
     expect(world.runs.pruned.at(-1)).toContain(runId)
   })
 
@@ -852,33 +832,6 @@ describe('a prompt in the background', () => {
     expect(app.prTab()).toBe('agent')
     expect(app.agentSelection()).toBe('r1')
     expect(runOf(app, runId).unread).toBe(false)
-  })
-
-  it('that reported succeeds, also when it exits while its last call is being answered', async () => {
-    const { app, world } = await openReview()
-    const runId = await start(app, 'review')
-
-    const reply = world.agents.call(runId, 'report', aReport)
-    await end(app, runId)
-
-    expect((await reply).isError).toBe(false)
-    expect(runOf(app, runId)).toMatchObject({ status: 'succeeded', reported: true })
-    expect(world.agents.open.size).toBe(0)
-  })
-
-  it('that ended while the page reloaded is judged by whether it reported', async () => {
-    const { app, world } = await openReview()
-    const silent = await start(app, 'review')
-    const reporting = await start(app, 'explain')
-    await report(app, reporting, 'report', aReport)
-    app.shutdown()
-    world.runs.end(silent, 0)
-    world.runs.end(reporting, 0)
-
-    const reloaded = await app.restart()
-
-    expect(runOf(reloaded, silent).status).toBe('failed')
-    expect(runOf(reloaded, reporting).status).toBe('succeeded')
   })
 })
 

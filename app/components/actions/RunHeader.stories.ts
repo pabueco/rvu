@@ -27,7 +27,6 @@ const backgroundReview: ActionRun = {
   id: reports.review.runId,
   actionName: 'Review',
   mode: 'background',
-  reported: true,
   end: ended,
 }
 
@@ -81,16 +80,8 @@ export const WithReport = meta.story({
   decorators: [withWorkspace({ reports: [reports.review] })],
 })
 
-/** Nobody reads what a prompt in the background prints, so one that reported nothing failed, exit code 0 or not. */
-export const EndedWithoutReport = meta.story({
-  args: {
-    run: {
-      ...backgroundReview,
-      reported: false,
-      end: { status: 'failed', at: minutesAgo(1), exitCode: 0, error: null },
-    },
-  },
-})
+/** Nobody reads what a prompt in the background prints, so one that succeeded without a report says so. */
+export const EndedWithoutReport = meta.story({ args: { run: backgroundReview } })
 
 /** Ended, so it offers Continue beside Run again. */
 export const Continuable = meta.story({

@@ -1,8 +1,9 @@
 import { shortAgo } from '../domain/preview'
 import type { PrRole } from '../domain/roles'
 import { plural } from '../domain/words'
-import { endedWithoutReport, type ActionRun } from '../actions/run'
+import { endedSilently, type ActionRun } from '../actions/run'
 import { runStatus, type RunState, type RunStatus } from '../actions/runState'
+import type { Report } from '../agents/reports'
 import { filterByRole, roleCounts, type RoleCounts, type RoleFilter } from './roleFilter'
 
 const newestFirst = (a: ActionRun, b: ActionRun) => b.startedAt.localeCompare(a.startedAt)
@@ -48,22 +49,29 @@ export function formatElapsed(ms: number): string {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
 }
 
-function detailOf(run: ActionRun): string | null {
+function detailOf(run: ActionRun, report: Report | null): string | null {
+  if (endedSilently(run, report)) return 'no report'
+
   const end = run.end
   if (end?.status !== 'failed') return null
   if (end.error) return 'couldn’t start'
-  if (endedWithoutReport(end)) return 'no report'
   return end.exitCode === null ? 'killed' : `exit ${end.exitCode}`
 }
 
 const timeOf = (startedAt: string, endedAt: string | null, now: number) =>
   endedAt ? shortAgo(endedAt, now) : formatElapsed(now - new Date(startedAt).getTime())
 
-export function runCard(run: ActionRun, state: RunState | undefined, hasNews: boolean, now: number): RunCardModel {
+export function runCard(
+  run: ActionRun,
+  state: RunState | undefined,
+  report: Report | null,
+  hasNews: boolean,
+  now: number,
+): RunCardModel {
   return {
     status: runStatus(run, state),
     name: run.actionName,
-    detail: detailOf(run),
+    detail: detailOf(run, report),
     message: state?.message ?? null,
     time: timeOf(run.startedAt, run.end?.at ?? null, now),
     unread: hasNews,
@@ -78,11 +86,9 @@ export function sessionLine({ agent, items, note }: Pick<ActionRun, 'agent' | 'i
 }
 
 /** "Failed · exit 1", for a run's header, which has room for what its card only hints at. */
-export function statusText(run: ActionRun, state: RunState | undefined): string {
-  if (run.end && endedWithoutReport(run.end)) return 'Ended without a report'
-
+export function statusText(run: ActionRun, state: RunState | undefined, report: Report | null): string {
   const label = STATUS_LABELS[runStatus(run, state)]
-  const detail = detailOf(run)
+  const detail = detailOf(run, report)
   return detail ? `${label} · ${detail}` : label
 }
 

@@ -23,19 +23,26 @@ const { copySessionCommand, continueSession } = useSessionActions()
 const { agents } = usePreferences()
 const copy = useCopy()
 
-const card = computed(() => runCard(props.run, states.value.get(props.run.id), hasNews(props.run), props.now))
+const report = computed(() => reportOf(props.run))
+const card = computed(() =>
+  runCard(props.run, states.value.get(props.run.id), report.value, hasNews(props.run), props.now),
+)
 const isCancelling = computed(() => cancelling.value.has(props.run.id))
 const nameClass = computed(() => (card.value.unread ? 'font-semibold text-highlighted' : 'font-medium text-default'))
+const detailClass = computed(() => (card.value.status === 'failed' ? 'text-error' : 'text-muted'))
 
 const menu = computed((): ContextMenuItem[][] => {
   const { run, inFolder } = props
   const session = sessionOf(run, agents.value)
-  const report = reportOf(run)
 
   const goOn: ContextMenuItem[] = []
-  if (report) {
-    const entry = { kind: 'report', key: report.key } as const
-    goOn.push({ label: 'Open report', icon: AGENT_ICON, onSelect: () => openOnAgentTab(report.prKey, entry) })
+  if (report.value) {
+    const { prKey, key } = report.value
+    goOn.push({
+      label: 'Open report',
+      icon: AGENT_ICON,
+      onSelect: () => openOnAgentTab(prKey, { kind: 'report', key }),
+    })
   }
   if (session) {
     goOn.push({ label: 'Continue', icon: CONTINUE_ICON, onSelect: () => void continueSession(session) })
@@ -108,7 +115,7 @@ useScrollIntoView(root, () => props.selected)
           >
             {{ STATUS_LABELS.needs_you }}
           </span>
-          <span v-else-if="card.detail" class="shrink-0 text-error">{{ card.detail }}</span>
+          <span v-else-if="card.detail" class="shrink-0" :class="detailClass">{{ card.detail }}</span>
           <span class="flex-1" />
           <span class="shrink-0 text-muted tabular-nums">{{ card.time }}</span>
         </span>

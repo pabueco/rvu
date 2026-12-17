@@ -5,7 +5,6 @@ import {
   isRunning,
   isUnread,
   outcomeOf,
-  owesReport,
   reconcile,
   runNotification,
   runsToPrune,
@@ -55,14 +54,7 @@ import { useReports } from './useReports'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
-import {
-  answerCallsOf,
-  callsAnswered,
-  listenToCalls,
-  processEnded,
-  startProcess,
-  type CallAnswers,
-} from './workspace/runProcess'
+import { answerCallsOf, listenToCalls, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 const { runPanelOpen, setRunPanelOpen, folderViews, folderFilters, setFolderFilter, notificationSettings } =
@@ -157,26 +149,13 @@ const READ_CODE_FOR_MS = 20_000
 const codeInTime = (run: ActionRun): Promise<CodeVersion | null> =>
   Promise.race([codeOf(run), new Promise<null>(resolve => setTimeout(() => resolve(null), READ_CODE_FOR_MS))])
 
-/** Never fails the call, as what it reported is kept: the agent would send it again. */
-async function markReported(id: string) {
-  if (findRun(id)?.reported) return
-
-  try {
-    await changeRun(id, run => ({ ...run, reported: true }))
-  } catch (e) {
-    console.error('Couldn’t save that a run reported', e)
-  }
-}
-
 /** From the run as it's kept, so a reload of the page changes nothing for its agent. */
 const answersOf = (runId: string): CallAnswers => ({
   async onCall(call) {
     const run = findRun(runId)
     if (!run) return refused('This run is over.')
 
-    const { reply, reported } = await answerReporting(run, call, () => codeInTime(run))
-    if (reported) await markReported(runId)
-    return reply
+    return answerReporting(run, call, () => codeInTime(run))
   },
   // A command has no agent of rvu's, so there's no session to continue.
   onSession: sessionId => changeRun(runId, run => ({ ...run, agent: run.agent && { ...run.agent, sessionId } })),
@@ -341,10 +320,6 @@ function onState({ runId, code }: RunStateCode) {
 
 async function onEnded(ended: RunEnded) {
   try {
-    const exited = findRun(ended.runId)
-    // Its last call may be the report. Others don't wait, as reading the code for a call can take a while.
-    if (exited && owesReport(exited)) await callsAnswered(ended.runId)
-
     const run = findRun(ended.runId)
     if (run && isRunning(run)) await recordEnd(run, ended)
   } catch (e) {
@@ -362,7 +337,7 @@ async function recordEnd(run: ActionRun, exit: RunEnded) {
   // Quitting a session that had nothing to do is no news, though a finished turn nobody saw still is.
   const rested = runStatus(run, states.value.get(run.id)) === 'idle'
   const known = watched || (rested && !sessionNews.value.has(run.id))
-  const ended = endRun(run, outcomeOf(run, exit, cancelling.value.has(run.id), nowIso()), known)
+  const ended = endRun(run, outcomeOf(exit, cancelling.value.has(run.id), nowIso()), known)
   forgetProgress(run.id)
   await save([ended])
 

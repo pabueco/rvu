@@ -17,10 +17,10 @@ const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null 
 /** What belongs to a PR and goes with it. */
 const PR_TABLES = ['file_seen', 'seen_head', 'agent_conversation', 'agent_report', 'agent_item', 'agent_used_key']
 
-/** What a run was given, and whether it reported. */
-type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items' | 'code' | 'reported'>
+/** What a run was given. */
+type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items' | 'code'>
 
-const NO_INPUT: RunInput = { folder: null, agent: null, note: '', items: [], code: null, reported: false }
+const NO_INPUT: RunInput = { folder: null, agent: null, note: '', items: [], code: null }
 
 /** Kept as JSON. Runs from before something in it was kept don't have that. */
 function runInput(row: Record<string, SqlValue>): RunInput {
@@ -357,7 +357,6 @@ export class SqliteStore implements Store {
             note: r.note,
             items: r.items,
             code: r.code,
-            reported: r.reported,
           } satisfies RunInput),
         ],
       })),

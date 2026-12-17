@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  endedWithoutReport,
+  endedSilently,
   endRun,
   failedToStart,
   isUnread,
@@ -46,21 +46,20 @@ describe('startRun', () => {
       readAt: null,
       dismissed: false,
       code: null,
-      reported: false,
     })
   })
 })
 
 describe('outcomeOf', () => {
   it('reads the exit', () => {
-    expect(outcomeOf(running(), { exitCode: 0, signal: null }, false, T1)).toEqual({ status: 'succeeded', at: T1 })
-    expect(outcomeOf(running(), { exitCode: 2, signal: null }, false, T1)).toEqual({
+    expect(outcomeOf({ exitCode: 0, signal: null }, false, T1)).toEqual({ status: 'succeeded', at: T1 })
+    expect(outcomeOf({ exitCode: 2, signal: null }, false, T1)).toEqual({
       status: 'failed',
       at: T1,
       exitCode: 2,
       error: null,
     })
-    expect(outcomeOf(running(), { exitCode: null, signal: 'Killed: 9' }, false, T1)).toEqual({
+    expect(outcomeOf({ exitCode: null, signal: 'Killed: 9' }, false, T1)).toEqual({
       status: 'failed',
       at: T1,
       exitCode: null,
@@ -69,37 +68,34 @@ describe('outcomeOf', () => {
   })
 
   it('calls Ctrl+C cancelled, whether the program caught it or not', () => {
-    expect(outcomeOf(running(), { exitCode: 130, signal: null }, false, T1)).toEqual({ status: 'cancelled', at: T1 })
-    expect(outcomeOf(running(), { exitCode: null, signal: 'Interrupt: 2' }, false, T1)).toEqual({
+    expect(outcomeOf({ exitCode: 130, signal: null }, false, T1)).toEqual({ status: 'cancelled', at: T1 })
+    expect(outcomeOf({ exitCode: null, signal: 'Interrupt: 2' }, false, T1)).toEqual({
       status: 'cancelled',
       at: T1,
     })
   })
 
   it('calls a run the viewer stopped cancelled, whatever it exited with', () => {
-    expect(outcomeOf(running(), { exitCode: null, signal: 'Terminated: 15' }, true, T1)).toEqual({
+    expect(outcomeOf({ exitCode: null, signal: 'Terminated: 15' }, true, T1)).toEqual({
       status: 'cancelled',
       at: T1,
     })
   })
+})
 
-  it('calls a background prompt that reported nothing failed, though it exited fine', () => {
-    const exit = { exitCode: 0, signal: null }
-    const end = outcomeOf(backgroundPrompt(), exit, false, T1)
+describe('endedSilently', () => {
+  const silent = endRun(backgroundPrompt(), { status: 'succeeded', at: T1 }, false)
 
-    expect(end).toEqual({ status: 'failed', at: T1, exitCode: 0, error: null })
-    expect(endedWithoutReport(end)).toBe(true)
-    expect(outcomeOf(backgroundPrompt({ reported: true }), exit, false, T1)).toEqual({ status: 'succeeded', at: T1 })
-    expect(outcomeOf(backgroundPrompt({ mode: 'terminal' }), exit, false, T1).status).toBe('succeeded')
-    expect(outcomeOf(backgroundPrompt(), exit, true, T1).status).toBe('cancelled')
+  it('is a prompt in the background that succeeded without a report', () => {
+    expect(endedSilently(silent, null)).toBe(true)
+    expect(endedSilently(silent, report())).toBe(false)
   })
 
-  it('keeps the exit code of a background prompt that failed, reported or not', () => {
-    for (const reported of [false, true]) {
-      const end = outcomeOf(backgroundPrompt({ reported }), { exitCode: 1, signal: null }, false, T1)
-      expect(end).toEqual({ status: 'failed', at: T1, exitCode: 1, error: null })
-      expect(endedWithoutReport(end)).toBe(false)
-    }
+  it('is no command, session in a terminal, or run that failed or is still going', () => {
+    expect(endedSilently({ ...silent, agent: null }, null)).toBe(false)
+    expect(endedSilently({ ...silent, mode: 'terminal' }, null)).toBe(false)
+    expect(endedSilently(failedToStart(backgroundPrompt(), 'no checkout', T1, false), null)).toBe(false)
+    expect(endedSilently(backgroundPrompt(), null)).toBe(false)
   })
 })
 
@@ -151,18 +147,6 @@ describe('reconcile', () => {
     expect(isUnread(changed!)).toBe(true)
   })
 
-  it('goes by whether a background prompt reported', () => {
-    const exited = [{ runId: 'r1', running: false, exitCode: 0, signal: null, state: null }]
-
-    expect(reconcile([backgroundPrompt()], exited, T1)[0]!.end).toEqual({
-      status: 'failed',
-      at: T1,
-      exitCode: 0,
-      error: null,
-    })
-    expect(reconcile([backgroundPrompt({ reported: true })], exited, T1)[0]!.end!.status).toBe('succeeded')
-  })
-
   it('leaves runs that are still going, and finished ones, alone', () => {
     const done = endRun(running('r2'), { status: 'succeeded', at: T1 }, true)
     expect(
@@ -209,7 +193,7 @@ describe('runNotification', () => {
   })
 
   it('opens what the run reported, if it did', () => {
-    const ended = endRun(backgroundPrompt({ reported: true }), { status: 'succeeded', at: T1 }, false)
+    const ended = endRun(backgroundPrompt(), { status: 'succeeded', at: T1 }, false)
     expect(runNotification(ended, report({ key: 'r2' }), 1, 'always')!.target).toEqual({
       kind: 'agent',
       prKey: 'o/r#1',
@@ -225,8 +209,9 @@ describe('runNotification', () => {
   })
 
   it('says that a run ended without a report', () => {
-    const ended = endRun(backgroundPrompt(), { status: 'failed', at: T1, exitCode: 0, error: null }, false)
-    expect(runNotification(ended, null, 1, 'failures')!.title).toBe('✗ Review ended without a report')
+    const ended = endRun(backgroundPrompt(), { status: 'succeeded', at: T1 }, false)
+    expect(runNotification(ended, null, 1, 'always')!.title).toBe('Review ended without a report')
+    expect(runNotification(ended, null, 1, 'failures')).toBeNull()
   })
 
   it('keeps quiet as Settings asks', () => {

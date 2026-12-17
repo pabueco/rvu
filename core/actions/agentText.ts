@@ -30,7 +30,7 @@ const REPORTING =
 
 const ONLY_REPORTS = `## How you're heard
 
-Nobody reads what you print or answers you while you work. Say everything with rvu's tools: what you report with them shows up in rvu, on this PR. A run that ends without a report counts as failed.`
+Nobody reads what you print or answers you while you work. Say everything with rvu's tools: what you report with them shows up in rvu, on this PR. Without a report, the developer sees none of your work.`
 
 interface Task {
   prompt: string

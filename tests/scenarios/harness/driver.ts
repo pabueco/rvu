@@ -336,7 +336,6 @@ export interface App {
     note: string
     items: ItemRef[]
     code: CodeVersion | null
-    reported: boolean
   }[]
   runAgain(runId: string): Promise<void>
   /** Whether the run's card and header offer Run again. */
@@ -1465,7 +1464,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         note: run.note,
         items: run.items,
         code: run.code,
-        reported: run.reported,
       })),
     async runAgain(runId) {
       // Not awaited, as a checkout can ask about switching the branch first.

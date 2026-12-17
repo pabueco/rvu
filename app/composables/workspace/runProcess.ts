@@ -38,8 +38,6 @@ interface AnsweredRun extends CallAnswers {
   sessionId: string | null
   /** The agent named its session, which it does on every call. */
   sessionHeard: boolean
-  /** Settles once every call so far has its answer. */
-  answered: Promise<unknown>
 }
 
 const answeredRuns = new Map<string, AnsweredRun>()
@@ -112,7 +110,7 @@ function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
 
 /** For a run that outlived the page that started it. */
 export function answerCallsOf(runId: string, sessionId: string | null, answers: CallAnswers) {
-  answeredRuns.set(runId, { ...answers, sessionId, sessionHeard: false, answered: Promise.resolve() })
+  answeredRuns.set(runId, { ...answers, sessionId, sessionHeard: false })
 }
 
 /** Once the runs that are still going are known: a call of any other is turned away. */
@@ -127,9 +125,7 @@ async function answerCall(call: ToolCall) {
     return
   }
 
-  const reply = replyOf(run, call)
-  run.answered = Promise.all([run.answered, reply])
-  await mcpReply(call.callId, await reply)
+  await mcpReply(call.callId, await replyOf(run, call))
 }
 
 /** A failure goes back as an error the agent can read, so it isn't left waiting. */
@@ -140,11 +136,6 @@ async function replyOf(run: AnsweredRun, call: ToolCall): Promise<ToolReply> {
   } catch (e) {
     return refused(errorText(e))
   }
-}
-
-/** Waits for the run's calls that are still being answered, as its process can end before they are. */
-export async function callsAnswered(runId: string) {
-  await answeredRuns.get(runId)?.answered
 }
 
 /** Whatever the call's outcome: a session the agent names is the one to continue. Only Codex names one. */

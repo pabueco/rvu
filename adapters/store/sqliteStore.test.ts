@@ -587,18 +587,17 @@ describe('SqliteStore', () => {
       'r1',
       '2026-11-09T10:00:00Z',
     )
-    const reported = { ...run, reported: true }
-    await store.saveRuns([reported])
-    expect(await store.listRuns()).toEqual([reported])
+    await store.saveRuns([run])
+    expect(await store.listRuns()).toEqual([run])
   })
 
-  it('reads a run saved before runs could report', async () => {
+  it('reads a run saved before runs kept the code they read', async () => {
     const db = nodeDb()
     await migrate(db)
     const older = new SqliteStore(db)
     const run = startRun(newRun({ note: 'Be quick' }), 'r1', '2026-11-09T10:00:00Z')
     await older.saveRuns([run])
-    await db.batch([{ sql: `UPDATE action_run SET input = json_remove(input, '$.code', '$.reported')` }])
+    await db.batch([{ sql: `UPDATE action_run SET input = json_remove(input, '$.code')` }])
 
     expect(await older.listRuns()).toEqual([run])
   })
@@ -628,7 +627,6 @@ describe('SqliteStore', () => {
         note: '',
         items: [],
         code: null,
-        reported: false,
         startedAt: '2026-11-09T10:00:00Z',
         end: null,
         readAt: null,

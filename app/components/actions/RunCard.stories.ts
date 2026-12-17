@@ -21,10 +21,10 @@ const meta = preview.meta({ component: RunCard, args: { now: Date.now(), selecte
 export const Succeeded = meta.story({ args: { run: succeeded! } })
 export const Failed = meta.story({ args: { run: failed! } })
 
-/** A prompt in the background that exited fine, but said nothing. */
+/** A prompt in the background that succeeded, but said nothing. */
 export const WithoutReport = meta.story({
   args: {
-    run: { ...failed!, actionName: 'Review', end: { status: 'failed', at: minutesAgo(4), exitCode: 0, error: null } },
+    run: { ...session, actionName: 'Review', mode: 'background', end: { status: 'succeeded', at: minutesAgo(4) } },
   },
 })
 
