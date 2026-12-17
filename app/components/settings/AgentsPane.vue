@@ -17,9 +17,9 @@ async function remove(id: string) {
 <template>
   <div class="flex items-center justify-between gap-3">
     <p class="text-sm text-muted">
-      Agents answer your questions and run your prompts. Each agent is a set of commands, which get the session, rvu’s
-      tools and the PR as <code class="font-mono">RVU_*</code> variables. The prompt comes on stdin, or in a terminal as
-      <code class="font-mono">$RVU_PROMPT</code>.
+      Agents run your prompts and answer your questions, and report on a PR’s Agent tab. Each agent is a set of
+      commands, which get the session, rvu’s tools and the PR as <code class="font-mono">RVU_*</code> variables. The
+      prompt comes on stdin, or in a terminal as <code class="font-mono">$RVU_PROMPT</code>.
     </p>
     <UButton
       label="Add agent…"
@@ -55,7 +55,7 @@ async function remove(id: string) {
     </div>
   </SettingsSection>
 
-  <p v-else class="text-sm text-muted">No agents yet. Add one to ask it about a PR.</p>
+  <p v-else class="text-sm text-muted">No agents yet. Add one to have it report on a PR, or to ask it about one.</p>
 
   <SettingsSection v-if="agents.length" label="Default">
     <SettingsRow label="Default agent" description="Answers Ask agent and runs prompts.">
