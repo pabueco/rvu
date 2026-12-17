@@ -68,6 +68,11 @@ export const StillRunning = meta.story({
 /** Its run is gone from the list, but its session can still go on. */
 export const RunTrimmed = meta.story()
 
+/** The PR was pushed to since. */
+export const OutdatedCode = meta.story({
+  args: { report: { ...review, code: { ...review.code!, head: 'f00dfeed', snapshot: false } } },
+})
+
 /** The agent was deleted in Settings, so nothing can continue its session. */
 export const AgentGone = meta.story({
   decorators: [withWorkspace({ runs: [run], setup: () => void agentsPreference.set([]) })],

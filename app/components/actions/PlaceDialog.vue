@@ -18,8 +18,6 @@ const open = computed({
 
 const answer = (place: RunPlace | null) => request.value?.answer(place)
 
-const COPY_NOTES = { newest: 'newest commit', 'in use': 'in use, may be older' }
-
 const description = computed(() => {
   if (!shown.value) return ''
   const { pr, worktrees } = shown.value
@@ -28,7 +26,7 @@ const description = computed(() => {
     : `The folder #${pr.number} is checked out in misses pushed commits.`
 })
 
-function choicesOf({ pr, worktrees, copy }: PlaceRequest): Choice[] {
+function choicesOf({ pr, worktrees, copyWillDo }: PlaceRequest): Choice[] {
   const folders = worktrees.map(worktree => ({
     key: worktree.path,
     label: folderName(worktree.path),
@@ -36,13 +34,12 @@ function choicesOf({ pr, worktrees, copy }: PlaceRequest): Choice[] {
     note: versionNote(worktreeSync(worktree, pr)),
     pick: () => answer({ folder: worktree.path }),
   }))
-  if (!copy) return folders
+  if (!copyWillDo) return folders
 
   const ownCopy = {
     key: 'copy',
     label: 'rvu’s own copy',
     icon: 'i-lucide-folder-git-2',
-    note: COPY_NOTES[copy],
     pick: () => answer({ folder: null }),
   }
   return [...folders, ownCopy]

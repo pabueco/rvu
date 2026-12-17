@@ -1,7 +1,9 @@
 import type { StartOptions } from '@core/actions/run'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { commandAction, fileChange, promptAction } from '@core/testing/builders'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import type ReportComponent from '~/components/agent/Report.vue'
 import { address, CHECKOUT, claude, openCommentedApp } from './harness/commentedPr'
 import type { App } from './harness/driver'
 import type { World } from './harness/world'
@@ -77,7 +79,7 @@ describe('where a run happens', () => {
     expect(app.placeQuestion()).toEqual({
       title: 'Where should Review run?',
       folders: [BRANCH_FOLDER, TEMP_FOLDER],
-      copy: 'newest',
+      copyWillDo: true,
     })
     expect(inBackground(world)).toEqual([])
 
@@ -90,7 +92,7 @@ describe('where a run happens', () => {
     const { app, world } = await openApp([ON_BRANCH, DETACHED])
 
     await start(app, 'test')
-    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER, TEMP_FOLDER], copy: null })
+    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER, TEMP_FOLDER], copyWillDo: false })
     await app.answerPlace({ folder: TEMP_FOLDER })
     await start(app, 'address')
     await app.answerPlace({ folder: BRANCH_FOLDER })
@@ -103,7 +105,7 @@ describe('where a run happens', () => {
     await push(app, world)
 
     await start(app, 'review')
-    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER], copy: 'newest' })
+    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER], copyWillDo: true })
     // Counting needs the commit that was pushed.
     expect(world.git.fetches).toContainEqual(['h2'])
 
@@ -146,7 +148,7 @@ describe('where a run happens', () => {
 })
 
 describe("rvu's copy while something still works there", () => {
-  it('stays at its commit, which the dialog and the start message say', async () => {
+  it('stays at its commit, which the report says', async () => {
     const { app, world } = await openApp([])
     await start(app, 'review')
     await push(app, world)
@@ -154,17 +156,13 @@ describe("rvu's copy while something still works there", () => {
     await start(app, 'review')
 
     expect(world.runs.startedPiped[1]!.env.RVU_HEAD_SHA).toBe('h1')
-    expect(world.toasts.map(({ title, description }) => ({ title, description }))).toEqual([
-      { title: 'Started Review', description: undefined },
-      {
-        title: 'Started Review',
-        description: 'It reads an older version of the PR, as another agent still works in rvu’s copy.',
-      },
-    ])
-
-    world.git.setWorktrees(CHECKOUT, [ON_MAIN, ON_BRANCH])
-    await start(app, 'review')
-    expect(app.placeQuestion()).toMatchObject({ copy: 'in use' })
+    void world.agents.call(world.runs.startedPiped[1]!.runId, 'report', { title: 'Review', introduction: 'Fine.' })
+    await app.settle()
+    expect(app.reports(1)[0]!.code).toMatchObject({ head: 'h1' })
+    const module = (await import('~/components/agent/Report.vue')) as { default: typeof ReportComponent }
+    const shown = mount(module.default, { props: { report: app.reports(1)[0]! }, shallow: true })
+    expect(shown.text()).toContain('Read at h1 · the PR has newer commits')
+    shown.unmount()
   })
 })
 
@@ -187,7 +185,7 @@ describe('where a question is answered', () => {
     expect(app.placeQuestion()).toEqual({
       title: 'Where should the agent read #1?',
       folders: [BRANCH_FOLDER, TEMP_FOLDER],
-      copy: 'newest',
+      copyWillDo: true,
     })
     await app.answerPlace({ folder: BRANCH_FOLDER })
     await answer(app, 0)

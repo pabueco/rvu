@@ -19,18 +19,15 @@ const onBranch: LocalWorktree = {
 const behind: LocalWorktree = { ...onBranch, head: 'older', counts: { ahead: 0, behind: 2 } }
 const detached: LocalWorktree = { ...onBranch, path: '/Users/sam/code/web-temp', branch: null }
 
-const asks = (question: Pick<PlaceRequest, 'worktrees' | 'copy'>) => [
+const asks = (question: Pick<PlaceRequest, 'worktrees' | 'copyWillDo'>) => [
   withWorkspace({
     setup: () => void useAppDialogs().askPlace({ title: 'Where should Review run?', pr, ...question }),
   }),
 ]
 
-export const FolderIsBehind = meta.story({ decorators: asks({ worktrees: [behind], copy: 'newest' }) })
+export const FolderIsBehind = meta.story({ decorators: asks({ worktrees: [behind], copyWillDo: true }) })
 
-export const SeveralFolders = meta.story({ decorators: asks({ worktrees: [behind, detached], copy: 'newest' }) })
-
-/** An agent still works in rvu's copy, so it stays at the commit it has. */
-export const CopyInUse = meta.story({ decorators: asks({ worktrees: [behind], copy: 'in use' }) })
+export const SeveralFolders = meta.story({ decorators: asks({ worktrees: [behind, detached], copyWillDo: true }) })
 
 /** A prompt in a terminal may change code, so rvu's copy won't do. */
-export const NeedsACheckout = meta.story({ decorators: asks({ worktrees: [behind, detached], copy: null }) })
+export const NeedsACheckout = meta.story({ decorators: asks({ worktrees: [behind, detached], copyWillDo: false }) })

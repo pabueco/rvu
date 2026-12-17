@@ -6,6 +6,7 @@ import { renderLocally } from '~/lib/localMarkdown'
 /** What a report says as a whole, above its items in the list, and going on with the session or the run behind it. */
 const props = defineProps<{ report: Report }>()
 
+const { snapshots } = useWorkspace()
 const { reportSession } = useSessionActions()
 const { runs } = useActionRuns()
 const { runAgain, canRunAgain } = usePrActions()
@@ -16,12 +17,15 @@ const attempt = useAttempt()
 const introductionHtml = computed(() => renderLocally(props.report.introduction))
 const reporter = computed(() => reporterName(props.report))
 
-/** A snapshot's commit names nothing the user knows. */
 const readAt = computed(() => {
-  const { code, folder } = props.report
+  const { code, folder, prKey } = props.report
   if (!code) return null
+  // A snapshot's commit names nothing the user knows.
+  if (code.snapshot && !isOwnCopy(folder)) return 'Read in your checkout'
 
-  return code.snapshot && !isOwnCopy(folder) ? 'Read in your checkout' : `Read at ${shortSha(code.head)}`
+  const newest = snapshots.value.get(prKey)?.pr.headOid
+  const isOutdated = !code.snapshot && newest !== undefined && code.head !== newest
+  return `Read at ${shortSha(code.head)}${isOutdated ? ' · the PR has newer commits' : ''}`
 })
 
 /** Its run, until that's trimmed. */

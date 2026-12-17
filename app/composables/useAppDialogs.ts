@@ -44,8 +44,8 @@ export interface PlaceRequest {
   pr: PullRequest
   /** The folders the PR is checked out in. */
   worktrees: LocalWorktree[]
-  /** Whether rvu's own copy will be at the newest commit. It may not while an agent works there. Null if it won't do. */
-  copy: 'newest' | 'in use' | null
+  /** Whether it can run in rvu's own copy too. */
+  copyWillDo: boolean
   /** Null when the viewer closes it. */
   answer: (place: RunPlace | null) => void
 }

@@ -30,6 +30,7 @@ import {
 } from '@core/agents/conversation'
 import { unknownTool, type ToolCall, type ToolReply } from '@core/agents/mcp'
 import { followUpPrompt, questionPrompt, subjectText, type SubjectContext } from '@core/agents/prompt'
+import type { CodeVersion } from '@core/agents/references'
 import type { Report } from '@core/agents/reports'
 import { READING_TOOLS } from '@core/agents/reportTools'
 import { subjectLabel, subjectPlace } from '@core/agents/subject'
@@ -37,8 +38,8 @@ import { forkEnv } from '@core/agents/variables'
 import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
+import { cleanUpCopies, inAgentFolder, needsCheckout, type AgentFolder } from './agentFolders'
 import { answerReading } from './reportCalls'
-import { needsCheckout, useAgentRuns, type FolderSetup } from './useAgentRuns'
 import type { RunPlace } from './useAppDialogs'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
@@ -48,6 +49,7 @@ import { useRunPlace } from './useRunPlace'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
+import { historyOf } from './workspace/history'
 import { startProcess, stopProcess } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
@@ -64,7 +66,6 @@ const NO_AGENT = 'Add an agent in Settings › Agents to ask questions'
 const SESSION_OPEN = 'This session is open in the terminal. Go on there, or quit it first.'
 
 const { agents, defaultAgentId, checkouts, notificationSettings } = usePreferences()
-const runs = useAgentRuns()
 // Shared and cheap to start, and `isWatched` below needs it before any caller exists.
 const windowFocused = useWindowFocus()
 
@@ -214,6 +215,13 @@ async function choosePlaceFor({ turns }: Conversation, pr: PullRequest): Promise
   return useRunPlace().choosePlace(pr, `Where should the agent read #${pr.number}?`, { copyWillDo: true })
 }
 
+/** rvu's copy takes the place of a folder that's gone. */
+async function placeOfSession(folder: string, pr: PullRequest): Promise<RunPlace> {
+  const { refresh, isGone } = useWorktrees()
+  await refresh(pr.repo)
+  return { folder: isGone(folder, pr.repo) ? null : folder }
+}
+
 async function startRun(conversation: Conversation, turn: Turn) {
   // Known before anything is awaited, as the report can be deleted meanwhile.
   const report = reportAskedAbout(conversation)
@@ -226,22 +234,22 @@ async function startRun(conversation: Conversation, turn: Turn) {
   const origin = report && sessionOfReport(report)
   // A chat about an item stays where its session is, wherever the PR is by now.
   const session = conversation.subject.kind === 'item' ? usableSession(conversation, turn.id, agent, origin) : null
-  const place = session ?? (await choosePlaceFor(conversation, pr))
+  const place = session ? await placeOfSession(session.folder, pr) : await choosePlaceFor(conversation, pr)
   if (!place) {
     await changeTurn(conversation.id, turn.id, queued => endTurn(queued, { exitCode: null, stopped: true }))
     return
   }
 
-  await runs.startRun(pr, place.folder, async (setup, letGo) => {
-    const here = { folder: setup.folder, newSessionId: crypto.randomUUID() }
+  await inAgentFolder(pr, place.folder, async at => {
+    const { folder, code } = at
+    const here = { folder, newSessionId: crypto.randomUUID() }
     const plan = planRun(conversation, turn.id, agent, here, origin)
     // Run twice at once, a session fails or splits in two, depending on the agent. Forking one that's open is fine.
     if (plan.kind === 'continue' && (await isOpenInTerminal(plan.sessionId))) throw new Error(SESSION_OPEN)
-    const prompt = await promptFor(conversation, turn.question, plan, setup)
+    const prompt = await promptFor(conversation, turn.question, plan, pr, at)
 
     // From here on nothing is awaited until the process is known, so one that's stopped or deleted can't be missed.
     const runId = crypto.randomUUID()
-    const { folder, code } = setup
     const isStarted = markStarted(conversation.id, turn.id, {
       agentId: agent.id,
       runId,
@@ -251,7 +259,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
       head: code.head,
       at: nowIso(),
     })
-    if (!isStarted) return false
+    if (!isStarted) return
 
     await startProcess({
       runId,
@@ -269,12 +277,11 @@ async function startRun(conversation: Conversation, turn: Turn) {
           await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
         },
         onEnd: async ({ exitCode }, stopped) => {
-          letGo()
+          if (useWorktrees().isOwnCopy(folder)) cleanUpCopies()
           await finishTurn(conversation.id, turn.id, { exitCode, stopped })
         },
       },
     })
-    return true
   })
 }
 
@@ -290,12 +297,12 @@ function markStarted(conversationId: string, turnId: string, run: TurnRun): bool
 
 /** A continued session already has the rules. */
 async function promptFor(
-  { subject, prKey }: Conversation,
+  { subject }: Conversation,
   question: string,
   plan: RunPlan,
-  setup: FolderSetup,
+  pr: PullRequest,
+  { code, inCopy, description }: AgentFolder,
 ): Promise<string> {
-  const { pr, code, inCopy, description } = setup
   if (plan.kind === 'continue') return followUpPrompt({ question, code })
 
   return questionPrompt({
@@ -303,37 +310,37 @@ async function promptFor(
     description,
     code,
     inCopy,
-    subject: subjectText(subject, await contextOf(prKey, subject, setup)),
+    subject: subjectText(subject, await contextOf(subject, pr, code)),
     question,
     earlier: plan.earlier,
     forked: plan.kind === 'fork',
   })
 }
 
-async function contextOf(prKey: string, subject: QuestionSubject, setup: FolderSetup): Promise<SubjectContext> {
+async function contextOf(subject: QuestionSubject, pr: PullRequest, code: CodeVersion): Promise<SubjectContext> {
   const nothing: SubjectContext = { thread: null, lines: null, item: null }
 
   switch (subject.kind) {
     case 'thread':
       return { ...nothing, thread: useWorkspace().findThread(subject.threadKey) }
     case 'lines':
-      return { ...nothing, lines: await linesOf(subject.anchor, setup) }
+      return { ...nothing, lines: await linesOf(subject.anchor, pr, code) }
     case 'item':
-      return { ...nothing, item: await itemTextOf(prKey, subject.itemKey, setup) }
+      return { ...nothing, item: await itemTextOf(subject.itemKey, pr) }
   }
 }
 
 /** The item as the prompt gives it, with its code as its agent read it, which the folder may not hold any more. */
-async function itemTextOf(prKey: string, itemKey: string, { pr }: FolderSetup): Promise<string | null> {
+async function itemTextOf(itemKey: string, pr: PullRequest): Promise<string | null> {
   const { itemOf, textForAgent } = useReports()
-  const item = itemOf(prKey, itemKey)
+  const item = itemOf(pr.key, itemKey)
   return item && textForAgent(item, pr)
 }
 
-async function linesOf({ path, place }: NewCommentAnchor, setup: FolderSetup): Promise<string | null> {
+async function linesOf({ path, place }: NewCommentAnchor, pr: PullRequest, code: CodeVersion): Promise<string | null> {
   if (place.subject !== 'lines') return null
 
-  const text = await runs.fileAt(setup, path, place.side === 'old' ? 'base' : 'head')
+  const text = await historyOf(pr.repo).fileText(place.side === 'old' ? code.base : code.head, path)
   if (text === null) return null
 
   return text

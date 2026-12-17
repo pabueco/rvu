@@ -37,8 +37,8 @@ import { errorText } from '~/lib/errorText'
 import { onRunState, runsList, runsPrune, type RunEnded, type RunStateCode } from '~/platform/runs'
 import { nowIso } from '~/lib/time'
 import { actionsPreference, runPanelOpenPreference } from './preferences/settings'
+import { cleanUpCopies, codeIn, watchClosedPrs } from './agentFolders'
 import { answerReporting } from './reportCalls'
-import { useAgentRuns } from './useAgentRuns'
 import { useAttempt } from './useAttempt'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
@@ -135,9 +135,7 @@ async function codeOf({ code, folder, prKey }: ActionRun): Promise<CodeVersion |
   const readIn = isThere ? folder : ((await checkedOutIn(pr)) ?? folder)
   if (!readIn) return null
 
-  return useAgentRuns()
-    .codeIn(pr, readIn)
-    .catch(() => null)
+  return codeIn(pr, readIn).catch(() => null)
 }
 
 /**
@@ -340,7 +338,7 @@ async function recordEnd(run: ActionRun, exit: RunEnded, stopped: boolean) {
       : runNotification(ended, reportOf(ended), prNumberOf(run.prKey), notificationSettings.value.runs)
   if (notification) notify(notification)
 
-  if (useWorktrees().isOwnCopy(run.folder)) useAgentRuns().cleanUpWorktrees()
+  if (useWorktrees().isOwnCopy(run.folder)) cleanUpCopies()
   // Actions often add worktrees, or commit in them.
   void useWorktrees().refresh(repoOfPrKey(run.prKey))
 }
@@ -385,6 +383,7 @@ async function load() {
   apply(reconciled)
   adoptStates(live)
   for (const { id } of reconciled) await forgetProcess(id)
+  watchClosedPrs()
 
   await save([...reconciled, ...stale.map(run => ({ ...run, dismissed: true }))])
 
@@ -470,8 +469,6 @@ export interface LaunchOptions {
   prompt: string | null
 }
 
-const OLDER_VERSION = 'It reads an older version of the PR, as another agent still works in rvu’s copy.'
-
 let initialized = false
 
 function init() {
@@ -489,16 +486,10 @@ export function useActionRuns() {
   const toast = useToast()
   const attempt = useAttempt()
 
-  /** rvu's copy stays at the commit it has while something works there, which may not be the PR's newest. */
-  function readsOlderVersion({ code, folder, prKey }: ActionRun): boolean {
-    const newest = useWorkspace().snapshots.value.get(prKey)?.pr.headOid
-    return code !== null && useWorktrees().isOwnCopy(folder) && code.head !== newest
-  }
-
   /**
    * Selects it, unless that would take the viewer away from a program they're typing
    * into. A terminal run opens the panel and takes the keyboard. A background one
-   * stays out of the way, with a toast if its panel is closed or it reads an older version.
+   * stays out of the way, with a toast if its panel is closed.
    */
   function reveal(run: ActionRun) {
     const selected = findRun(selectedRunId.value)
@@ -509,13 +500,11 @@ export function useActionRuns() {
       return
     }
     if (!busy) selectIfOnScreen(run)
-    const isOlder = readsOlderVersion(run)
-    if (isOlder || (!panelOpenFor(run.prKey) && !inActionsFolder.value)) {
+    if (!panelOpenFor(run.prKey) && !inActionsFolder.value) {
       // The viewer may have gone elsewhere by the time they click.
       const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
       toast.add({
         title: `Started ${run.actionName}`,
-        description: isOlder ? OLDER_VERSION : undefined,
         actions: [{ label: 'Show', onClick: show }],
       })
     }

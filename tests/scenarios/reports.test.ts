@@ -663,6 +663,33 @@ describe('a prompt in the background', () => {
     expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h2', 'h2'])
   })
 
+  it('a push between two starts leaves the first one the code it was prepared with', async () => {
+    const { app, world } = await openReview()
+    const spawned = world.runs.holdStart()
+    const first = app.runAction('review', 1)
+    await app.settle()
+    await push(app, 'h2')
+
+    const second = app.runAction('explain', 1)
+    await app.settle()
+    spawned()
+    await Promise.all([first, second])
+
+    expect(moves(world)).toEqual([true, false])
+    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h1'])
+  })
+
+  it("in a folder that can't be read says why, and never reads rvu's copy instead", async () => {
+    const { app, world } = await openReview({ mine: true })
+    vi.spyOn(world.agents, 'snapshot').mockRejectedValueOnce(new Error('index.lock exists'))
+
+    await app.runAction('review', 1)
+
+    expect(world.toasts.map(({ title }) => title)).toEqual(['Couldn’t start Review: index.lock exists'])
+    expect(world.runs.startedPiped).toEqual([])
+    expect(world.agents.prepared).toEqual([])
+  })
+
   describe('while it gets ready', () => {
     const Slot = defineComponent(
       (_, { slots }) =>

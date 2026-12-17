@@ -42,7 +42,7 @@ import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
-import type { PlaceRequest, RunPlace } from '~/composables/useAppDialogs'
+import type { RunPlace } from '~/composables/useAppDialogs'
 import type { DocumentContent } from '~/composables/useDocuments'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type ItemComponent from '~/components/agent/Item.vue'
@@ -562,7 +562,7 @@ export interface App {
   /** Answers it: its confirm button, or closing the dialog. */
   answerConfirm(yes: boolean): Promise<void>
   /** The dialog that asks where a run should happen, or null when none is up. */
-  placeQuestion(): { title: string; folders: string[]; copy: PlaceRequest['copy'] } | null
+  placeQuestion(): { title: string; folders: string[]; copyWillDo: boolean } | null
   /** Picks a place there, where a null folder is rvu's own copy. Null closes the dialog. */
   answerPlace(place: RunPlace | null): Promise<void>
   // Worktrees
@@ -1917,7 +1917,13 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     placeQuestion() {
       const request = dialogs.placeRequest.value
-      return request && { title: request.title, folders: request.worktrees.map(({ path }) => path), copy: request.copy }
+      return (
+        request && {
+          title: request.title,
+          folders: request.worktrees.map(({ path }) => path),
+          copyWillDo: request.copyWillDo,
+        }
+      )
     },
     async answerPlace(place) {
       const request = dialogs.placeRequest.value

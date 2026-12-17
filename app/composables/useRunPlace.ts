@@ -1,6 +1,5 @@
 import type { PullRequest } from '@core/domain/types'
 import { hasAllPushed, type LocalWorktree, type Worktree } from '@core/domain/worktrees'
-import { useAgentRuns } from './useAgentRuns'
 import { useAppDialogs, type RunPlace } from './useAppDialogs'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
@@ -8,7 +7,6 @@ import { historyOf } from './workspace/history'
 /** Which folder a run works in, which the viewer is only asked when it isn't clear. */
 export function useRunPlace() {
   const { worktreesWith, withStatus } = useWorktrees()
-  const { isCopyInUse } = useAgentRuns()
   const { askPlace } = useAppDialogs()
 
   /** How worktrees stand against the PR's head, which may have to be fetched to count the commits to it. */
@@ -40,8 +38,7 @@ export function useRunPlace() {
     const worktrees = await standing(found, pr)
     if (isOnly && worktrees.every(worktree => hasAllPushed(worktree, pr))) return { folder: first.path }
 
-    const copyState = (await isCopyInUse(pr.key)) ? 'in use' : 'newest'
-    return askPlace({ title, pr, worktrees, copy: copyWillDo ? copyState : null })
+    return askPlace({ title, pr, worktrees, copyWillDo })
   }
 
   return { choosePlace }

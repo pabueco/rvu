@@ -20,9 +20,9 @@ import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
 import { DEFAULT_ACTIONS } from '~/lib/actionPresets'
 import { errorText } from '~/lib/errorText'
+import { inAgentFolder, type AgentFolder } from './agentFolders'
 import { actionsPreference, defaultActionsAddedPreference } from './preferences/settings'
 import { useActionRuns, type LaunchOptions } from './useActionRuns'
-import { useAgentRuns, type FolderSetup } from './useAgentRuns'
 import { useAppDialogs, type CheckoutRequest } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
@@ -90,16 +90,16 @@ const actionOfRun = (run: ActionRun): CommandAction => ({
 function inputFor(
   action: Action,
   given: { pr: PullRequest; note: string; items: readonly PickedText[] },
-  setup: FolderSetup | null,
+  at: AgentFolder | null,
 ): Pick<LaunchOptions, 'env' | 'prompt'> {
   if (action.does === 'command') {
     return { env: { RVU_ITEMS: itemsText(given.items), RVU_NOTE: given.note }, prompt: null }
   }
 
   const task = { ...given, prompt: action.prompt }
-  if (!setup) return { env: { RVU_PROMPT: promptText(task) }, prompt: null }
+  if (!at) return { env: { RVU_PROMPT: promptText(task) }, prompt: null }
 
-  const { description, code, inCopy } = setup
+  const { description, code, inCopy } = at
   return { env: {}, prompt: backgroundPromptText({ ...task, description, code, inCopy }) }
 }
 
@@ -130,7 +130,6 @@ export function usePrActions() {
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
   const { itemOf, itemsOf, reportsOf, textForAgent } = useReports()
   const { runs, states, launch, showGoing } = useActionRuns()
-  const { withSetup } = useAgentRuns()
   const { gitPath } = useWorktrees()
   const { choosePlace } = useRunPlace()
   const { checkoutRequest, confirm } = useAppDialogs()
@@ -185,7 +184,7 @@ export function usePrActions() {
   /** The run in that folder, and what it's started with, once the items are read. */
   async function prepare(
     folder: string,
-    setup: FolderSetup | null,
+    at: AgentFolder | null,
     action: Action,
     program: Extract<Program, { ok: true }>,
     pr: PullRequest,
@@ -208,10 +207,10 @@ export function usePrActions() {
       agent: agent && { id: agent.id, name: agent.name, sessionId: knowsSession ? sessionId : null },
       note,
       items: found.map(item => item.ref),
-      code: setup && setup.code,
+      code: at && at.code,
     }
 
-    return { run, options: { sessionId, ...inputFor(action, { pr, note, items: found }, setup) } }
+    return { run, options: { sessionId, ...inputFor(action, { pr, note, items: found }, at) } }
   }
 
   const refuse = (title: string) => toast.add({ title, color: 'error' })
@@ -251,8 +250,8 @@ export function usePrActions() {
       return null
     }
 
-    const launchIn = async (folder: string, setup: FolderSetup | null): Promise<string | null> => {
-      const prepared = await prepare(folder, setup, action, program, pr, given)
+    const launchIn = async (folder: string, at: AgentFolder | null): Promise<string | null> => {
+      const prepared = await prepare(folder, at, action, program, pr, given)
 
       donePreparing(key)
       // Started directly, it has nothing left to wait for.
@@ -268,7 +267,7 @@ export function usePrActions() {
 
       const place = await choosePlace(pr, `Where should ${action.name} run?`, { copyWillDo: inBackground })
       if (!place) return null
-      if (inBackground) return withSetup(pr, place.folder, setup => launchIn(setup.folder, setup))
+      if (inBackground) return inAgentFolder(pr, place.folder, at => launchIn(at.folder, at))
 
       const folder = place.folder ?? (action.checksOutPr ? checkout : null)
       if (folder) return launchIn(folder, null)
