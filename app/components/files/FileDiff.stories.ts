@@ -4,6 +4,7 @@ import {
   API,
   agents,
   exportMerge,
+  itemChat,
   items,
   fileTexts,
   parentPushMissing,
@@ -133,6 +134,21 @@ const withItems = (comments: 'inline' | 'beside') => [
 
 export const ItemsBetweenLines = meta.story({ decorators: withItems('inline') })
 export const ItemsBeside = meta.story({ decorators: withItems('beside') })
+
+/** The chat about the item on lines 16–19, as the Agent tab has it, open beside the file. */
+export const AskingAboutAnItem = meta.story({
+  decorators: [
+    withWorkspace({
+      history: questionsHistory,
+      questions: [itemChat],
+      setup: () => {
+        void agentsPreference.set(agents)
+        useAgentQuestions().openPanel({ kind: 'item', prKey: prs.rateLimit.key, itemKey: items.cutOff.key })
+      },
+    }),
+    ...withItems('inline'),
+  ],
+})
 
 /** The PR sam reviewed on s1, which jonas pushed to since, on its Files tab with `path` picked. */
 const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, path: string) => [

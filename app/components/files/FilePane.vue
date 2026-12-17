@@ -91,19 +91,26 @@ const prKeys = computed(() => {
   return subject.kind === 'pr' ? [subject.key] : subject.stack.members.map(member => member.pr.key)
 })
 
-/** The agent's panel, when it's about lines of this file or a thread on it. */
+/** The agent's panel, when it's about lines of this file, or a thread or an item on it. */
 const agentPanel = computed(() => {
   const open = panel.value
   if (!open || !prKeys.value.includes(open.prKey)) return null
 
-  return pathOf(open) === file.value.path ? open : null
+  return pathsOf(open).includes(file.value.path) ? open : null
 })
 
-function pathOf(open: AgentPanel): string | null {
-  if (open.kind === 'thread') return findThread(open.threadKey)?.thread.path ?? null
-
-  const subject = panelConversation(open)?.subject
-  return subject?.kind === 'lines' ? subject.anchor.path : null
+/** The files it shows beside. An item can have a card in more than one. */
+function pathsOf(open: AgentPanel): (string | null | undefined)[] {
+  switch (open.kind) {
+    case 'thread':
+      return [findThread(open.threadKey)?.thread.path]
+    case 'lines': {
+      const subject = panelConversation(open)?.subject
+      return subject?.kind === 'lines' ? [subject.anchor.path] : []
+    }
+    case 'item':
+      return files.itemPaths(open.prKey, open.itemKey)
+  }
 }
 
 const scroller = ref<HTMLElement | null>(null)

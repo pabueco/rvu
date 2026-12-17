@@ -49,9 +49,11 @@ import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { services, whenReady } from './workspace/services'
 
-/** What the side panel beside a thread or some lines is about. */
+/** What the side panel is about: the thread, the lines or the item it's beside. */
 export type AgentPanel =
-  { kind: 'thread'; prKey: string; threadKey: string } | { kind: 'lines'; prKey: string; conversationId: string }
+  | { kind: 'thread'; prKey: string; threadKey: string }
+  | { kind: 'lines'; prKey: string; conversationId: string }
+  | { kind: 'item'; prKey: string; itemKey: string }
 
 /** Why Ask agent can't be used, and what fixes it. */
 export type AskBlocker = { message: string; fix: 'checkout' | 'agents' }
@@ -116,9 +118,16 @@ const changeTurn = (id: string, turnId: string, edit: (turn: Turn) => Turn) =>
 
 const turnOf = (id: string, turnId: string) => find(id)?.turns.find(turn => turn.id === turnId) ?? null
 
-/** The question a panel shows, or null before a thread's first message. */
+/** The question a panel shows, or null before a thread's or an item's first message. */
 function panelConversation(open: AgentPanel): Conversation | null {
-  return open.kind === 'thread' ? conversationOfThread(open.threadKey) : find(open.conversationId)
+  switch (open.kind) {
+    case 'thread':
+      return conversationOfThread(open.threadKey)
+    case 'lines':
+      return find(open.conversationId)
+    case 'item':
+      return chatOf(open.prKey, open.itemKey)
+  }
 }
 
 /** In front of the viewer, so its news is no news to them. */

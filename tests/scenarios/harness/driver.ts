@@ -377,10 +377,10 @@ export interface App {
   /** What the agent's side panel shows, or null when it's closed. */
   agentPanel(): AgentPanel | null
   /**
-   * Opens the agent's panel beside the thread, mounted as the thread's pane mounts it. Unmounting it
-   * is what that pane does once another thread shows, as the panel shows only beside its own.
+   * Opens the agent's panel on a thread or an item, mounted as the pane beside it mounts it. Unmounting it
+   * is what that pane does once something else shows, as the panel shows only beside its own.
    */
-  openAgentPanel(threadKey: string): Promise<VueWrapper>
+  openAgentPanel(about: { threadKey: string } | { number: number; itemKey: string }): Promise<VueWrapper>
   /**
    * Mounts what the Agent tab's detail pane shows for the selection: the report, the item or the question. Null
    * when nothing is selected. Unmounting it is the pane going away.
@@ -1546,13 +1546,20 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       return open.conversationId
     },
     agentPanel: () => agentQuestions.panel.value,
-    async openAgentPanel(threadKey) {
-      const open: AgentPanel = { kind: 'thread', prKey: threadOf(threadKey).pr.key, threadKey }
+    async openAgentPanel(about) {
+      const open: AgentPanel =
+        'itemKey' in about
+          ? { kind: 'item', prKey: snapshotOf(about.number).pr.key, itemKey: about.itemKey }
+          : { kind: 'thread', prKey: threadOf(about.threadKey).pr.key, threadKey: about.threadKey }
       agentQuestions.openPanel(open)
       // From this boot's module graph, so it counts in this boot's questions.
       const sidePanel = (await import('~/components/agent/SidePanel.vue')) as { default: typeof SidePanelComponent }
-      // Only whether it's on screen counts here. What it draws is the stories' job.
-      const panel = mount(sidePanel.default, { props: { panel: open }, shallow: true })
+      // Shallow with its slots: what it's about and its buttons count here. How it looks is the stories' job.
+      const panel = mount(sidePanel.default, {
+        props: { panel: open },
+        shallow: true,
+        global: { renderStubDefaultSlot: true },
+      })
       await settle()
       return panel
     },

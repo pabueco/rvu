@@ -13,6 +13,7 @@ const emit = defineEmits<{ toggle: [] }>()
 const { snapshots } = useWorkspace()
 const { reportOf } = useReports()
 const { copyForAgent } = useItemActions()
+const { openPanel } = useAgentQuestions()
 const attempt = useAttempt()
 const now = useNow(60_000)
 
@@ -35,6 +36,8 @@ const referencesLabel = computed(() => {
   const { length } = props.item.references
   return length > 1 ? plural(length, 'reference') : null
 })
+
+const askAgent = () => openPanel({ kind: 'item', prKey: props.item.prKey, itemKey: props.item.key })
 
 const menu = [
   [
@@ -135,6 +138,7 @@ const menu = [
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <AgentCommentButton :item="item" />
+        <UButton label="Ask agent" :icon="AGENT_ICON" size="sm" variant="soft" color="neutral" @click="askAgent" />
       </div>
     </footer>
   </CommentCard>

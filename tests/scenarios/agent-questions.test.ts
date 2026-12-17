@@ -6,7 +6,7 @@ import type { PullRequest } from '@core/domain/types'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { anna, codeThread, comment, fileChange, me, pr, promptAction, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, type DefineComponent } from 'vue'
 import { describe, expect, it } from 'vitest'
 import type ReferencesComponent from '~/components/agent/References.vue'
 import type SnippetComponent from '~/components/agent/Snippet.vue'
@@ -440,6 +440,33 @@ describe('asking about an item', () => {
     await app.passTime(FOCUSED_INTERVAL_MS)
   }
 
+  it('the panel of an item asks in the chat the Agent tab shows', async () => {
+    const { app, world } = await openReported()
+    const panel = await app.openAgentPanel({ number: 2, itemKey: 'i1' })
+    const chat = panel.getComponent<typeof ConversationComponent>({ name: 'AgentConversation' })
+    expect(chat.props()).toMatchObject({ conversation: null, subject: { kind: 'item', itemKey: 'i1' } })
+    expect(panel.text()).toContain('The answer is wrong')
+
+    const id = await app.askAgent(2, about, 'Is that so?')
+
+    expect(chat.props('conversation')).toMatchObject({ id, turns: [{ question: 'Is that so?' }] })
+    expect(world.agents.started[0]!.command).toBe(reporter.forkCommand)
+    panel.unmount()
+  })
+
+  it('"Open on the Agent tab" opens the item, also before anything was asked', async () => {
+    const { app } = await openReported()
+    await app.openFiles(2)
+    const panel = await app.openAgentPanel({ number: 2, itemKey: 'i1' })
+
+    panel.getComponent<DefineComponent>('[aria-label="Open on the Agent tab"]').vm.$emit('click')
+    await app.settle()
+
+    expect(app.prTab()).toBe('agent')
+    expect(app.agentSelection()).toBe('i1')
+    panel.unmount()
+  })
+
   it("forks the session that reported it, in its folder, with the report's agent", async () => {
     const { app, world, runId, sessionId, folder } = await openReported()
     world.runs.end(runId, 0)
@@ -718,7 +745,7 @@ describe('what the viewer is looking at', () => {
     await app.focus(true)
     await app.openPr(1)
     await app.openThread(first.key)
-    const panel = await app.openAgentPanel(first.key)
+    const panel = await app.openAgentPanel({ threadKey: first.key })
 
     await answered(app, { threadKey: first.key })
 
@@ -732,7 +759,7 @@ describe('what the viewer is looking at', () => {
     await app.focus(true)
     await app.openPr(1)
     await app.openThread(first.key)
-    const panel = await app.openAgentPanel(first.key)
+    const panel = await app.openAgentPanel({ threadKey: first.key })
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
 
     await app.openThread(second.key)
