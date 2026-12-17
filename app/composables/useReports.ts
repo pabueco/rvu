@@ -92,11 +92,6 @@ const setNote = (item: Item, note: string) => changeItem(item, current => withNo
 const setDraft = (item: Item, draft: DraftRef) =>
   changeItem(item, current => withDraft(current, draft, item.answer, nowIso()))
 
-async function markRead({ prKey, key }: Report) {
-  const current = reportOf(prKey, key)
-  if (current) await saveReport({ ...current, readAt: nowIso() })
-}
-
 /** With its items. Out of memory first, so an agent still at work can't add to it meanwhile. */
 async function remove(report: Report) {
   const { prKey, key } = report
@@ -175,7 +170,6 @@ export function useReports() {
     answer,
     setNote,
     setDraft,
-    markRead,
     needsYouCount,
     remove,
     textForAgent,

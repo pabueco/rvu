@@ -6,7 +6,6 @@ import {
   changedReport,
   markDone,
   newItem,
-  newReport,
   reporterName,
   type Item,
   type Report,
@@ -68,7 +67,7 @@ async function startOrChangeReport(run: ActionRun, args: unknown, codeNow: CodeN
     const code = await codeNow()
     const { id: runId, prKey, actionName, agent, folder } = run
     const key = nextKeyOn(prKey, 'r')
-    await saveReport(newReport(report.fields, { prKey, key, code, runId, actionName, agent, folder, at: nowIso() }))
+    await saveReport({ ...report.fields, prKey, key, code, runId, actionName, agent, folder, at: nowIso() })
     return recorded(`Started ${key}. Add its items with report_item.`)
   }
 

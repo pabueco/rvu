@@ -64,7 +64,7 @@ export function newsAfter(had: boolean, before: RunState | undefined, now: RunSt
   return true
 }
 
-/** It ended unseen, or is among the runs with other news: a session's state, or an item that needs the viewer. */
+/** It ended unseen, or is among the running sessions with news. */
 export const hasNews = (run: ActionRun, news: ReadonlySet<string>): boolean => isUnread(run) || news.has(run.id)
 
 /**

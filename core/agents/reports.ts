@@ -20,7 +20,6 @@ export interface Report extends ReportFields {
   agent: RunAgent | null
   folder: string | null
   at: string
-  readAt: string | null
 }
 
 /** `note` is always the user's, also when an agent did what they agreed with. */
@@ -64,10 +63,6 @@ export function nextKey(prefix: 'r' | 'i', keys: readonly string[]): string {
   const numbers = keys.filter(key => key.startsWith(prefix)).map(key => Number(key.slice(1)))
 
   return `${prefix}${Math.max(0, ...numbers) + 1}`
-}
-
-export function newReport(fields: ReportFields, from: Omit<Report, keyof ReportFields | 'readAt'>): Report {
-  return { ...fields, ...from, readAt: null }
 }
 
 /** The code that references are at after a change: the old one, unless the change points at new lines. */
@@ -154,14 +149,4 @@ export function reportOfRun(runId: string, reports: readonly Report[], items: re
 /** The run that started it, and those that reported its items, as a session that went on has more than one. */
 export function runsOfReport(report: Report, items: readonly Item[]): ReadonlySet<string> {
   return new Set([report.runId, ...items.filter(item => isIn(item, report)).map(({ runId }) => runId)])
-}
-
-/** The runs whose items need the user and came after they last looked at the report. */
-export function runsWithNews(reports: readonly Report[], items: readonly Item[]): ReadonlySet<string> {
-  const cameSince = (item: Item) => {
-    const report = reportOf(item, reports)
-    return report !== null && (report.readAt === null || item.at > report.readAt)
-  }
-
-  return new Set(items.filter(item => awaitsYou(item) && cameSince(item)).map(({ runId }) => runId))
 }

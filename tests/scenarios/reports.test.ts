@@ -870,20 +870,15 @@ describe('a prompt in the background', () => {
 })
 
 describe('news', () => {
-  const needsYou = { ...anItem, needs_you: true }
-
-  /** A session in a terminal that started a report, with nobody looking. Time goes on before each item it adds. */
+  /** A session in a terminal that reported an item, with nobody looking. */
   async function openReporting() {
     const opened = await openApp()
     const { app } = opened
     await app.focus(false)
     const runId = await start(app)
     await report(app, runId, 'report', aReport)
-    const add = async (item: object) => {
-      await app.passTime(1000)
-      await report(app, runId, 'report_item', item)
-    }
-    return { ...opened, runId, add }
+    await report(app, runId, 'report_item', anItem)
+    return { ...opened, runId }
   }
 
   /** PR 1's Agent tab with report `r1`, without the run's terminal beside it. */
@@ -894,32 +889,9 @@ describe('news', () => {
     await app.selectOnAgentTab({ kind: 'report', key: 'r1' })
   }
 
-  it("an item that needs the user puts the dot on its run, while it's still going", async () => {
-    const { app, runId, add } = await openReporting()
-
-    await add(anItem)
-    expect(runOf(app, runId).unread).toBe(false)
-
-    await add(needsYou)
-    expect(runOf(app, runId)).toMatchObject({ status: 'running', unread: true })
-    expect(app.actionsRow()).toEqual({ busy: true, unread: true })
-  })
-
-  it('the dot stays when the session works on', async () => {
-    const { app, world, runId, add } = await openReporting()
-    await add(needsYou)
-
-    for (const state of ['working', 'blocked', 'working']) {
-      world.runs.report(runId, `state=${state}`)
-      await app.settle()
-    }
-
-    expect(runOf(app, runId)).toMatchObject({ status: 'running', unread: true })
-  })
-
   it('looking at the run clears it', async () => {
-    const { app, runId, add } = await openReporting()
-    await add(needsYou)
+    const { app, runId } = await openReporting()
+    await end(app, runId)
 
     // Without the window's focus, nobody looks.
     await app.openPr(1)
@@ -933,8 +905,7 @@ describe('news', () => {
   })
 
   it('and so does looking at the report', async () => {
-    const { app, world, runId, add } = await openReporting()
-    await add(needsYou)
+    const { app, world, runId } = await openReporting()
     await end(app, runId)
     await showReport(app)
     expect(runOf(app, runId)).toMatchObject({ status: 'succeeded', unread: true })
@@ -947,51 +918,43 @@ describe('news', () => {
     expect(runOf(await app.restart(), runId).unread).toBe(false)
   })
 
-  it('a report behind another tab or in the Actions folder isn’t looked at', async () => {
-    const { app, runId, add } = await openReporting()
+  it('a report behind another tab isn’t looked at', async () => {
+    const { app, runId } = await openReporting()
     await showReport(app)
     await app.focus(true)
 
     await app.showTab('conversation')
-    await add(needsYou)
+    await end(app, runId)
     expect(runOf(app, runId).unread).toBe(true)
 
     await app.showTab('agent')
     expect(runOf(app, runId).unread).toBe(false)
+  })
+
+  it('nor is one while the Actions folder shows another run', async () => {
+    const { app, runId } = await openReporting()
+    await showReport(app)
+    await app.focus(true)
 
     const other = await start(app, 'count')
     await app.select('actions')
     await app.stepRun('previous')
     expect(app.openRun()).toBe(other)
-    await add(needsYou)
+    await end(app, runId)
+
     expect(runOf(app, runId).unread).toBe(true)
   })
 
-  it('an item that comes while its report is on screen is no news', async () => {
-    const { app, runId, add } = await openReporting()
+  it('looking at a report leaves the dot of a session that needs you', async () => {
+    const { app, world, runId } = await openReporting()
+    world.runs.report(runId, 'state=blocked')
+    await app.settle()
+    expect(runOf(app, runId)).toMatchObject({ status: 'needs_you', unread: true })
+
     await showReport(app)
     await app.focus(true)
 
-    await add(needsYou)
-    expect(runOf(app, runId).unread).toBe(false)
-
-    // Nor is the next one, also with an item of the report selected.
-    await app.selectOnAgentTab({ kind: 'item', key: 'i1' })
-    await add(needsYou)
-    expect(runOf(app, runId).unread).toBe(false)
-  })
-
-  it("neither is one that comes while its run's terminal is", async () => {
-    const { app, runId, add } = await openReporting()
-    await app.openPr(1)
-    await app.focus(true)
-
-    await add(needsYou)
-    await add(needsYou)
-    expect(runOf(app, runId).unread).toBe(false)
-
-    await app.focus(false)
-    expect(runOf(app, runId).unread).toBe(false)
+    expect(runOf(app, runId)).toMatchObject({ status: 'needs_you', unread: true })
   })
 
   it('a run that ends while its report is on screen is read, and says nothing', async () => {
@@ -1006,8 +969,7 @@ describe('news', () => {
   })
 
   it("a run marked unread stays unread while it's on screen", async () => {
-    const { app, runId, add } = await openReporting()
-    await add(needsYou)
+    const { app, runId } = await openReporting()
     await end(app, runId)
     await app.openPr(1)
     await app.focus(true)
@@ -1024,37 +986,6 @@ describe('news', () => {
     expect(runOf(app, runId).unread).toBe(true)
   })
 
-  it("a continued session's item is news of its own run, and looking at that run reads the first one's report", async () => {
-    const { app } = await openApp({ agent: codex })
-    await app.focus(false)
-    const first = await start(app)
-    await report(app, first, 'report', aReport, inSession('thread-1'))
-    await end(app, first)
-    await app.markRunRead(first)
-    await app.passTime(1000)
-    await app.continueRun(first)
-    const continued = app.runs()[0]!.id
-    await report(app, continued, 'report_item', needsYou, inSession('thread-1'))
-    expect(runOf(app, continued).unread).toBe(true)
-    expect(runOf(app, first).unread).toBe(false)
-
-    await app.markRunRead(continued)
-
-    expect(runOf(app, continued).unread).toBe(false)
-    expect(app.reports(1)[0]!.readAt).not.toBeNull()
-  })
-
-  it('a run cut off by quitting stays in the panel while its item is news', async () => {
-    const { app, world, runId, add } = await openReporting()
-    await add(needsYou)
-    world.runs.quit()
-    await app.settle()
-
-    const again = await (await app.restart()).restart()
-
-    expect(runOf(again, runId)).toMatchObject({ status: 'interrupted', unread: true, dismissed: false })
-  })
-
   /** PR 1 with the panel open and the window focused, as the app comes back on the place it was left at. */
   async function comeBack(app: App) {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
@@ -1062,33 +993,16 @@ describe('news', () => {
   }
 
   it('a run on screen when the app opens again is read', async () => {
-    const { app, world, runId, add } = await openReporting()
+    const { app, runId } = await openReporting()
     await app.openPr(1)
     await app.openRunPanel()
-    await add(needsYou)
-    world.runs.quit()
-    await app.settle()
+    await end(app, runId)
     expect(runOf(app, runId).unread).toBe(true)
 
     const again = await comeBack(app)
 
     expect(again.runPanel().shown).toBe(runId)
     expect(runOf(again, runId).unread).toBe(false)
-  })
-
-  it('and so is an item that comes after the page reloaded with its run on screen', async () => {
-    const { app, runId, add } = await openReporting()
-    await app.openPr(1)
-    await app.openRunPanel()
-    await add(needsYou)
-
-    const again = await comeBack(app)
-    expect(again.runPanel().shown).toBe(runId)
-    expect(runOf(again, runId).unread).toBe(false)
-
-    await again.passTime(1000)
-    await report(again, runId, 'report_item', needsYou)
-    expect(runOf(again, runId)).toMatchObject({ status: 'running', unread: false })
   })
 
   it('a continued run that ends while a report it added to is on screen is read, also if it started another', async () => {

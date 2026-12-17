@@ -1,6 +1,6 @@
 import type { CommandAction, PromptAction } from '@core/actions/action'
 import { startRun, type ActionRun, type NewRun } from '@core/actions/run'
-import { newItem, newReport, type Item, type Report } from '@core/agents/reports'
+import { newItem, type Item, type Report } from '@core/agents/reports'
 import { newDraft, type Draft } from '@core/drafts/drafts'
 import type { FileChange } from '@core/domain/prFiles'
 import type { Actor, ConvEvent, PullRequest, PullSnapshot, ThreadRecord, Viewer } from '@core/domain/types'
@@ -179,22 +179,20 @@ export function onlyStack(snapshots: PullSnapshot[]): StackView {
   return stacks[0]!
 }
 
-/** Report `r1` of `o/r#1`, by run `run-1` in Claude Code's session `s1`, read at `b1..h1`, with nothing seen of it yet. */
+/** Report `r1` of `o/r#1`, by run `run-1` in Claude Code's session `s1`, read at `b1..h1`. */
 export function report(extra: Partial<Report> = {}): Report {
   return {
-    ...newReport(
-      { title: 'Review', introduction: 'Exports stream now.', references: [] },
-      {
-        prKey: 'o/r#1',
-        key: 'r1',
-        code: { base: 'b1', head: 'h1', snapshot: false },
-        runId: 'run-1',
-        actionName: 'Review',
-        agent: { id: 'a', name: 'Claude Code', sessionId: 's1' },
-        folder: '/w',
-        at: '2026-12-12T10:00:00Z',
-      },
-    ),
+    title: 'Review',
+    introduction: 'Exports stream now.',
+    references: [],
+    prKey: 'o/r#1',
+    key: 'r1',
+    code: { base: 'b1', head: 'h1', snapshot: false },
+    runId: 'run-1',
+    actionName: 'Review',
+    agent: { id: 'a', name: 'Claude Code', sessionId: 's1' },
+    folder: '/w',
+    at: '2026-12-12T10:00:00Z',
     ...extra,
   }
 }

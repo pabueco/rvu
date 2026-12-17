@@ -10,6 +10,9 @@ import { useWorkspace } from './useWorkspace'
 /** One for the whole app: what the Agent tab shows. Every PR has an `i1`, so it names the PR too. */
 export const agentSelection = shallowRef<{ prKey: string; entry: AgentSelection } | null>(null)
 
+/** The report the tab shows, also by one of its items. Null while the tab isn't on screen. `useAgentTab` sets it. */
+export const reportOnScreen = shallowRef<{ prKey: string; key: string } | null>(null)
+
 /**
  * An item's report opens with it. From then on it's open because the viewer looked into it, so it doesn't close over
  * the item once nothing in it awaits them any more.

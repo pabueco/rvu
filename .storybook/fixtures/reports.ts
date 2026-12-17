@@ -1,12 +1,4 @@
-import {
-  newItem,
-  newReport,
-  withDraft,
-  type Item,
-  type ItemFields,
-  type Report,
-  type ReportFields,
-} from '@core/agents/reports'
+import { newItem, withDraft, type Item, type ItemFields, type Report, type ReportFields } from '@core/agents/reports'
 import type { CodeVersion, ItemReference, Reference } from '@core/agents/references'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import { agents } from './agents'
@@ -31,17 +23,17 @@ const linesShown = (path: string, start: number, end: number): ItemReference => 
   showHere: true,
 })
 
-const reportBy = (key: string, actionName: string, minutes: number, fields: ReportFields): Report =>
-  newReport(fields, {
-    prKey,
-    key,
-    code,
-    runId: `run-${key}`,
-    actionName,
-    agent: { id: claude!.id, name: claude!.name, sessionId: `session-${key}` },
-    folder: '/Users/sam/Library/Application Support/rvu/worktrees/acme/api/112',
-    at: minutesAgo(minutes),
-  })
+const reportBy = (key: string, actionName: string, minutes: number, fields: ReportFields): Report => ({
+  ...fields,
+  prKey,
+  key,
+  code,
+  runId: `run-${key}`,
+  actionName,
+  agent: { id: claude!.id, name: claude!.name, sessionId: `session-${key}` },
+  folder: '/Users/sam/Library/Application Support/rvu/worktrees/acme/api/112',
+  at: minutesAgo(minutes),
+})
 
 const itemOf = (
   report: Report,

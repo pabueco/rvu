@@ -11,7 +11,6 @@ import {
   nextKey,
   reportOfRun,
   runsOfReport,
-  runsWithNews,
   toggleAnswer,
   withDraft,
   withNote,
@@ -194,27 +193,6 @@ describe('runsOfReport', () => {
     ]
 
     expect(runsOfReport(report(), items)).toEqual(new Set(['run-1', 'run-2']))
-  })
-})
-
-describe('runsWithNews', () => {
-  const readAt = '2026-12-12T11:00:00Z'
-  const since = { runId: 'run-2', at: '2026-12-12T11:30:00Z' }
-
-  it("names the run of an item that came since the user looked, not the report's", () => {
-    expect(runsWithNews([report({ readAt })], [item(since)])).toEqual(new Set(['run-2']))
-  })
-
-  it('counts every item of a report never looked at', () => {
-    expect(runsWithNews([report()], [item()])).toEqual(new Set(['run-1']))
-  })
-
-  it.each([
-    ['is answered', item({ ...since, answer: agreed() })],
-    ['needs nothing', item({ ...since, needsYou: false })],
-    ['was there when the user looked', item()],
-  ])('leaves out an item that %s', (_, left) => {
-    expect(runsWithNews([report({ readAt })], [left])).toEqual(new Set())
   })
 })
 
