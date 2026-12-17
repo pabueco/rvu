@@ -54,7 +54,7 @@ describe('starting a run', () => {
     await app.runAction('test', 1)
 
     expect(app.runs()).toEqual([])
-    expect(app.checkoutQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(world.toasts.map(toast => toast.title)).toEqual(['Set a checkout for o/r to run actions.'])
   })
 
@@ -273,23 +273,24 @@ describe('where an action runs', () => {
     await app.runAction('address', 1, { note: 'Be quick' })
 
     expect(app.runs()).toEqual([])
-    expect(app.checkoutQuestion()).toMatchObject({
-      number: 1,
-      actionId: 'address',
-      options: { note: 'Be quick', items: ticked },
-    })
+    await app.choose('New worktree')
+    world.git.setWorktrees(CHECKOUT, [{ path: '/src/r-1', head: 'h1', branch: 'b1' }])
+    world.runs.end(app.runs()[0]!.id, 0)
+    await app.settle()
+
+    expect(app.runs().find(run => run.actionId === 'address')).toMatchObject({ note: 'Be quick', items: ticked })
   })
 
   it('asks again after the question was closed', async () => {
     const { app, world } = await openCommentedApp()
     world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
     await app.runAction('address', 1)
-    app.closeCheckoutQuestion()
+    await app.choose(null)
     expect(app.actionsOn(1)[0]).toMatchObject({ name: 'Address comments', going: false })
 
     await app.runAction('address', 1)
 
-    expect(app.checkoutQuestion()).toMatchObject({ number: 1, actionId: 'address' })
+    expect(app.choiceQuestion()).toMatchObject({ title: 'Check out #1 first' })
   })
 
   it('an action that checks the PR out starts in the main checkout, or where the PR already is', async () => {
@@ -300,7 +301,7 @@ describe('where an action runs', () => {
     world.git.setWorktrees(CHECKOUT, NOT_CHECKED_OUT)
     await start(app, 'test', { fresh: true })
 
-    expect(app.checkoutQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(world.runs.started.map(spec => spec.cwd)).toEqual(['/src/r-1', CHECKOUT])
   })
 })

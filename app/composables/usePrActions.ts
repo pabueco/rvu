@@ -18,12 +18,13 @@ import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
+import { checkoutIcon } from '~/lib/actionModes'
 import { DEFAULT_ACTIONS } from '~/lib/actionPresets'
 import { errorText } from '~/lib/errorText'
 import { inAgentFolder, type AgentFolder } from './agentFolders'
 import { actionsPreference, defaultActionsAddedPreference } from './preferences/settings'
 import { useActionRuns, type LaunchOptions } from './useActionRuns'
-import { useAppDialogs, type CheckoutRequest } from './useAppDialogs'
+import { useAppDialogs } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
 import { useRunPlace } from './useRunPlace'
@@ -73,6 +74,12 @@ export interface PrAction {
 interface Given {
   note: string
   items: ItemRef[]
+}
+
+/** What starts once the PR is checked out. */
+interface NextAction {
+  action: Action
+  options: StartOptions
 }
 
 /** The command as it ran, for an action that's deleted. Whether it checked the PR out isn't stored. */
@@ -132,7 +139,7 @@ export function usePrActions() {
   const { runs, states, launch, showGoing } = useActionRuns()
   const { gitPath } = useWorktrees()
   const { choosePlace } = useRunPlace()
-  const { checkoutRequest, confirm } = useAppDialogs()
+  const { choose, confirm } = useAppDialogs()
   const { waitFor, stopWaiting } = useWaitingActions((folder, action, pr, options) =>
     startIn(folder, action, pr, options),
   )
@@ -272,7 +279,7 @@ export function usePrActions() {
       const folder = place.folder ?? (action.checksOutPr ? checkout : null)
       if (folder) return launchIn(folder, null)
 
-      checkoutRequest.value = { pr, action, options: { ...options, ...given } }
+      void askCheckout(pr, { action, options: { ...options, ...given } })
       return null
     }
 
@@ -335,8 +342,23 @@ export function usePrActions() {
     return startIn(main, action, pr, {})
   }
 
+  /** Asks how to check the PR out, for an action that can only start once it is. */
+  async function askCheckout(pr: PullRequest, next: NextAction) {
+    const checkout = await choose({
+      title: `Check out #${pr.number} first`,
+      description: `“${next.action.name}” starts when that’s done.`,
+      choices: checkoutsOn(pr).map(one => ({
+        label: one.action.name,
+        icon: checkoutIcon(one),
+        folder: one.folder === null ? undefined : folderName(one.folder),
+        value: one,
+      })),
+    })
+    if (checkout) await checkOut(checkout, pr, next)
+  }
+
   /** Checks the PR out in a run of its own. `next` starts once that's done. */
-  async function checkOut(checkout: Checkout, pr: PullRequest, next?: Omit<CheckoutRequest, 'pr'>) {
+  async function checkOut(checkout: Checkout, pr: PullRequest, next?: NextAction) {
     if (!next) {
       await startCheckout(checkout, pr)
       return

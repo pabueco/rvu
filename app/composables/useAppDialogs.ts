@@ -1,9 +1,6 @@
 import type { Action } from '@core/actions/action'
-import type { StartOptions } from '@core/actions/run'
 import type { Agent } from '@core/agents/agent'
 import type { RuleDraft } from '@core/domain/commentLinks'
-import type { PullRequest } from '@core/domain/types'
-import type { LocalWorktree } from '@core/domain/worktrees'
 
 /** Asks before stopping the runs that are going, to quit or to restart into an update. */
 export interface StopRunsRequest {
@@ -13,15 +10,8 @@ export interface StopRunsRequest {
   onCancel?: () => void
 }
 
-/** An action waiting for its PR to be checked out, with what it starts with then. */
-export interface CheckoutRequest {
-  pr: PullRequest
-  action: Action
-  options: StartOptions
-}
-
 /** A question the viewer answers with yes or no, in `ConfirmDialog`. */
-export interface ConfirmRequest {
+interface ConfirmQuestion {
   title: string
   description?: string
   /** What it's about, a line each. */
@@ -30,25 +20,28 @@ export interface ConfirmRequest {
   confirm: string
   /** For what can't be taken back. */
   color?: 'error'
-  answer: (yes: boolean) => void
 }
 
-/** Where a run works: a folder of the viewer's, or rvu's own copy of the PR when it's null. */
-export interface RunPlace {
-  folder: string | null
+/** One way to go on, in `ChoiceDialog`. */
+export interface Choice<T = unknown> {
+  label: string
+  icon: string
+  /** Small, at the end of its line. */
+  note?: string
+  /** The folder it's about, in place of a note. */
+  folder?: string
+  value: T
 }
 
-/** Asks where a run should work, in `PlaceDialog`. */
-export interface PlaceRequest {
+/** A question the viewer answers with one of the choices, in `ChoiceDialog`. */
+interface ChoiceQuestion<T = unknown> {
   title: string
-  pr: PullRequest
-  /** The folders the PR is checked out in. */
-  worktrees: LocalWorktree[]
-  /** Whether it can run in rvu's own copy too. */
-  copyWillDo: boolean
-  /** Null when the viewer closes it. */
-  answer: (place: RunPlace | null) => void
+  description: string
+  choices: Choice<T>[]
 }
+
+/** A question whose dialog is open. */
+type Asked<Question, Answer> = Question & { answer: (answer: Answer) => void }
 
 export type SettingsPane =
   | 'general'
@@ -76,40 +69,39 @@ const linkRuleEdit = shallowRef<{ draft: RuleDraft; ruleId: string | null } | nu
 const actionEdit = shallowRef<{ action: Action | null } | null>(null)
 /** An agent being made, or changed when there is one. */
 const agentEdit = shallowRef<{ agent: Agent | null } | null>(null)
-const checkoutRequest = shallowRef<CheckoutRequest | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
-const confirmRequest = shallowRef<ConfirmRequest | null>(null)
-const placeRequest = shallowRef<PlaceRequest | null>(null)
+const confirmRequest = shallowRef<Asked<ConfirmQuestion, boolean> | null>(null)
+const choiceRequest = shallowRef<Asked<ChoiceQuestion, Choice | null> | null>(null)
 
 function openSettings(pane?: SettingsPane) {
   if (pane) settingsPane.value = pane
   settingsOpen.value = true
 }
 
-/** Asks in `ConfirmDialog`. False when the viewer cancels or closes it. */
-function confirm(question: Omit<ConfirmRequest, 'answer'>): Promise<boolean> {
-  confirmRequest.value?.answer(false)
+/** Opens the question's dialog. `closed` answers one that's still open there. */
+function ask<Question, Answer>(
+  request: Ref<Asked<Question, Answer> | null>,
+  question: Question,
+  closed: Answer,
+): Promise<Answer> {
+  request.value?.answer(closed)
 
   return new Promise(resolve => {
-    const answer = (yes: boolean) => {
-      confirmRequest.value = null
-      resolve(yes)
+    const answer = (given: Answer) => {
+      request.value = null
+      resolve(given)
     }
-    confirmRequest.value = { ...question, answer }
+    request.value = { ...question, answer }
   })
 }
 
-/** Asks in `PlaceDialog`. Null when the viewer closes it. */
-function askPlace(question: Omit<PlaceRequest, 'answer'>): Promise<RunPlace | null> {
-  placeRequest.value?.answer(null)
+/** Asks in `ConfirmDialog`. False when the viewer cancels or closes it. */
+const confirm = (question: ConfirmQuestion) => ask<ConfirmQuestion, boolean>(confirmRequest, question, false)
 
-  return new Promise(resolve => {
-    const answer = (place: RunPlace | null) => {
-      placeRequest.value = null
-      resolve(place)
-    }
-    placeRequest.value = { ...question, answer }
-  })
+/** Asks in `ChoiceDialog`. Null when the viewer closes it or is asked something else. */
+async function choose<T>(question: ChoiceQuestion<T>): Promise<T | null> {
+  const picked = await ask<ChoiceQuestion, Choice | null>(choiceRequest, question, null)
+  return question.choices.find(choice => choice === picked)?.value ?? null
 }
 
 /** Dialogs that shortcuts and buttons in different places all need to reach. */
@@ -125,11 +117,10 @@ export function useAppDialogs() {
     linkRuleEdit,
     actionEdit,
     agentEdit,
-    checkoutRequest,
     stopRunsRequest,
     confirmRequest,
     confirm,
-    placeRequest,
-    askPlace,
+    choiceRequest,
+    choose,
   }
 }

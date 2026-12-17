@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import { keepMovedFocus } from '~/lib/keepMovedFocus'
-import type { Choice } from './choice'
 
-// Asks where something goes before it can start: a list of places, and Cancel.
-defineProps<{ title: string; description: string; choices: Choice[] }>()
+// Asks for one of a few ways to go on, which `choose` in `useAppDialogs` opens.
+const { choiceRequest: request } = useAppDialogs()
+const shown = useShownRequest(request)
 
-const open = defineModel<boolean>('open', { required: true })
+const open = computed({
+  get: () => request.value !== null,
+  set: isOpen => {
+    if (!isOpen) request.value?.answer(null)
+  },
+})
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title" :description="description" :content="{ onCloseAutoFocus: keepMovedFocus }">
+  <UModal
+    v-model:open="open"
+    :title="shown?.title"
+    :description="shown?.description"
+    :content="{ onCloseAutoFocus: keepMovedFocus }"
+  >
     <template #body>
       <ul class="space-y-1.5">
-        <li v-for="choice in choices" :key="choice.key">
+        <li v-for="(choice, index) in shown?.choices" :key="index">
           <UButton
             :icon="choice.icon"
             :label="choice.label"
@@ -21,7 +31,7 @@ const open = defineModel<boolean>('open', { required: true })
             color="neutral"
             block
             class="justify-start"
-            @click="choice.pick"
+            @click="request?.answer(choice)"
           >
             <template v-if="choice.folder || choice.note" #trailing>
               <span

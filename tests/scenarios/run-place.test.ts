@@ -10,6 +10,10 @@ import type { World } from './harness/world'
 
 const BRANCH_FOLDER = '/src/r-1'
 const TEMP_FOLDER = '/src/r-temp'
+/** What the dialog calls them. */
+const BRANCH = 'r-1'
+const TEMP = 'r-temp'
+const OWN_COPY = 'rvu’s own copy'
 const RVUS_COPY = '/data/worktrees/o/r/1'
 
 const ON_MAIN = { path: CHECKOUT, head: 'base', branch: 'main' }
@@ -43,11 +47,8 @@ async function push(app: App, world: World) {
   await app.passTime(FOCUSED_INTERVAL_MS)
 }
 
-/** Not awaited, as it can ask where to run first. */
-async function start(app: App, actionId: string, options: StartOptions = { fresh: true }) {
-  void app.runAction(actionId, 1, options)
-  await app.settle()
-}
+const start = (app: App, actionId: string, options: StartOptions = { fresh: true }) =>
+  app.runAction(actionId, 1, options)
 
 const inBackground = (world: World) => world.runs.startedPiped.map(({ cwd }) => cwd)
 const inTerminal = (world: World) => world.runs.started.map(({ cwd }) => cwd)
@@ -58,7 +59,7 @@ describe('where a run happens', () => {
 
     await start(app, 'review')
 
-    expect(app.placeQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(inBackground(world)).toEqual([BRANCH_FOLDER])
     expect(world.runs.startedPiped[0]!.stdin).toContain("the developer's own checkout")
   })
@@ -68,7 +69,7 @@ describe('where a run happens', () => {
 
     await start(app, 'review')
 
-    expect(app.placeQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(inBackground(world)).toEqual([RVUS_COPY])
   })
 
@@ -76,15 +77,15 @@ describe('where a run happens', () => {
     const { app, world } = await openApp([DETACHED, ON_BRANCH])
 
     await start(app, 'review')
-    expect(app.placeQuestion()).toEqual({
+    expect(app.choiceQuestion()).toEqual({
       title: 'Where should Review run?',
-      folders: [BRANCH_FOLDER, TEMP_FOLDER],
-      copyWillDo: true,
+      description: '#1 is checked out in 2 folders.',
+      choices: [BRANCH, TEMP, OWN_COPY],
     })
     expect(inBackground(world)).toEqual([])
 
-    await app.answerPlace({ folder: TEMP_FOLDER })
-    expect(app.placeQuestion()).toBeNull()
+    await app.choose(TEMP)
+    expect(app.choiceQuestion()).toBeNull()
     expect(inBackground(world)).toEqual([TEMP_FOLDER])
   })
 
@@ -92,10 +93,10 @@ describe('where a run happens', () => {
     const { app, world } = await openApp([ON_BRANCH, DETACHED])
 
     await start(app, 'test')
-    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER, TEMP_FOLDER], copyWillDo: false })
-    await app.answerPlace({ folder: TEMP_FOLDER })
+    expect(app.choiceQuestion()).toMatchObject({ choices: [BRANCH, TEMP] })
+    await app.choose(TEMP)
     await start(app, 'address')
-    await app.answerPlace({ folder: BRANCH_FOLDER })
+    await app.choose(BRANCH)
 
     expect(inTerminal(world)).toEqual([TEMP_FOLDER, BRANCH_FOLDER])
   })
@@ -105,11 +106,15 @@ describe('where a run happens', () => {
     await push(app, world)
 
     await start(app, 'review')
-    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER], copyWillDo: true })
-    // Counting needs the commit that was pushed.
-    expect(world.git.fetches).toContainEqual(['h2'])
+    expect(app.choiceQuestion()).toEqual({
+      title: 'Where should Review run?',
+      description: 'The folder #1 is checked out in misses pushed commits.',
+      choices: [BRANCH, OWN_COPY],
+    })
+    // Asking waits for nothing.
+    expect(world.git.fetches).toEqual([])
 
-    await app.answerPlace({ folder: null })
+    await app.choose(OWN_COPY)
     expect(inBackground(world)).toEqual([RVUS_COPY])
     expect(world.runs.startedPiped[0]!.env.RVU_HEAD_SHA).toBe('h2')
   })
@@ -120,7 +125,7 @@ describe('where a run happens', () => {
 
     await start(app, 'test')
 
-    expect(app.placeQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(inTerminal(world)).toEqual([BRANCH_FOLDER])
   })
 
@@ -130,7 +135,7 @@ describe('where a run happens', () => {
 
     await start(app, 'review')
 
-    expect(app.placeQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(inBackground(world)).toEqual([BRANCH_FOLDER])
   })
 
@@ -138,12 +143,12 @@ describe('where a run happens', () => {
     const { app, world } = await openApp([ON_BRANCH, DETACHED])
     await start(app, 'review')
 
-    await app.answerPlace(null)
+    await app.choose(null)
     expect(inBackground(world)).toEqual([])
     expect(world.toasts).toEqual([])
 
     await start(app, 'review')
-    expect(app.placeQuestion()).not.toBeNull()
+    expect(app.choiceQuestion()).not.toBeNull()
   })
 })
 
@@ -182,18 +187,18 @@ describe('where a question is answered', () => {
     const { app, world } = await openApp([ON_BRANCH, DETACHED])
 
     const id = await app.askAgent(1, about, 'Why 42?')
-    expect(app.placeQuestion()).toEqual({
+    expect(app.choiceQuestion()).toEqual({
       title: 'Where should the agent read #1?',
-      folders: [BRANCH_FOLDER, TEMP_FOLDER],
-      copyWillDo: true,
+      description: '#1 is checked out in 2 folders.',
+      choices: [BRANCH, TEMP, OWN_COPY],
     })
-    await app.answerPlace({ folder: BRANCH_FOLDER })
+    await app.choose(BRANCH)
     await answer(app, 0)
 
     await push(app, world)
     await app.askAgain(id, 'And why not 43?')
 
-    expect(app.placeQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(folders(world)).toEqual([BRANCH_FOLDER, BRANCH_FOLDER])
   })
 
@@ -212,13 +217,13 @@ describe('where a question is answered', () => {
     const { app, world } = await openApp([ON_BRANCH, DETACHED])
     const id = await app.askAgent(1, about, 'Why 42?')
 
-    await app.answerPlace(null)
+    await app.choose(null)
     const [turn] = app.questions(1).find(question => question.id === id)!.turns
     expect(turn).toMatchObject({ question: 'Why 42?', status: 'stopped' })
     expect(folders(world)).toEqual([])
 
     await app.tryAgainQuestion(id, turn!.id)
-    await app.answerPlace({ folder: TEMP_FOLDER })
+    await app.choose(TEMP)
     expect(folders(world)).toEqual([TEMP_FOLDER])
   })
 })

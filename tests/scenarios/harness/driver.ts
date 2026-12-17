@@ -36,13 +36,12 @@ import { filesOf } from '@core/views/fileTree'
 import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, effectScope } from 'vue'
+import { defineComponent, effectScope, watch } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
-import type { RunPlace } from '~/composables/useAppDialogs'
 import type { DocumentContent } from '~/composables/useDocuments'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type ItemComponent from '~/components/agent/Item.vue'
@@ -312,14 +311,12 @@ export interface App {
   defineActions(actions: Action[]): Promise<void>
   /** What PR `o/r#<number>`'s Run menu lists, with which are going and why one can't run. */
   actionsOn(number: number): { name: string; going: boolean; problem: string | null }[]
-  /** Picks the action on PR `o/r#<number>`, with the note and the comments or items ticked by then. */
+  /** Picks the action on PR `o/r#<number>`, with the note and the items. Waits until it started or asks something. */
   runAction(actionId: string, number: number, options?: StartOptions): Promise<void>
-  /** What the app asks to check out before an action can start, and what that action starts with then. */
-  checkoutQuestion(): { number: number; actionId: string; options: StartOptions; choices: string[] } | null
-  /** Picks one of its choices by name. */
-  answerCheckout(name: string): Promise<void>
-  /** Cancels that question. */
-  closeCheckoutQuestion(): void
+  /** The question the app asks with a few ways to go on, as how to check a PR out or where to run. */
+  choiceQuestion(): { title: string; description: string; choices: string[] } | null
+  /** Picks one of them by name. Null closes the dialog. */
+  choose(label: string | null): Promise<void>
   /** Checks PR `o/r#<number>` out from its header, where nothing waits for it. */
   checkOut(name: string, number: number): Promise<void>
   /** Every run in the history, newest first, with where it stands and, for one that couldn't start, why. */
@@ -561,10 +558,6 @@ export interface App {
   confirmQuestion(): { title: string; description: string | null; details: string[] } | null
   /** Answers it: its confirm button, or closing the dialog. */
   answerConfirm(yes: boolean): Promise<void>
-  /** The dialog that asks where a run should happen, or null when none is up. */
-  placeQuestion(): { title: string; folders: string[]; copyWillDo: boolean } | null
-  /** Picks a place there, where a null folder is rvu's own copy. Null closes the dialog. */
-  answerPlace(place: RunPlace | null): Promise<void>
   // Worktrees
   /** The Worktrees page: each group's worktrees, with the PR of their branch and whether the app has that PR. */
   worktrees(): {
@@ -942,6 +935,15 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     if (!run) throw new Error(`No run ${runId}`)
     return run
   }
+  /** Once the app asks something that a start waits for. */
+  const asked = () =>
+    new Promise<void>(resolve => {
+      const stop = watch([dialogs.choiceRequest, dialogs.confirmRequest], requests => {
+        if (requests.every(request => request === null)) return
+        stop()
+        resolve()
+      })
+    })
   const checkoutNamed = (name: string, pullRequest: PullRequest) => {
     const checkout = prActions.checkoutsOn(pullRequest).find(one => one.action.name === name)
     if (!checkout) throw new Error(`No checkout ${name}`)
@@ -1414,36 +1416,31 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async runAction(actionId, number, options) {
       const action = preferences.actions.value.find(a => a.id === actionId)
       if (!action) throw new Error(`No action ${actionId}`)
-      await prActions.start(action, snapshotOf(number).pr, options)
+      await Promise.race([prActions.start(action, snapshotOf(number).pr, options), asked()])
       await settle()
     },
-    checkoutQuestion() {
-      const request = dialogs.checkoutRequest.value
+    choiceQuestion() {
+      const request = dialogs.choiceRequest.value
       return (
         request && {
-          number: request.pr.number,
-          actionId: request.action.id,
-          options: request.options,
-          choices: prActions.checkoutsOn(request.pr).map(checkout => checkout.action.name),
+          title: request.title,
+          description: request.description,
+          choices: request.choices.map(({ label }) => label),
         }
       )
     },
-    async answerCheckout(name) {
-      const request = dialogs.checkoutRequest.value
-      if (!request) throw new Error('No dialog asks how to check a PR out')
-      const { pr, action, options } = request
-      dialogs.checkoutRequest.value = null
-      // Not awaited, as it can ask about switching the branch first.
-      void prActions.checkOut(checkoutNamed(name, pr), pr, { action, options })
+    async choose(label) {
+      const request = dialogs.choiceRequest.value
+      if (!request) throw new Error('No dialog asks for a choice')
+      const choice = request.choices.find(one => one.label === label)
+      if (label !== null && !choice) throw new Error(`No choice ${label}`)
+      request.answer(choice ?? null)
       await settle()
     },
     async checkOut(name, number) {
       const { pr } = snapshotOf(number)
       void prActions.checkOut(checkoutNamed(name, pr), pr)
       await settle()
-    },
-    closeCheckoutQuestion() {
-      dialogs.checkoutRequest.value = null
     },
     runs: () =>
       actionRuns.runs.value.map(run => ({
@@ -1913,22 +1910,6 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const request = dialogs.confirmRequest.value
       if (!request) throw new Error('No dialog asks for a yes or no')
       request.answer(yes)
-      await settle()
-    },
-    placeQuestion() {
-      const request = dialogs.placeRequest.value
-      return (
-        request && {
-          title: request.title,
-          folders: request.worktrees.map(({ path }) => path),
-          copyWillDo: request.copyWillDo,
-        }
-      )
-    },
-    async answerPlace(place) {
-      const request = dialogs.placeRequest.value
-      if (!request) throw new Error('No dialog asks where to run')
-      request.answer(place)
       await settle()
     },
     // Worktrees

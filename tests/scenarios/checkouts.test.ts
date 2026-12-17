@@ -54,14 +54,14 @@ describe('an action on a PR that is not checked out', () => {
   it('asks how to check it out, and starts there with the note and the items', async () => {
     const { app, world, items } = await openApp()
     await app.runAction('address', 1, { note: 'Be quick', items })
-    expect(app.checkoutQuestion()).toMatchObject({
-      number: 1,
-      actionId: 'address',
+    expect(app.choiceQuestion()).toEqual({
+      title: 'Check out #1 first',
+      description: '“Address comments” starts when that’s done.',
       choices: ['Main checkout', 'New worktree', 'Check out with Claude'],
     })
 
-    await app.answerCheckout('New worktree')
-    expect(app.checkoutQuestion()).toBeNull()
+    await app.choose('New worktree')
+    expect(app.choiceQuestion()).toBeNull()
     expect(started(world)).toEqual([NEW_WORKTREE])
 
     checkedOut(world)
@@ -78,7 +78,7 @@ describe('an action on a PR that is not checked out', () => {
   it('says so once when the checkout fails, and starts nothing', async () => {
     const { app, world } = await openApp()
     await app.runAction('address', 1)
-    await app.answerCheckout('New worktree')
+    await app.choose('New worktree')
 
     world.runs.end(app.runs()[0]!.id, 1)
     await app.settle()
@@ -93,7 +93,7 @@ describe('an action on a PR that is not checked out', () => {
     world.runs.failStart(new Error('The folder is gone'))
     await app.runAction('address', 1)
 
-    await app.answerCheckout('New worktree')
+    await app.choose('New worktree')
 
     expect(app.runs()).toMatchObject([{ status: 'failed' }])
     expect(errors(world)).toEqual([NOT_STARTED])
@@ -102,7 +102,7 @@ describe('an action on a PR that is not checked out', () => {
   it('starts once an agent has checked it out, while its session goes on', async () => {
     const { app, world } = await openApp()
     await app.runAction('address', 1)
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     const session = app.runs()[0]!.id
 
     world.runs.report(session, 'state=idle')
@@ -124,7 +124,7 @@ describe('an action on a PR that is not checked out', () => {
     const { app, world } = await openApp()
     // With a note, as an action that has one starts even while it's going.
     await app.runAction('address', 1, { note: 'Be quick' })
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     const session = app.runs()[0]!.id
 
     checkedOut(world)
@@ -148,7 +148,7 @@ describe('an action on a PR that is not checked out', () => {
     await app.runAction('address', 1)
     const release = world.git.holdWorktrees()
     await app.checkOut('Check out with Claude', 1)
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     expect(started(world)).toEqual([])
     release()
     await app.settle()
@@ -164,7 +164,7 @@ describe('an action on a PR that is not checked out', () => {
   it('says so once when an agent is quit without having checked it out', async () => {
     const { app, world } = await openApp()
     await app.runAction('address', 1)
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     const session = app.runs()[0]!.id
 
     const release = world.git.holdWorktrees()
@@ -183,9 +183,9 @@ describe('an action on a PR that is not checked out', () => {
   it('a second one waits for the same checkout, and both start after it', async () => {
     const { app, world } = await openApp()
     await app.runAction('address', 1)
-    await app.answerCheckout('New worktree')
+    await app.choose('New worktree')
     await app.runAction('test', 1)
-    await app.answerCheckout('New worktree')
+    await app.choose('New worktree')
     expect(started(world)).toEqual([NEW_WORKTREE])
 
     checkedOut(world)
@@ -202,11 +202,11 @@ describe('an action on a PR that is not checked out', () => {
     const { app, world } = await openApp()
     await app.runAction('address', 1, { note: 'Be quick' })
     const release = world.git.holdWorktrees()
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     // Only the checkout's own look stays held, so the action can be asked for again.
     world.git.holdWorktrees()()
     await app.runAction('address', 1, { note: 'Be thorough' })
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     expect(started(world)).toEqual([])
     release()
     await app.settle()
@@ -224,7 +224,7 @@ describe('an action on a PR that is not checked out', () => {
     // One runs in a terminal, the other in the background.
     for (const action of ['address', 'test']) {
       await app.runAction(action, 1)
-      await app.answerCheckout('New worktree')
+      await app.choose('New worktree')
     }
     const checkout = app.runs()[0]!.id
     await app.openPr(2)
@@ -250,10 +250,10 @@ describe('an action on a PR that is not checked out', () => {
     world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'h2', branch: 'b2' }])
     await app.runAction('test', 2)
     await app.runAction('address', 1, { note: 'Be quick' })
-    await app.answerCheckout('New worktree')
+    await app.choose('New worktree')
     const checkout = app.runs().find(run => run.actionId === 'new-worktree')!.id
     await app.runAction('address', 1, { note: 'Be thorough' })
-    await app.answerCheckout('Main checkout')
+    await app.choose('Main checkout')
     await app.answerConfirm(false)
 
     checkedOut(world)
@@ -268,7 +268,7 @@ describe('an action on a PR that is not checked out', () => {
     const release = world.runs.holdStart()
     for (const note of ['Be quick', 'Be thorough']) {
       await app.runAction('address', 1, { note })
-      await app.answerCheckout('New worktree')
+      await app.choose('New worktree')
     }
     release()
     await app.settle()
@@ -284,7 +284,7 @@ describe('an action on a PR that is not checked out', () => {
     const { app, world } = await openApp()
     for (const note of ['Be quick', 'Be thorough']) {
       await app.runAction('address', 1, { note })
-      await app.answerCheckout('New worktree')
+      await app.choose('New worktree')
     }
 
     checkedOut(world)
@@ -302,10 +302,10 @@ describe('a waiting action that is started directly', () => {
     const opened = await openApp()
     const { app, world } = opened
     await app.runAction('address', 1, { note: 'Be quick' })
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     const session = app.runs()[0]!.id
     await app.runAction('test', 1)
-    await app.answerCheckout('Check out with Claude')
+    await app.choose('Check out with Claude')
     checkedOut(world)
     return { ...opened, session }
   }
@@ -350,7 +350,7 @@ describe('switching the branch of the main checkout', () => {
     const { app, world } = await openWithRunInCheckout()
     await app.runAction('address', 1)
 
-    await app.answerCheckout('Main checkout')
+    await app.choose('Main checkout')
     expect(app.confirmQuestion()).toMatchObject({ title: 'Switch the branch in r?', details: ['Test on #2'] })
     await app.answerConfirm(false)
 

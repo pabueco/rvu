@@ -3,12 +3,14 @@ import type { StartOptions } from '@core/actions/run'
 import { isGoing, runStatus, type RunStatus } from '@core/actions/runState'
 import type { PullRequest } from '@core/domain/types'
 import { useActionRuns } from './useActionRuns'
-import type { CheckoutRequest } from './useAppDialogs'
 import { useWorktrees } from './useWorktrees'
 import { whenReady } from './workspace/services'
 
-/** An action whose PR is being checked out. */
-export interface WaitingAction extends CheckoutRequest {
+/** An action whose PR is being checked out, with what it starts with then. */
+interface WaitingAction {
+  pr: PullRequest
+  action: Action
+  options: StartOptions
   /** The run that checks it out. */
   runId: string
   /** Where that ends up, as in `Checkout`. */

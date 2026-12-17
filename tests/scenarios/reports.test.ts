@@ -568,7 +568,7 @@ describe('a prompt in the background', () => {
 
     await app.runAction('review', 1)
 
-    expect(app.checkoutQuestion()).toBeNull()
+    expect(app.choiceQuestion()).toBeNull()
     expect(world.runs.startedPiped).toHaveLength(1)
   })
 

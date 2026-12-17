@@ -196,10 +196,9 @@ function closeDialogs() {
   dialogs.linkRuleEdit.value = null
   dialogs.actionEdit.value = null
   dialogs.agentEdit.value = null
-  dialogs.checkoutRequest.value = null
   dialogs.stopRunsRequest.value = null
   dialogs.confirmRequest.value = null
-  dialogs.placeRequest.value = null
+  dialogs.choiceRequest.value = null
 }
 
 /**
