@@ -135,7 +135,7 @@ describe('asking', () => {
     expect(env.RVU_SESSION_ID).toMatch(UUID)
     expect(env.RVU_MCP_CONFIG).toBe(`${env.RVU_RUN_DIR}/mcp.json`)
     expect(env.RVU_MCP_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\/[0-9a-f]{64}$/)
-    expect(Object.keys(world.agents.runDirs.get(started.runId)!).sort()).toEqual(['diff.txt', 'mcp.json'])
+    expect(Object.keys(world.agents.runDirs.get(started.runId)!).sort()).toEqual(['mcp.json'])
   })
 
   it('asking about a merged PR gives the agent its threads too', async () => {
@@ -342,7 +342,6 @@ describe('more messages', () => {
     expect(secondRun).toMatchObject({ command: claude.continueCommand })
     expect(secondRun!.env.RVU_SESSION_ID).toBe(firstRun!.env.RVU_SESSION_ID)
     expect(secondRun!.stdin.startsWith('The developer asks:')).toBe(true)
-    expect(secondRun!.stdin).toContain(`This message's data is in ${secondRun!.env.RVU_RUN_DIR}.`)
     expect(turnsOf(app, id)[1]!.status).toBe('running')
   })
 

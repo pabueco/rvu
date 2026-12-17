@@ -91,20 +91,16 @@ function inputFor(
   action: Action,
   given: { pr: PullRequest; note: string; items: readonly PickedText[] },
   setup: FolderSetup | null,
-): Pick<LaunchOptions, 'env' | 'prompt' | 'files'> {
+): Pick<LaunchOptions, 'env' | 'prompt'> {
   if (action.does === 'command') {
-    return { env: { RVU_ITEMS: itemsText(given.items), RVU_NOTE: given.note }, prompt: null, files: {} }
+    return { env: { RVU_ITEMS: itemsText(given.items), RVU_NOTE: given.note }, prompt: null }
   }
 
   const task = { ...given, prompt: action.prompt }
-  if (!setup) return { env: { RVU_PROMPT: promptText(task) }, prompt: null, files: {} }
+  if (!setup) return { env: { RVU_PROMPT: promptText(task) }, prompt: null }
 
-  const { description, code, inCopy, files } = setup
-  return {
-    env: {},
-    prompt: runDir => backgroundPromptText({ ...task, description, code, inCopy, runDir }),
-    files,
-  }
+  const { description, code, inCopy } = setup
+  return { env: {}, prompt: backgroundPromptText({ ...task, description, code, inCopy }) }
 }
 
 /** Once, for new and existing users alike, beside the actions they have. */

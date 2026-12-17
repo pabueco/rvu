@@ -278,30 +278,26 @@ function markStarted(conversationId: string, turnId: string, run: TurnRun): bool
   return true
 }
 
-/** The prompt, once the run folder it names exists. A continued session already has the rules. */
+/** A continued session already has the rules. */
 async function promptFor(
   { subject, prKey }: Conversation,
   question: string,
   plan: RunPlan,
   setup: RunSetup,
-): Promise<(runDir: string) => string> {
+): Promise<string> {
   const { pr, code, inCopy, description } = setup
-  if (plan.kind === 'continue') return runDir => followUpPrompt({ question, code, runDir })
+  if (plan.kind === 'continue') return followUpPrompt({ question, code })
 
-  const about = subjectText(subject, await contextOf(prKey, subject, setup))
-
-  return runDir =>
-    questionPrompt({
-      pr,
-      description,
-      code,
-      inCopy,
-      runDir,
-      subject: about,
-      question,
-      earlier: plan.earlier,
-      forked: plan.kind === 'fork',
-    })
+  return questionPrompt({
+    pr,
+    description,
+    code,
+    inCopy,
+    subject: subjectText(subject, await contextOf(prKey, subject, setup)),
+    question,
+    earlier: plan.earlier,
+    forked: plan.kind === 'fork',
+  })
 }
 
 async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup): Promise<SubjectContext> {

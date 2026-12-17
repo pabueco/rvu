@@ -21,17 +21,13 @@ export interface ProcessStart {
   sessionId: string
   tools: readonly McpTool[]
   answers: CallAnswers
-  /** Written into the run's folder, beside its `mcp.json`. */
-  files: Record<string, string>
   /** Over the PR's and the run's own variables. */
   env: Record<string, string>
   /**
-   * A terminal of this size, or a prompt on stdin, which can name the run's folder. `inPanel` is an action's run, which
-   * the run panel lists and shows the output of, rather than a question's.
+   * A terminal of this size, or a prompt on stdin. `inPanel` is an action's run, which the run panel lists and shows the
+   * output of, rather than a question's.
    */
-  input:
-    | { kind: 'terminal'; cols: number; rows: number }
-    | { kind: 'stdin'; text: (runDir: string) => string; inPanel: boolean }
+  input: { kind: 'terminal'; cols: number; rows: number } | { kind: 'stdin'; text: string; inPanel: boolean }
   /** Just before it starts, with nothing awaited between. False when it's no longer wanted. */
   onStart?: () => boolean
 }
@@ -55,10 +51,10 @@ function newToken(): string {
 }
 
 /** Writes the run's folder, whose `mcp.json` names an address for rvu's tools. Nothing answers there until it's opened. */
-async function writeRunDir(runId: string, sessionId: string, files: Record<string, string>) {
+async function writeRunDir(runId: string, sessionId: string) {
   const token = newToken()
   const mcpUrl = `http://127.0.0.1:${await mcpPort()}/mcp/${token}`
-  const runDir = await agentRunDirWrite(runId, { ...files, 'mcp.json': mcpConfig(mcpUrl) })
+  const runDir = await agentRunDirWrite(runId, { 'mcp.json': mcpConfig(mcpUrl) })
   const values: AgentRunValues = { sessionId, mcpUrl, mcpConfig: `${runDir}/mcp.json`, runDir }
 
   return { token, values }
@@ -69,14 +65,14 @@ export const OUTSIDE_RUN = 'outside'
 
 /** What a session that goes on outside rvu gets: an address that's never opened, as rvu hears nothing of it. */
 export async function outsideValues(sessionId: string): Promise<AgentRunValues> {
-  const { values } = await writeRunDir(OUTSIDE_RUN, sessionId, {})
+  const { values } = await writeRunDir(OUTSIDE_RUN, sessionId)
   return values
 }
 
 /** Opens the run's address for rvu's tools, writes its folder and starts it. False when it wasn't wanted any more. */
 export async function startProcess(start: ProcessStart): Promise<boolean> {
   const { runId } = start
-  const { token, values } = await writeRunDir(runId, start.sessionId, start.files)
+  const { token, values } = await writeRunDir(runId, start.sessionId)
   await mcpOpen(token, runId, [...start.tools])
 
   if (start.onStart && !start.onStart()) {
@@ -110,7 +106,7 @@ function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
 
   if (input.kind === 'terminal') return runStart({ ...spec, cols: input.cols, rows: input.rows })
 
-  const piped = { ...spec, stdin: input.text(values.runDir) }
+  const piped = { ...spec, stdin: input.text }
   return input.inPanel ? runStartPiped(piped) : agentRunStart(piped)
 }
 

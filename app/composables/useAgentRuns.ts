@@ -1,6 +1,5 @@
 import { BACKGROUND_ENV } from '@core/actions/env'
 import { isRunning } from '@core/actions/run'
-import { numberedDiff } from '@core/agents/diff'
 import type { McpTool } from '@core/agents/mcp'
 import type { CodeVersion, Version } from '@core/agents/references'
 import type { PullRequest } from '@core/domain/types'
@@ -33,8 +32,6 @@ interface PreparedFolder {
 /** What a run there works with, before it's known which run that is. */
 export interface FolderSetup extends PreparedFolder {
   pr: PullRequest
-  /** For the run's own folder: the diff from the merge base. */
-  files: Record<string, string>
   /** The PR's description as rvu has it, for the prompt. */
   description: string | null
 }
@@ -46,8 +43,7 @@ export interface RunSetup extends FolderSetup {
 export interface AgentLaunch {
   command: string
   sessionId: string
-  /** Built once the run folder exists, as it names it. */
-  prompt: (runDir: string) => string
+  prompt: string
   /** Variables of its own, over what every run gets. */
   env: Record<string, string>
   tools: McpTool[]
@@ -129,7 +125,7 @@ async function startRun(pr: PullRequest, build: Build, folder: string | null): P
   const prepared = isViewers ? await viewersFolder(pr, folder).catch(() => null) : null
   if (prepared) {
     // Nothing of rvu's worktree is used, so it isn't held.
-    await launchIn(await setupIn(pr, prepared), build, false)
+    await launchIn(setupIn(pr, prepared), build, false)
     return
   }
 
@@ -158,7 +154,7 @@ async function withSetup<T>(
   folder: string | null,
   use: (setup: FolderSetup) => Promise<T>,
 ): Promise<T> {
-  if (folder) return use(await setupIn(pr, await viewersFolder(pr, folder)))
+  if (folder) return use(setupIn(pr, await viewersFolder(pr, folder)))
 
   const moveToHead = reserve(pr.key)
   try {
@@ -175,17 +171,11 @@ async function prepareCopy(pr: PullRequest, moveToHead: boolean): Promise<Folder
   return setupIn(pr, await onWorktree(pr.key, () => ownCopy(pr, checkout, moveToHead)))
 }
 
-async function setupIn(pr: PullRequest, prepared: PreparedFolder): Promise<FolderSetup> {
-  const { base, head } = prepared.code
-  const changes = await historyOf(pr.repo).diff(base, head)
-
-  return {
-    ...prepared,
-    pr,
-    files: { 'diff.txt': numberedDiff(changes) },
-    description: descriptionOf(pr.key),
-  }
-}
+const setupIn = (pr: PullRequest, prepared: PreparedFolder): FolderSetup => ({
+  ...prepared,
+  pr,
+  description: descriptionOf(pr.key),
+})
 
 function descriptionOf(prKey: string): string | null {
   const events = useWorkspace().snapshots.value.get(prKey)?.events
@@ -258,7 +248,6 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: bo
       sessionId: launch.sessionId,
       tools: launch.tools,
       answers: launch.answers,
-      files: setup.files,
       env: { ...BACKGROUND_ENV, ...launch.env },
       input: { kind: 'stdin', text: launch.prompt, inPanel: false },
       onStart,

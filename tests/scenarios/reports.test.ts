@@ -578,10 +578,6 @@ describe('a prompt in the background', () => {
     expect(started.env).not.toHaveProperty('RVU_PROMPT')
     expect(started.stdin).toMatch(/^\/self-review\n\nPR #1: Fix login/)
     expect(started.stdin).toContain('Note: Look at the login')
-    expect(started.stdin).toContain(`in ${started.env.RVU_RUN_DIR}`)
-    expect(world.agents.runDirs.get(runId)).toMatchObject({
-      'diff.txt': expect.stringContaining('const answer = 42') as string,
-    })
     expect(world.runs.started).toEqual([])
 
     await app.openRunPanel()

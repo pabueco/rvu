@@ -1,4 +1,4 @@
-import { dataSection, descriptionSection, TRUST_RULES, whereSection } from '../agents/prompt'
+import { descriptionSection, TRUST_RULES, whereSection } from '../agents/prompt'
 import type { CodeVersion } from '../agents/references'
 import { joinedForAgent } from '../domain/threadForAgent'
 import type { PullRequest } from '../domain/types'
@@ -62,21 +62,18 @@ export function backgroundPromptText({
   description,
   code,
   inCopy,
-  runDir,
   ...task
 }: Task & {
   description: string | null
   code: CodeVersion
   /** As in `QuestionPromptInput`. */
   inCopy: boolean
-  runDir: string
 }): string {
   return joinParts([
     taskText(task),
     whereSection(code, inCopy),
     TRUST_RULES,
     descriptionSection(description),
-    dataSection(runDir),
     ONLY_REPORTS,
   ])
 }

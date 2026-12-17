@@ -8,7 +8,7 @@ export const AGENT_VARIABLES: readonly CommandVariable[] = [
   { name: 'RVU_SESSION_ID', description: 'The conversation’s session' },
   { name: 'RVU_MCP_URL', description: 'rvu’s tools for this conversation' },
   { name: 'RVU_MCP_CONFIG', description: 'The same, as an mcpServers file' },
-  { name: 'RVU_RUN_DIR', description: 'The run’s folder, with the PR’s data when in the background' },
+  { name: 'RVU_RUN_DIR', description: 'The run’s folder' },
 ]
 
 /** What an agent's fork command gets: the same for its new session, and the one it comes from. */

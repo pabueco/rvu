@@ -29,7 +29,7 @@ Write plain, short sentences. Name code by its identifiers, in backticks. No pra
 /** What "Explain this PR" asks for. */
 export const EXPLAIN_PROMPT = `Explain this PR to a developer who is about to review it: what it does, whether that's what its description says, and what else it changes. Explain all of it, whatever was reported on the PR before.
 
-Read diff.txt, and the code around the changes. Reading is enough, so don't build anything or run tests. Then report these, in this order:
+Read the diff, and the code around the changes. Reading is enough, so don't build anything or run tests. Then report these, in this order:
 1. What the description claims. Go through the title and the description, and report an item for each thing they say the PR changes, in their order. Quote the claim, and say whether the code does it and how. Motivation, background and test instructions aren't claims. Label: Claim.
 2. Behavior the description doesn't mention: a changed default, a removed check, a new early return, a different error path, a changed query or request, a new version of a dependency. One item for each. Be thorough, as this is where regressions hide. Label: Not mentioned.
 3. Code that only moved, within a file or to another one: where it was and where it is now. If something changed on the way, say what. Label: Moved.
@@ -44,6 +44,6 @@ For each item:
 
 The report's introduction says what the PR does and how that compares with its description.
 
-At the end, go through diff.txt once more for changes that no item covers. Add them to the item they belong to, or report one for them.
+At the end, go through the diff once more for changes that no item covers. Add them to the item they belong to, or report one for them.
 
 Write plain, short sentences. Name code by its identifiers, in backticks. No praise and no hedging.`

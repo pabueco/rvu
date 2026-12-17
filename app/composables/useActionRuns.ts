@@ -487,9 +487,7 @@ export interface LaunchOptions {
   env: Record<string, string>
   sessionId: string
   /** Given on stdin, without a terminal. Null runs the command in one. */
-  prompt: ((runDir: string) => string) | null
-  /** Written into the run's folder. */
-  files: Record<string, string>
+  prompt: string | null
 }
 
 const OLDER_VERSION = 'It reads an older version of the PR, as another agent still works in rvu’s copy.'
@@ -547,7 +545,7 @@ export function useActionRuns() {
   async function launch(
     newRun: NewRun,
     pr: PullRequest,
-    { env, sessionId, prompt, files }: LaunchOptions,
+    { env, sessionId, prompt }: LaunchOptions,
   ): Promise<string | null> {
     const run = startRun(newRun, crypto.randomUUID(), nowIso())
     // Before it's listed, since being listed can put its terminal on screen.
@@ -572,7 +570,6 @@ export function useActionRuns() {
         sessionId,
         tools: REPORTING_TOOLS,
         answers: answersOf(run.id),
-        files,
         env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
         input: prompt ? { kind: 'stdin', text: prompt, inPanel: true } : { kind: 'terminal', ...lastTerminalSize() },
       })

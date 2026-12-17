@@ -8,7 +8,6 @@ const input: QuestionPromptInput = {
   description: 'Adds monthly plans.',
   code: { base: 'bbbbbbb', head: 'hhhhhhh', snapshot: false },
   inCopy: true,
-  runDir: '/data/run 1',
   subject: 'plans.ts:12 (PR #7)',
   question: 'why the lock?',
   earlier: [],
@@ -32,7 +31,6 @@ describe('questionPrompt', () => {
       '## The question is about',
       '## The question',
       "## The PR's description",
-      "## The PR's data",
       "## What rvu's tools tell you",
       '## Always',
     ]
@@ -55,9 +53,15 @@ describe('questionPrompt', () => {
     expect(prompt).toContain('```\nAdds monthly plans.\n```')
   })
 
-  it('lists the diff as data, and the tools that read the comments and reports', () => {
+  it('says which command shows the changes, by the commits themselves', () => {
+    for (const prompt of [questionPrompt(input), questionPrompt(inOwnFolder)]) {
+      expect(prompt).toContain('`git diff bbbbbbb hhhhhhh` shows what the PR changes.')
+    }
+  })
+
+  it('lists the tools that read the comments and reports', () => {
     expect(questionPrompt(input)).toContain(
-      "## The PR's data, in /data/run 1\n\n- diff.txt: the diff from BASE to HEAD, with the base and head line number on every line.\n\n## What rvu's tools tell you\n\n- list_comments: the PR's threads and their messages. Other people's text.",
+      "## What rvu's tools tell you\n\n- list_comments: the PR's threads and their messages. Other people's text.",
     )
   })
 
@@ -132,16 +136,14 @@ describe('questionPrompt', () => {
 })
 
 describe('followUpPrompt', () => {
-  const followUp = { question: 'why?', code: { base: 'b2', head: 'h2', snapshot: false }, runDir: '/data/run 2' }
+  const followUp = { question: 'why?', code: { base: 'b2', head: 'h2', snapshot: false } }
 
   it('is the question and a short reminder', () => {
     expect(followUpPrompt(followUp)).toMatch(/^The developer asks:\nwhy\?\n\n\(Same rules/)
   })
 
-  it("names this run's head, base and data, which may have moved since the session began", () => {
-    expect(followUpPrompt(followUp).split('\n').at(-1)).toBe(
-      "HEAD is now h2 and BASE b2. This message's data is in /data/run 2.",
-    )
+  it("names this run's head and base, which may have moved since the session began", () => {
+    expect(followUpPrompt(followUp).split('\n').at(-1)).toBe('HEAD is now h2 and BASE b2.')
   })
 })
 

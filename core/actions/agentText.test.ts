@@ -68,7 +68,6 @@ describe('backgroundPromptText', () => {
     description: 'Keeps it.',
     code: { base: 'ba5e', head: 'f00d', snapshot: false },
     inCopy: true,
-    runDir: '/data/agent-runs/r1',
   }
 
   it('starts with the prompt, so a slash command works, then the PR, the note and the items', () => {
@@ -77,12 +76,10 @@ describe('backgroundPromptText', () => {
     )
   })
 
-  it('names the run’s folder and both commits, and gives the rules before the description', () => {
+  it('says which command shows the changes, and gives the rules before the description', () => {
     const text = backgroundPromptText(input)
 
-    expect(text).toContain('ba5e')
-    expect(text).toContain('f00d')
-    expect(text).toContain("## The PR's data, in /data/agent-runs/r1\n\n- diff.txt: ")
+    expect(text).toContain('`git diff ba5e f00d` shows what the PR changes.')
     expect(text.indexOf(TRUST_RULES)).toBeGreaterThan(0)
     expect(text.indexOf(TRUST_RULES)).toBeLessThan(text.indexOf('Keeps it.'))
   })
