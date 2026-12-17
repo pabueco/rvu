@@ -1,0 +1,226 @@
+import type { StartOptions } from '@core/actions/run'
+import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
+import { commandAction, fileChange, promptAction } from '@core/testing/builders'
+import { describe, expect, it } from 'vitest'
+import { address, CHECKOUT, claude, openCommentedApp } from './harness/commentedPr'
+import type { App } from './harness/driver'
+import type { World } from './harness/world'
+
+const BRANCH_FOLDER = '/src/r-1'
+const TEMP_FOLDER = '/src/r-temp'
+const RVUS_COPY = '/data/worktrees/o/r/1'
+
+const ON_MAIN = { path: CHECKOUT, head: 'base', branch: 'main' }
+const ON_BRANCH = { path: BRANCH_FOLDER, head: 'h1', branch: 'b1' }
+const DETACHED = { path: TEMP_FOLDER, head: 'h1', branch: null }
+
+const review = promptAction({ id: 'review', name: 'Review', takesItems: false, mode: 'background' })
+const test = commandAction()
+
+/** Anna's PR 1, checked out in these folders beside the repo's own, with its history at `h1` and, once pushed, `h2`. */
+async function openApp(folders: (typeof ON_BRANCH | typeof DETACHED)[] = [ON_BRANCH]) {
+  const opened = await openCommentedApp()
+  const { app, world } = opened
+  const changed = [fileChange('a.ts')]
+  world.git.setHistory(CHECKOUT, {
+    repo: 'o/r',
+    parents: { base: [], h1: ['base'], h2: ['h1'], snap: ['h1'] },
+    diffs: { 'base..h1': changed, 'base..h2': changed, 'base..snap': changed },
+    unfetched: ['h2'],
+  })
+  world.git.setWorktrees(CHECKOUT, [ON_MAIN, ...folders])
+  await app.defineAgents([{ ...claude, continueCommand: 'claude -p --resume "$RVU_SESSION_ID"' }])
+  await app.defineActions([review, address, test])
+  return opened
+}
+
+/** A push the viewer hasn't pulled, so a folder on the branch is a commit behind. */
+async function push(app: App, world: World) {
+  world.github.push('o/r#1', 'h2')
+  world.git.setWorktreeState(BRANCH_FOLDER, { changes: 0, lastCommit: '', counts: { behind: 1, ahead: 0 } })
+  await app.passTime(FOCUSED_INTERVAL_MS)
+}
+
+/** Not awaited, as it can ask where to run first. */
+async function start(app: App, actionId: string, options: StartOptions = { fresh: true }) {
+  void app.runAction(actionId, 1, options)
+  await app.settle()
+}
+
+const inBackground = (world: World) => world.runs.startedPiped.map(({ cwd }) => cwd)
+const inTerminal = (world: World) => world.runs.started.map(({ cwd }) => cwd)
+
+describe('where a run happens', () => {
+  it('is the folder the PR is checked out in, whoever wrote it', async () => {
+    const { app, world } = await openApp()
+
+    await start(app, 'review')
+
+    expect(app.placeQuestion()).toBeNull()
+    expect(inBackground(world)).toEqual([BRANCH_FOLDER])
+    expect(world.runs.startedPiped[0]!.stdin).toContain("the developer's own checkout")
+  })
+
+  it("is rvu's copy for a prompt in the background when the PR is checked out nowhere", async () => {
+    const { app, world } = await openApp([])
+
+    await start(app, 'review')
+
+    expect(app.placeQuestion()).toBeNull()
+    expect(inBackground(world)).toEqual([RVUS_COPY])
+  })
+
+  it('is asked when the PR is checked out in several folders', async () => {
+    const { app, world } = await openApp([DETACHED, ON_BRANCH])
+
+    await start(app, 'review')
+    expect(app.placeQuestion()).toEqual({
+      title: 'Where should Review run?',
+      folders: [BRANCH_FOLDER, TEMP_FOLDER],
+      copy: 'newest',
+    })
+    expect(inBackground(world)).toEqual([])
+
+    await app.answerPlace({ folder: TEMP_FOLDER })
+    expect(app.placeQuestion()).toBeNull()
+    expect(inBackground(world)).toEqual([TEMP_FOLDER])
+  })
+
+  it("is asked for commands and prompts in a terminal too, without rvu's copy", async () => {
+    const { app, world } = await openApp([ON_BRANCH, DETACHED])
+
+    await start(app, 'test')
+    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER, TEMP_FOLDER], copy: null })
+    await app.answerPlace({ folder: TEMP_FOLDER })
+    await start(app, 'address')
+    await app.answerPlace({ folder: BRANCH_FOLDER })
+
+    expect(inTerminal(world)).toEqual([TEMP_FOLDER, BRANCH_FOLDER])
+  })
+
+  it("is asked when the folder misses pushed commits, and rvu's copy has them", async () => {
+    const { app, world } = await openApp()
+    await push(app, world)
+
+    await start(app, 'review')
+    expect(app.placeQuestion()).toMatchObject({ folders: [BRANCH_FOLDER], copy: 'newest' })
+    // Counting needs the commit that was pushed.
+    expect(world.git.fetches).toContainEqual(['h2'])
+
+    await app.answerPlace({ folder: null })
+    expect(inBackground(world)).toEqual([RVUS_COPY])
+    expect(world.runs.startedPiped[0]!.env.RVU_HEAD_SHA).toBe('h2')
+  })
+
+  it('is the folder behind what is pushed for what needs a checkout, as there is nowhere else', async () => {
+    const { app, world } = await openApp()
+    await push(app, world)
+
+    await start(app, 'test')
+
+    expect(app.placeQuestion()).toBeNull()
+    expect(inTerminal(world)).toEqual([BRANCH_FOLDER])
+  })
+
+  it('is the folder with commits that are not pushed yet, as it misses nothing', async () => {
+    const { app, world } = await openApp([{ ...ON_BRANCH, head: 'snap' }])
+    world.git.setWorktreeState(BRANCH_FOLDER, { changes: 0, lastCommit: '', counts: { behind: 0, ahead: 1 } })
+
+    await start(app, 'review')
+
+    expect(app.placeQuestion()).toBeNull()
+    expect(inBackground(world)).toEqual([BRANCH_FOLDER])
+  })
+
+  it('starts nothing when the dialog is closed, and asks again the next time', async () => {
+    const { app, world } = await openApp([ON_BRANCH, DETACHED])
+    await start(app, 'review')
+
+    await app.answerPlace(null)
+    expect(inBackground(world)).toEqual([])
+    expect(world.toasts).toEqual([])
+
+    await start(app, 'review')
+    expect(app.placeQuestion()).not.toBeNull()
+  })
+})
+
+describe("rvu's copy while something still works there", () => {
+  it('stays at its commit, which the dialog and the start message say', async () => {
+    const { app, world } = await openApp([])
+    await start(app, 'review')
+    await push(app, world)
+
+    await start(app, 'review')
+
+    expect(world.runs.startedPiped[1]!.env.RVU_HEAD_SHA).toBe('h1')
+    expect(world.toasts.map(({ title, description }) => ({ title, description }))).toEqual([
+      { title: 'Started Review', description: undefined },
+      {
+        title: 'Started Review',
+        description: 'It reads an older version of the PR, as another agent still works in rvu’s copy.',
+      },
+    ])
+
+    world.git.setWorktrees(CHECKOUT, [ON_MAIN, ON_BRANCH])
+    await start(app, 'review')
+    expect(app.placeQuestion()).toMatchObject({ copy: 'in use' })
+  })
+})
+
+describe('where a question is answered', () => {
+  const about = { path: 'a.ts', start: 3, end: 3 }
+  const folders = (world: World) => world.agents.started.map(({ cwd }) => cwd)
+
+  async function answer(app: App, index: number) {
+    const { runId } = app.world.agents.started[index]!
+    void app.world.agents.call(runId, 'answer', { text: 'It is fine.' }, null)
+    await app.settle()
+    app.world.agents.end(runId, 0)
+    await app.settle()
+  }
+
+  it('is asked for the first message only', async () => {
+    const { app, world } = await openApp([ON_BRANCH, DETACHED])
+
+    const id = await app.askAgent(1, about, 'Why 42?')
+    expect(app.placeQuestion()).toEqual({
+      title: 'Where should the agent read #1?',
+      folders: [BRANCH_FOLDER, TEMP_FOLDER],
+      copy: 'newest',
+    })
+    await app.answerPlace({ folder: BRANCH_FOLDER })
+    await answer(app, 0)
+
+    await push(app, world)
+    await app.askAgain(id, 'And why not 43?')
+
+    expect(app.placeQuestion()).toBeNull()
+    expect(folders(world)).toEqual([BRANCH_FOLDER, BRANCH_FOLDER])
+  })
+
+  it('is asked anew once the PR left that folder', async () => {
+    const { app, world } = await openApp()
+    const id = await app.askAgent(1, about, 'Why 42?')
+    await answer(app, 0)
+    world.git.setWorktrees(CHECKOUT, [ON_MAIN, { ...ON_BRANCH, branch: 'other' }])
+
+    await app.askAgain(id, 'And why not 43?')
+
+    expect(folders(world)).toEqual([BRANCH_FOLDER, RVUS_COPY])
+  })
+
+  it('keeps the message as stopped when the dialog is closed, to try again', async () => {
+    const { app, world } = await openApp([ON_BRANCH, DETACHED])
+    const id = await app.askAgent(1, about, 'Why 42?')
+
+    await app.answerPlace(null)
+    const [turn] = app.questions(1).find(question => question.id === id)!.turns
+    expect(turn).toMatchObject({ question: 'Why 42?', status: 'stopped' })
+    expect(folders(world)).toEqual([])
+
+    await app.tryAgainQuestion(id, turn!.id)
+    await app.answerPlace({ folder: TEMP_FOLDER })
+    expect(folders(world)).toEqual([TEMP_FOLDER])
+  })
+})

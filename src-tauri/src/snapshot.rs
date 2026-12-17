@@ -64,8 +64,8 @@ fn git(folder: &str, index: &Path, args: &[&str]) -> Result<String, String> {
     run_git(cmd, SNAPSHOT_TIMEOUT).map(|out| out.trim().to_owned())
 }
 
-/// A commit of the folder's files as they are, tracked, changed and untracked (not ignored), with HEAD as
-/// its parent. Made through a temporary index, so the folder, its index, stash and refs stay as they were.
+/// A commit of the folder's files as they are, tracked, changed and untracked (not ignored): HEAD itself if
+/// nothing is uncommitted, or else a new one with HEAD as its parent. Made through a temporary index, so the folder, its index, stash and refs stay as they were.
 pub fn snapshot(folder: &str) -> Result<String, String> {
     let index = TempFile::new();
 
@@ -83,6 +83,10 @@ pub fn snapshot(folder: &str) -> Result<String, String> {
 
     git(folder, &index.0, &["add", "-A"])?;
     let tree = git(folder, &index.0, &["write-tree"])?;
+    if tree == git(folder, &index.0, &["rev-parse", "HEAD^{tree}"])? {
+        return git(folder, &index.0, &["rev-parse", "HEAD"]);
+    }
+
     git(
         folder,
         &index.0,
@@ -215,6 +219,18 @@ mod tests {
         let id = snapshot(&folder.display().to_string()).unwrap();
 
         assert_holds_the_folder(&folder, &id);
+    }
+
+    #[test]
+    fn a_folder_with_nothing_uncommitted_is_at_its_own_commit() {
+        let dir = TestDir::new("clean");
+        let folder = folder_with_changes(&dir);
+        git(&folder, &["add", "-A"]);
+        git(&folder, &["commit", "-q", "-m", "all of it"]);
+
+        let id = snapshot(&folder.display().to_string()).unwrap();
+
+        assert_eq!(id, git(&folder, &["rev-parse", "HEAD"]));
     }
 
     #[test]

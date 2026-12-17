@@ -199,6 +199,7 @@ function closeDialogs() {
   dialogs.checkoutRequest.value = null
   dialogs.stopRunsRequest.value = null
   dialogs.confirmRequest.value = null
+  dialogs.placeRequest.value = null
 }
 
 /**

@@ -1,19 +1,9 @@
 <script setup lang="ts">
-import type { ConfirmRequest } from '~/composables/useAppDialogs'
 import { keepMovedFocus } from '~/lib/keepMovedFocus'
 
 // The app's one yes-or-no question, which `confirm` in `useAppDialogs` asks.
 const { confirmRequest: request } = useAppDialogs()
-
-/** Still shown while the dialog animates closed, after the request is gone. */
-const shown = shallowRef<ConfirmRequest | null>(null)
-watch(
-  request,
-  value => {
-    if (value) shown.value = value
-  },
-  { immediate: true },
-)
+const shown = useShownRequest(request)
 
 const open = computed({
   get: () => request.value !== null,

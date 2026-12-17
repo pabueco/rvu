@@ -37,6 +37,7 @@ const CHANGE = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+co
 const CHANGE_AT_H2 = fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 43' })
 
 const snapshotAt = (head: string): CodeVersion => ({ base: 'base', head, snapshot: true })
+const atHead = (head: string): CodeVersion => ({ base: 'base', head, snapshot: false })
 
 /** What git knows in a checkout of the repo: the PR at `h1`, then at `h2` and `h3` once they're pushed, and two snapshots of a folder on it. */
 function setHistory(world: World, checkout: string, unfetched: string[] = []) {
@@ -393,7 +394,7 @@ describe('the code a report is about', () => {
     // Nobody checks whether the file has that line.
     await report(app, runId, 'report_item', { ...anItem, ...onLine(9999) })
 
-    expect(app.reports(1)[0]!.code).toEqual(snapshotAt('h1'))
+    expect(app.reports(1)[0]!.code).toEqual(atHead('h1'))
     expect(app.items(1).map(({ code }) => code)).toEqual([snapshotAt('snap1'), snapshotAt('snap2')])
   })
 
@@ -420,19 +421,21 @@ describe('the code a report is about', () => {
     await report(app, runId, 'report', aReport)
 
     expect(world.agents.snapshots).toEqual(['/src/r-new'])
-    expect(app.reports(1)[0]!.code).toEqual(snapshotAt('h1'))
+    expect(app.reports(1)[0]!.code).toEqual(atHead('h1'))
   })
 
   it("a session continued in rvu's copy is read there, not in the user's checkout", async () => {
     const { app, world, answered } = await openApp({
       agent: { ...claude, terminalContinueCommand: 'claude --resume "$RVU_SESSION_ID"' },
     })
+    world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'base', branch: 'main' }])
     const question = await app.askAgent(1, { threadKey: answered.key }, 'Why 42?')
     const asked = world.agents.started[0]!.runId
     await report(app, asked, 'answer', { text: 'It is the answer.' })
     world.agents.end(asked, 0)
     await app.settle()
     await app.runSessionAction(question, 'Continue in terminal')
+    world.git.setWorktrees(CHECKOUT, [{ path: PR_FOLDER, head: 'h1', branch: 'b1' }])
 
     world.agents.nextSnapshot = 'snap1'
     await report(app, app.runs()[0]!.id, 'report', aReport)
@@ -464,7 +467,7 @@ describe('the code a report is about', () => {
     await report(app, runId, 'report', aReport)
 
     expect(world.git.fetches).toContainEqual(['base'])
-    expect(app.reports(1)[0]!.code).toEqual(snapshotAt('h1'))
+    expect(app.reports(1)[0]!.code).toEqual(atHead('h1'))
   })
 
   it('a report whose code takes too long is kept without it, before the host gives up', async () => {
@@ -546,7 +549,6 @@ describe('a prompt in the background', () => {
     mode: 'background',
   })
   const explain = { ...review, id: 'explain', name: 'Explain' }
-  const atHead = (head: string): CodeVersion => ({ base: 'base', head, snapshot: false })
 
   /** PR 1 with the two prompts. It's only checked out if it's the viewer's own. */
   async function openReview({ mine = false, unfetched = [] }: { mine?: boolean; unfetched?: string[] } = {}) {
@@ -602,6 +604,18 @@ describe('a prompt in the background', () => {
     world.agents.nextSnapshot = 'snap2'
     await report(app, runId, 'report', aReport)
     expect(app.reports(1)[0]!.code).toEqual(snapshotAt('snap1'))
+  })
+
+  it('sees a push change the code it read in a folder with nothing uncommitted', async () => {
+    const { app } = await openReview({ mine: true })
+    const runId = await start(app, 'review')
+    await report(app, runId, 'report', aReport)
+    await report(app, runId, 'report_item', { ...anItem, ...onLine(3) })
+    expect(app.items(1)[0]!.code).toEqual(atHead('h1'))
+
+    await push(app, 'h2')
+
+    expect(await app.itemChange(1, 'i1')).toMatchObject({ head: 'h2' })
   })
 
   it('starts without asking to check the PR out', async () => {
@@ -686,9 +700,8 @@ describe('a prompt in the background', () => {
     expect(world.agents.started[0]!.env.RVU_HEAD_SHA).toBe('h2')
   })
 
-  it("leaves rvu's copy to the first on the viewer's own PR too, however long finding its folder takes", async () => {
-    const { app, world } = await openReview({ mine: true })
-    world.git.setWorktrees(CHECKOUT, [{ path: CHECKOUT, head: 'base', branch: 'main' }])
+  it("leaves rvu's copy to the first that finds no folder of the viewer's, however long another looks", async () => {
+    const { app, world } = await openReview()
     const found = world.git.holdWorktrees()
     const first = app.runAction('review', 1)
     await app.settle()
@@ -702,7 +715,7 @@ describe('a prompt in the background', () => {
     await Promise.all([first, second])
 
     expect(moves(world)).toEqual([true, false])
-    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h1', 'h1'])
+    expect(world.runs.startedPiped.map(({ env }) => env.RVU_HEAD_SHA)).toEqual(['h2', 'h2'])
   })
 
   describe('while it gets ready', () => {

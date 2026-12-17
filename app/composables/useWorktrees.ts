@@ -1,6 +1,6 @@
 import { isUnder, parseWorktrees, parseWorktreeStatus } from '@adapters/git/worktrees'
 import type { PullRequest } from '@core/domain/types'
-import { prOf, trimEndSlash, worktreeOf, type LocalWorktree } from '@core/domain/worktrees'
+import { prOf, trimEndSlash, worktreeOf, worktreesOf, type LocalWorktree, type Worktree } from '@core/domain/worktrees'
 import { agentWorktreesRoot } from '~/platform/agents'
 import { gitWorktrees, gitWorktreeStatus } from '~/platform/tauri'
 import { REFOCUS_AFTER_MS } from '~/lib/time'
@@ -25,6 +25,12 @@ async function ownWorktreesRoot(): Promise<string | null> {
 /** Whether the folder is rvu's own copy of a PR. */
 const isOwnCopy = (folder: string | null): boolean => folder !== null && isUnder(folder, ownRoot.value)
 
+/** The worktree and what's in it, its commits counted against `headOid`. */
+async function withStatus(worktree: Worktree, repo: string, headOid: string | null): Promise<LocalWorktree> {
+  const status = await gitWorktreeStatus(worktree.path, headOid).catch(() => null)
+  return { ...worktree, repo, ...parseWorktreeStatus(status) }
+}
+
 /** Each worktree's commits are counted against its PR's head, as the Files tab counts them. */
 async function readWorktrees(repo: string): Promise<LocalWorktree[]> {
   const { snapshots } = useWorkspace()
@@ -33,12 +39,8 @@ async function readWorktrees(repo: string): Promise<LocalWorktree[]> {
   if (!checkout) return []
   const raw = await gitWorktrees(checkout).catch(() => null)
   const prs = [...snapshots.value.values()].filter(s => s.pr.repo === repo).map(s => s.pr)
-  return Promise.all(
-    parseWorktrees(raw ?? '', await ownWorktreesRoot()).map(async worktree => {
-      const status = await gitWorktreeStatus(worktree.path, prOf(worktree, prs)?.headOid ?? null).catch(() => null)
-      return { ...worktree, repo, ...parseWorktreeStatus(status) }
-    }),
-  )
+  const listed = parseWorktrees(raw ?? '', await ownWorktreesRoot())
+  return Promise.all(listed.map(worktree => withStatus(worktree, repo, prOf(worktree, prs)?.headOid ?? null)))
 }
 
 function refresh(repo: string): Promise<void> {
@@ -82,15 +84,26 @@ function init() {
 const of = (pr: PullRequest) => worktreeOf(worktrees.value[pr.repo] ?? [], pr)
 
 /**
- * The worktree the PR is checked out in, read anew, as one may have been made a moment
- * ago. Finding it only takes the list. What's in them is read after, in the background.
+ * The worktrees the PR is checked out in, read anew, as one may have been made a moment
+ * ago. Finding them only takes the list. What's in them is read after, in the background.
  */
-async function checkedOutIn(pr: PullRequest): Promise<string | null> {
+async function worktreesWith(pr: PullRequest): Promise<Worktree[]> {
   const checkout = usePreferences().checkouts.value[pr.repo]
-  if (!checkout) return null
+  if (!checkout) return []
   const raw = await gitWorktrees(checkout).catch(() => null)
   void refresh(pr.repo)
-  return worktreeOf(parseWorktrees(raw ?? '', await ownWorktreesRoot()), pr)?.path ?? null
+  return worktreesOf(parseWorktrees(raw ?? '', await ownWorktreesRoot()), pr)
+}
+
+/** One of them, for what doesn't ask which. */
+async function checkedOutIn(pr: PullRequest): Promise<string | null> {
+  return (await worktreesWith(pr))[0]?.path ?? null
+}
+
+/** Whether the PR is checked out in that folder now. */
+async function isCheckedOutIn(folder: string, pr: PullRequest): Promise<boolean> {
+  const path = gitPath(folder, pr.repo)
+  return (await worktreesWith(pr)).some(worktree => worktree.path === path)
 }
 
 /** Where the PR's code is: the worktree it's checked out in, or else the repo's checkout. Null without a checkout. */
@@ -121,5 +134,18 @@ function isGone(folder: string, repo: string): boolean {
 /** Where PRs are checked out. Reads the workspace, which never reads this. */
 export function useWorktrees() {
   init()
-  return { worktrees, of, checkedOutIn, folderOf, isOwnCopy, gitPath, isGone, refresh, refreshAll }
+  return {
+    worktrees,
+    of,
+    worktreesWith,
+    withStatus,
+    checkedOutIn,
+    isCheckedOutIn,
+    folderOf,
+    isOwnCopy,
+    gitPath,
+    isGone,
+    refresh,
+    refreshAll,
+  }
 }

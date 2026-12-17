@@ -26,6 +26,7 @@ import { useAgentRuns, type FolderSetup } from './useAgentRuns'
 import { useAppDialogs, type CheckoutRequest } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
+import { useRunPlace } from './useRunPlace'
 import { useWorkspace } from './useWorkspace'
 import { resetWaitingActions, startKey, useWaitingActions } from './useWaitingActions'
 import { useWorktrees } from './useWorktrees'
@@ -98,10 +99,10 @@ function inputFor(
   const task = { ...given, prompt: action.prompt }
   if (!setup) return { env: { RVU_PROMPT: promptText(task) }, prompt: null, files: {} }
 
-  const { description, code, files } = setup
+  const { description, code, inCopy, files } = setup
   return {
     env: {},
-    prompt: runDir => backgroundPromptText({ ...task, description, code, runDir }),
+    prompt: runDir => backgroundPromptText({ ...task, description, code, inCopy, runDir }),
     files,
   }
 }
@@ -134,7 +135,8 @@ export function usePrActions() {
   const { itemOf, itemsOf, reportsOf, textForAgent } = useReports()
   const { runs, states, launch, showGoing } = useActionRuns()
   const { withSetup } = useAgentRuns()
-  const { checkedOutIn, gitPath } = useWorktrees()
+  const { gitPath } = useWorktrees()
+  const { choosePlace } = useRunPlace()
   const { checkoutRequest, confirm } = useAppDialogs()
   const { waitFor, stopWaiting } = useWaitingActions((folder, action, pr, options) =>
     startIn(folder, action, pr, options),
@@ -220,7 +222,7 @@ export function usePrActions() {
 
   /**
    * Starts the action in the folder, or without one where the PR is checked out, or asks to check it out first. A
-   * prompt in the background needs no checkout, as it reads the PR in a folder that's prepared for it. One that's
+   * prompt in the background needs no checkout, as it can read the PR in rvu's own copy. One that's
    * already going on the PR is shown instead, unless the viewer wrote a note or asked for another. While one gets
    * ready, this starts no other. Returns the id of the run that's going then, if there is one.
    */
@@ -263,14 +265,26 @@ export function usePrActions() {
       return launch(prepared.run, pr, prepared.options)
     }
 
+    /** Null when it has to be checked out first, or the viewer decided against it. */
+    const launchWhereItBelongs = async (): Promise<string | null> => {
+      const inBackground = isBackgroundPrompt(action)
+      if (knownFolder && !inBackground) return launchIn(knownFolder, null)
+
+      const place = await choosePlace(pr, `Where should ${action.name} run?`, { copyWillDo: inBackground })
+      if (!place) return null
+      if (inBackground) return withSetup(pr, place.folder, setup => launchIn(setup.folder, setup))
+
+      const folder = place.folder ?? (action.checksOutPr ? checkout : null)
+      if (folder) return launchIn(folder, null)
+
+      checkoutRequest.value = { pr, action, options: { ...options, ...given } }
+      return null
+    }
+
     const prepareAndLaunch = async (): Promise<string | null> => {
       try {
-        if (isBackgroundPrompt(action)) return await withSetup(pr, setup => launchIn(setup.folder, setup))
-
-        const folder = knownFolder ?? (await checkedOutIn(pr)) ?? (action.checksOutPr ? checkout : null)
-        if (folder) return await launchIn(folder, null)
-
-        checkoutRequest.value = { pr, action, options: { ...options, ...given } }
+        const runId = await launchWhereItBelongs()
+        if (runId) return runId
       } catch (e) {
         refuse(`Couldn’t start ${action.name}: ${errorText(e)}`)
       }

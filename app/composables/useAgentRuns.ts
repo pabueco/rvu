@@ -22,13 +22,12 @@ import { historyOf } from './workspace/history'
 import { OUTSIDE_RUN, processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
-/**
- * Where an agent runs, and the code it reads there: rvu's worktree of the PR, or the viewer's own folder at a snapshot,
- * where it may only read and run tests.
- */
+/** Where an agent runs, and the code it reads there. */
 interface PreparedFolder {
   folder: string
   code: CodeVersion
+  /** It's rvu's worktree of the PR. Otherwise the viewer's own folder, where it may only read and run tests. */
+  inCopy: boolean
 }
 
 /** What a run there works with, before it's known which run that is. */
@@ -117,16 +116,17 @@ export const needsCheckout = (repo: string) => `Needs a local checkout of ${repo
 
 type Build = (setup: RunSetup) => AgentLaunch | Promise<AgentLaunch>
 
+/** Whether rvu's copy of the PR stays at the commit it has, as something works there. */
+const isCopyInUse = async (prKey: string): Promise<boolean> => runningOn(prKey) || hasSessionInCopy(prKey)
+
 /**
- * Prepares the PR's worktree, has `build` say what to run there, and starts it. Throws an Error whose
- * message is for the user, e.g. "Needs a local checkout of o/r".
- *
- * With a `folder`, where a session worked before, it runs there, or where it would without one if the folder can't
- * be read any more.
+ * Has `build` say what to run in the folder, and starts it. Without a folder of the viewer's, or if it can't be read
+ * any more, it runs in rvu's worktree of the PR. Throws an Error whose message is for the user, e.g. "Needs a local
+ * checkout of o/r".
  */
-async function startRun(pr: PullRequest, build: Build, folder: string | null = null): Promise<void> {
-  const inCopy = useWorktrees().isOwnCopy(folder)
-  const prepared = folder && !inCopy ? await viewersFolder(pr, folder) : null
+async function startRun(pr: PullRequest, build: Build, folder: string | null): Promise<void> {
+  const isViewers = folder !== null && !useWorktrees().isOwnCopy(folder)
+  const prepared = isViewers ? await viewersFolder(pr, folder).catch(() => null) : null
   if (prepared) {
     // Nothing of rvu's worktree is used, so it isn't held.
     await launchIn(await setupIn(pr, prepared), build, false)
@@ -138,7 +138,7 @@ async function startRun(pr: PullRequest, build: Build, folder: string | null = n
   const moveToHead = reserve(pr.key)
   let started = false
   try {
-    started = await launchIn(await prepareRun(pr, moveToHead, inCopy), build, true)
+    started = await launchIn(await prepareCopy(pr, moveToHead), build, true)
   } finally {
     if (!started) release(pr.key)
   }
@@ -149,21 +149,30 @@ async function launchIn(folderSetup: FolderSetup, build: Build, holdsWorktree: b
   return launchRun(setup, await build(setup), holdsWorktree)
 }
 
-/** Prepares the folder agents read the PR in, and holds it there until `use` is done. For a run that's stored by then. */
-async function withSetup<T>(pr: PullRequest, use: (setup: FolderSetup) => Promise<T>): Promise<T> {
+/**
+ * Reads the PR in the viewer's folder, or without one in rvu's worktree, which stays still until `use` is done. For a
+ * run that's stored by then.
+ */
+async function withSetup<T>(
+  pr: PullRequest,
+  folder: string | null,
+  use: (setup: FolderSetup) => Promise<T>,
+): Promise<T> {
+  if (folder) return use(await setupIn(pr, await viewersFolder(pr, folder)))
+
   const moveToHead = reserve(pr.key)
   try {
-    return await use(await prepareRun(pr, moveToHead))
+    return await use(await prepareCopy(pr, moveToHead))
   } finally {
     release(pr.key)
   }
 }
 
-async function prepareRun(pr: PullRequest, moveToHead: boolean, inCopy = false): Promise<FolderSetup> {
+async function prepareCopy(pr: PullRequest, moveToHead: boolean): Promise<FolderSetup> {
   const checkout = checkouts.value[pr.repo]
   if (!checkout) throw new Error(needsCheckout(pr.repo))
 
-  return setupIn(pr, await onWorktree(pr.key, () => prepareFolder(pr, checkout, moveToHead, inCopy)))
+  return setupIn(pr, await onWorktree(pr.key, () => ownCopy(pr, checkout, moveToHead)))
 }
 
 async function setupIn(pr: PullRequest, prepared: PreparedFolder): Promise<FolderSetup> {
@@ -183,12 +192,6 @@ function descriptionOf(prKey: string): string | null {
   return events?.find(event => event.kind === 'description')?.body ?? null
 }
 
-/** The folder the viewer has their own PR checked out in. Someone else's PR runs in rvu's worktree wherever it's checked out. */
-async function ownFolderOf(pr: PullRequest): Promise<string | null> {
-  if (useWorkspace().roleOf.value(pr.key) !== 'mine') return null
-  return useWorktrees().checkedOutIn(pr)
-}
-
 async function ensureCommits(pr: PullRequest, commits: string[]) {
   const unserved = await historyOf(pr.repo).ensure(commits)
   if (unserved.size > 0) throw new Error('Couldn’t fetch the PR’s commits: GitHub doesn’t serve them.')
@@ -196,39 +199,41 @@ async function ensureCommits(pr: PullRequest, commits: string[]) {
 
 const mergeBaseOf = (pr: PullRequest, head: string) => historyOf(pr.repo).mergeBase(pr.baseOid, head)
 
+/** Whether the commit is in the PR on GitHub. False when git can't tell. */
+async function isPushed({ repo, headOid }: PullRequest, commit: string): Promise<boolean> {
+  if (commit === headOid) return true
+
+  const shared = await historyOf(repo)
+    .mergeBase(headOid, commit)
+    .catch(() => null)
+  return shared === commit
+}
+
 /** The PR's code in a folder as it is, uncommitted changes too, left untouched. It may be ahead of what's pushed. */
 async function codeIn(pr: PullRequest, folder: string): Promise<CodeVersion> {
   await ensureCommits(pr, [pr.baseOid])
   const head = await agentSnapshot(folder)
 
-  return { base: await mergeBaseOf(pr, head), head, snapshot: true }
+  return { base: await mergeBaseOf(pr, head), head, snapshot: !(await isPushed(pr, head)) }
 }
 
-/** A folder of the viewer's, at a snapshot. Null when there's none to take, as when it's gone. */
-async function viewersFolder(pr: PullRequest, folder: string): Promise<PreparedFolder | null> {
-  const code = await codeIn(pr, folder).catch(() => null)
-  return code && { folder, code }
-}
+/** A folder of the viewer's as it is. Throws when it can't be read, as when it's gone. */
+const viewersFolder = async (pr: PullRequest, folder: string): Promise<PreparedFolder> => ({
+  folder,
+  code: await codeIn(pr, folder),
+  inCopy: false,
+})
 
 /**
- * The viewer's own folder unless it's to be rvu's copy, or else rvu's worktree of the PR, at its head unless another run
- * or a session holds it. All of it in the run's turn: a later run that's ready sooner would overtake it, and have the
- * worktree moved under it.
+ * rvu's worktree of the PR, at its head unless another run or a session holds it. All of it in the run's turn: a later
+ * run that's ready sooner would overtake it, and have the worktree moved under it.
  */
-async function prepareFolder(
-  pr: PullRequest,
-  checkout: string,
-  moveToHead: boolean,
-  inCopy: boolean,
-): Promise<PreparedFolder> {
-  const ownFolder = inCopy ? null : await ownFolderOf(pr)
-  if (ownFolder) return { folder: ownFolder, code: await codeIn(pr, ownFolder) }
-
+async function ownCopy(pr: PullRequest, checkout: string, moveToHead: boolean): Promise<PreparedFolder> {
   await ensureCommits(pr, [pr.headOid, pr.baseOid])
   const moves = moveToHead && !(await hasSessionInCopy(pr.key))
   const { path, head } = await agentWorktreePrepare(checkout, pr.repo, pr.number, pr.headOid, moves)
 
-  return { folder: path, code: { base: await mergeBaseOf(pr, head), head, snapshot: false } }
+  return { folder: path, code: { base: await mergeBaseOf(pr, head), head, snapshot: false }, inCopy: true }
 }
 
 /** True once the process started; false when the run was no longer wanted. */
@@ -246,7 +251,7 @@ async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: bo
   try {
     return await startProcess({
       runId,
-      // The worktree's head, which is the PR's only when no other run held it, or the snapshot.
+      // The head it reads, which may not be the PR's newest.
       pr: { ...pr, headOid: setup.code.head },
       command: launch.command,
       folder: setup.folder,
@@ -349,6 +354,7 @@ export function useAgentRuns() {
   return {
     startRun,
     withSetup,
+    isCopyInUse,
     stopRun,
     cleanUpWorktrees,
     codeIn,

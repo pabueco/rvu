@@ -26,7 +26,7 @@ export function useSessionActions() {
   const { actions, agents } = usePreferences()
   const { snapshots } = useWorkspace()
   const { runs, launch, showGoing } = useActionRuns()
-  const { checkedOutIn, gitPath, isGone, isOwnCopy } = useWorktrees()
+  const { isCheckedOutIn, isGone, isOwnCopy } = useWorktrees()
   const { isWorkingIn } = useAgentQuestions()
   const { confirm } = useAppDialogs()
   const toast = useToast()
@@ -43,7 +43,7 @@ export function useSessionActions() {
     const checksOutPr = run && actions.value.find(action => action.id === run.actionId)?.checksOutPr
     // rvu's copy has no branch, and an action that checks the PR out started on another one.
     if (isOwnCopy(folder) || checksOutPr) return true
-    if ((await checkedOutIn(pr)) === gitPath(folder, pr.repo)) return true
+    if (await isCheckedOutIn(folder, pr)) return true
 
     return confirm({
       title: `${folderName(folder)} is on another branch now`,

@@ -134,6 +134,7 @@ const list = computed(() => {
     <OnboardingPanel v-if="onboardingActive" mode="setup" :open="true" />
     <OnboardingPanel v-else-if="addRepoOpen" v-model:open="addRepoOpen" mode="add" />
     <ActionsCheckoutDialog />
+    <ActionsPlaceDialog />
     <!-- Last, as other dialogs can ask too, so it stacks on top. -->
     <ConfirmDialog />
   </div>

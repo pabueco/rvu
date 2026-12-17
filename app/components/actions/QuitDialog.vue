@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { StopRunsRequest } from '~/composables/useAppDialogs'
 import { errorText } from '~/lib/errorText'
 import { appQuit, onQuitRequested } from '~/platform/tauri'
 
@@ -8,11 +7,7 @@ import { appQuit, onQuitRequested } from '~/platform/tauri'
 const { stopRunsRequest: request } = useAppDialogs()
 const toast = useToast()
 const proceeding = ref(false)
-/** Still shown while the dialog animates closed, after the request is gone. */
-const shown = shallowRef<StopRunsRequest | null>(null)
-watch(request, value => {
-  if (value) shown.value = value
-})
+const shown = useShownRequest(request)
 
 const open = computed({
   get: () => request.value !== null,

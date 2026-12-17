@@ -7,6 +7,7 @@ const input: QuestionPromptInput = {
   pr: { number: 7, repo: 'o/r', title: 'Add plans', headOid: 'ppppppp' } as PullRequest,
   description: 'Adds monthly plans.',
   code: { base: 'bbbbbbb', head: 'hhhhhhh', snapshot: false },
+  inCopy: true,
   runDir: '/data/run 1',
   subject: 'plans.ts:12 (PR #7)',
   question: 'why the lock?',
@@ -14,7 +15,7 @@ const input: QuestionPromptInput = {
   forked: false,
 }
 
-const inOwnFolder: QuestionPromptInput = { ...input, code: { ...input.code, snapshot: true } }
+const inOwnFolder: QuestionPromptInput = { ...input, inCopy: false }
 
 describe('questionPrompt', () => {
   it('asks for markers right after the statement they back', () => {
@@ -64,7 +65,7 @@ describe('questionPrompt', () => {
     const prompt = questionPrompt(inOwnFolder)
 
     expect(prompt).toContain("the developer's own checkout")
-    expect(prompt).toContain('HEAD here means hhhhhhh')
+    expect(prompt).toContain('HEAD here means hhhhhhh: the folder as it was when this run began')
     expect(prompt).toContain("Don't change, commit or stash anything")
     expect(prompt).not.toContain("rvu's own worktree")
     expect(prompt).not.toContain('worktree')

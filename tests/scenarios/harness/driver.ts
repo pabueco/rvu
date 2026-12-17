@@ -42,6 +42,7 @@ import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
+import type { PlaceRequest, RunPlace } from '~/composables/useAppDialogs'
 import type { DocumentContent } from '~/composables/useDocuments'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type ItemComponent from '~/components/agent/Item.vue'
@@ -554,6 +555,10 @@ export interface App {
   confirmQuestion(): { title: string; description: string | null; details: string[] } | null
   /** Answers it: its confirm button, or closing the dialog. */
   answerConfirm(yes: boolean): Promise<void>
+  /** The dialog that asks where a run should happen, or null when none is up. */
+  placeQuestion(): { title: string; folders: string[]; copy: PlaceRequest['copy'] } | null
+  /** Picks a place there, where a null folder is rvu's own copy. Null closes the dialog. */
+  answerPlace(place: RunPlace | null): Promise<void>
   // Worktrees
   /** The Worktrees page: each group's worktrees, with the PR of their branch and whether the app has that PR. */
   worktrees(): {
@@ -1901,6 +1906,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const request = dialogs.confirmRequest.value
       if (!request) throw new Error('No dialog asks for a yes or no')
       request.answer(yes)
+      await settle()
+    },
+    placeQuestion() {
+      const request = dialogs.placeRequest.value
+      return request && { title: request.title, folders: request.worktrees.map(({ path }) => path), copy: request.copy }
+    },
+    async answerPlace(place) {
+      const request = dialogs.placeRequest.value
+      if (!request) throw new Error('No dialog asks where to run')
+      request.answer(place)
       await settle()
     },
     // Worktrees

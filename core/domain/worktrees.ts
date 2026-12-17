@@ -35,10 +35,15 @@ export const folderName = (path: string) => trimEndSlash(path).split('/').pop() 
 const holds = (worktree: Worktree, pr: PrPlace) =>
   worktree.branch === null || pr.isCrossRepository ? worktree.head === pr.headOid : worktree.branch === pr.headRef
 
-/** Where the PR is checked out: on its branch, or else detached at its head, as `gh pr checkout --detach` leaves it. */
-export function worktreeOf<T extends Worktree>(worktrees: T[], pr: PrPlace): T | null {
-  return worktrees.find(w => w.branch !== null && holds(w, pr)) ?? worktrees.find(w => holds(w, pr)) ?? null
+/** Everywhere the PR is checked out: on its branch, then detached at its head, as `gh pr checkout --detach` leaves it. */
+export function worktreesOf<T extends Worktree>(worktrees: T[], pr: PrPlace): T[] {
+  const held = worktrees.filter(worktree => holds(worktree, pr))
+  return [...held.filter(({ branch }) => branch !== null), ...held.filter(({ branch }) => branch === null)]
 }
+
+/** Where the PR is checked out, for what needs one folder. */
+export const worktreeOf = <T extends Worktree>(worktrees: T[], pr: PrPlace): T | null =>
+  worktreesOf(worktrees, pr)[0] ?? null
 
 /** The PR checked out in the worktree: an open one first, then the newest. */
 export function prOf<T extends PrPlace & Pick<PullRequest, 'status' | 'updatedAt'>>(
@@ -53,4 +58,10 @@ export function prOf<T extends PrPlace & Pick<PullRequest, 'status' | 'updatedAt
 /** How the worktree stands against the PR on the host, counted as the Files tab counts. */
 export function worktreeSync(worktree: LocalWorktree, pr: Pick<PullRequest, 'headOid'>): SyncStatus {
   return worktree.head ? syncStatus(worktree.head, pr.headOid, worktree.counts) : { kind: 'unknown' }
+}
+
+/** Whether the worktree has every commit of the PR on the host. False when that can't be told. */
+export function hasAllPushed(worktree: LocalWorktree, pr: Pick<PullRequest, 'headOid'>): boolean {
+  const { kind } = worktreeSync(worktree, pr)
+  return kind === 'in_sync' || kind === 'ahead'
 }

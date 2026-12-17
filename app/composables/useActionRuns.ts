@@ -137,9 +137,10 @@ async function codeOf({ code, folder, prKey }: ActionRun): Promise<CodeVersion |
   const pr = useWorkspace().snapshots.value.get(prKey)?.pr
   if (!pr) return null
 
-  const { isOwnCopy, checkedOutIn } = useWorktrees()
+  const { isOwnCopy, isCheckedOutIn, checkedOutIn } = useWorktrees()
   // The PR may have been checked out elsewhere since the run started. A session in rvu's copy stays there.
-  const readIn = isOwnCopy(folder) ? folder : ((await checkedOutIn(pr)) ?? folder)
+  const isThere = folder !== null && (isOwnCopy(folder) || (await isCheckedOutIn(folder, pr)))
+  const readIn = isThere ? folder : ((await checkedOutIn(pr)) ?? folder)
   if (!readIn) return null
 
   return useAgentRuns()
@@ -491,6 +492,8 @@ export interface LaunchOptions {
   files: Record<string, string>
 }
 
+const OLDER_VERSION = 'It reads an older version of the PR, as another agent still works in rvu’s copy.'
+
 let initialized = false
 
 function init() {
@@ -508,10 +511,16 @@ export function useActionRuns() {
   const toast = useToast()
   const attempt = useAttempt()
 
+  /** rvu's copy stays at the commit it has while something works there, which may not be the PR's newest. */
+  function readsOlderVersion({ code, folder, prKey }: ActionRun): boolean {
+    const newest = useWorkspace().snapshots.value.get(prKey)?.pr.headOid
+    return code !== null && useWorktrees().isOwnCopy(folder) && code.head !== newest
+  }
+
   /**
    * Selects it, unless that would take the viewer away from a program they're typing
    * into. A terminal run opens the panel and takes the keyboard. A background one
-   * stays out of the way, with a toast if its panel is closed.
+   * stays out of the way, with a toast if its panel is closed or it reads an older version.
    */
   function reveal(run: ActionRun) {
     const selected = findRun(selectedRunId.value)
@@ -522,10 +531,15 @@ export function useActionRuns() {
       return
     }
     if (!busy) selectIfOnScreen(run)
-    if (!panelOpenFor(run.prKey) && !inActionsFolder.value) {
+    const isOlder = readsOlderVersion(run)
+    if (isOlder || (!panelOpenFor(run.prKey) && !inActionsFolder.value)) {
       // The viewer may have gone elsewhere by the time they click.
       const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
-      toast.add({ title: `Started ${run.actionName}`, actions: [{ label: 'Show', onClick: show }] })
+      toast.add({
+        title: `Started ${run.actionName}`,
+        description: isOlder ? OLDER_VERSION : undefined,
+        actions: [{ label: 'Show', onClick: show }],
+      })
     }
   }
 

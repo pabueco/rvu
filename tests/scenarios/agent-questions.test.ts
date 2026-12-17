@@ -214,15 +214,14 @@ describe('asking', () => {
     expect(started.stdin).not.toContain("rvu's own worktree")
   })
 
-  it("someone else's PR checked out in your folder still runs in rvu's worktree", async () => {
+  it("a question on someone else's PR runs in your folder too, when you have it checked out", async () => {
     const { app, world } = await openApp({ annasPr: true })
-    const annas = pr(2)
-    checkOutInOwnFolder(app, annas)
+    checkOutInOwnFolder(app, pr(2))
 
     await app.askAgent(2, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
 
-    expect(world.agents.prepared[0]).toMatchObject({ repo: 'o/r', number: 2, head: annas.headOid })
-    expect(world.agents.snapshots).toEqual([])
+    expect(world.agents.started[0]).toMatchObject({ cwd: OWN_FOLDER })
+    expect(world.agents.prepared).toEqual([])
   })
 
   it('asking without an agent says why', async () => {
@@ -347,7 +346,7 @@ describe('more messages', () => {
     expect(turnsOf(app, id)[1]!.status).toBe('running')
   })
 
-  it('a follow-up after your PR is checked out in your folder starts a new session there', async () => {
+  it('a follow-up goes on where the conversation is, also once the PR is checked out elsewhere', async () => {
     const { app, world, pullRequest, first } = await openApp()
     const id = await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
     await callAnswer(app, runIdOf(app, 0), goodAnswer)
@@ -358,10 +357,8 @@ describe('more messages', () => {
 
     const [firstRun, secondRun] = world.agents.started
     expect(firstRun!.cwd).toBe(WORKTREE)
-    expect(secondRun).toMatchObject({ command: claude.startCommand, cwd: OWN_FOLDER })
-    expect(secondRun!.env.RVU_SESSION_ID).not.toBe(firstRun!.env.RVU_SESSION_ID)
-    expect(secondRun!.stdin).toContain("Don't change, commit or stash anything")
-    expect(secondRun!.stdin).toContain(`You answered:\n${goodAnswer.text}`)
+    expect(secondRun).toMatchObject({ command: claude.continueCommand, cwd: WORKTREE })
+    expect(secondRun!.env.RVU_SESSION_ID).toBe(firstRun!.env.RVU_SESSION_ID)
   })
 
   it('an agent that names its own session is continued in it', async () => {
@@ -405,6 +402,7 @@ describe('asking about an item', () => {
     terminalContinueCommand: null,
   }
   const ANNAS_COPY = '/data/worktrees/o/r/2'
+  const onlyMain = [{ path: CHECKOUT, head: 'base', branch: 'main' }]
   const annas = pr(2)
   const about = { itemKey: 'i1' }
 
@@ -426,12 +424,12 @@ describe('asking about an item', () => {
   }
 
   /**
-   * Anna's PR 2, checked out in the viewer's own folder, with item i1. Its session works in that folder for a prompt in
-   * a terminal, or in rvu's copy for one in the background.
+   * Anna's PR 2 with item i1. For a prompt in a terminal, it's checked out in the viewer's own folder, where its session
+   * works. For one in the background it's checked out nowhere, so the session works in rvu's copy.
    */
   async function openReported(mode: 'terminal' | 'background' = 'terminal') {
     const opened = await openApp({ annasPr: true, agents: [claude, reporter] })
-    checkOutInOwnFolder(opened.app, annas)
+    if (mode === 'terminal') checkOutInOwnFolder(opened.app, annas)
     return { ...opened, ...(await reportItem(opened.app, 2, mode)) }
   }
 
@@ -496,6 +494,7 @@ describe('asking about an item', () => {
   it("leaves rvu's copy to others while it reads the viewer's folder", async () => {
     const { app, world } = await openReported()
     await app.askAgent(2, about, 'Are you sure?')
+    world.git.setWorktrees(CHECKOUT, onlyMain)
 
     await app.askAgent(2, { path: 'a.ts', start: 3, end: 3 }, 'Why 42?')
     await end(app, runIdOf(app, 0), 0)
@@ -519,24 +518,28 @@ describe('asking about an item', () => {
     expect(world.agents.started[0]).toMatchObject({ command: reporter.forkCommand, cwd: WORKTREE })
   })
 
-  const onlyMain = [{ path: CHECKOUT, head: 'base', branch: 'main' }]
-
-  it.each<{ without: string; lose: (app: App) => void | Promise<void>; startedWith: Agent }>([
+  it.each<{ without: string; lose: (app: App) => void | Promise<void>; startedWith: Agent; cwd: string }>([
     {
       without: 'a fork command',
       lose: app => app.defineAgents([claude, { ...reporter, forkCommand: null }]),
       startedWith: reporter,
+      cwd: OWN_FOLDER,
     },
-    { without: 'the agent', lose: app => app.defineAgents([claude]), startedWith: claude },
-    { without: 'the folder', lose: app => app.world.git.setWorktrees(CHECKOUT, onlyMain), startedWith: reporter },
-  ])("without $without, it starts anew with the item's text", async ({ lose, startedWith }) => {
+    { without: 'the agent', lose: app => app.defineAgents([claude]), startedWith: claude, cwd: OWN_FOLDER },
+    {
+      without: 'the folder',
+      lose: app => app.world.git.setWorktrees(CHECKOUT, onlyMain),
+      startedWith: reporter,
+      cwd: ANNAS_COPY,
+    },
+  ])("without $without, it starts anew with the item's text", async ({ lose, startedWith, cwd }) => {
     const { app, world } = await openReported()
     await lose(app)
 
     const id = await app.askAgent(2, about, 'Are you sure?')
 
     const started = world.agents.started[0]!
-    expect(started).toMatchObject({ command: startedWith.startCommand, cwd: ANNAS_COPY })
+    expect(started).toMatchObject({ command: startedWith.startCommand, cwd })
     expect(started.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
     expect(started.stdin).toContain('i1: The answer is wrong')
     expect(started.stdin).toContain('It should be 41 [1].')
@@ -547,7 +550,7 @@ describe('asking about an item', () => {
     await app.askAgain(id, 'And 43?')
     expect(world.agents.started[1]).toMatchObject({
       command: startedWith.continueCommand,
-      cwd: ANNAS_COPY,
+      cwd,
       env: { RVU_SESSION_ID: started.env.RVU_SESSION_ID },
     })
   })
@@ -563,8 +566,7 @@ describe('asking about an item', () => {
 
     await app.askAgain(id, 'Is it 41?')
     const anew = world.agents.started[2]!
-    // Where questions go, as the viewer's folder may be on another branch.
-    expect(anew).toMatchObject({ command: reporter.startCommand, cwd: ANNAS_COPY })
+    expect(anew).toMatchObject({ command: reporter.startCommand, cwd: OWN_FOLDER })
     expect(anew.env).not.toHaveProperty('RVU_FORKED_SESSION_ID')
     expect(anew.stdin).toContain('i1: The answer is wrong')
     await callAnswer(app, anew.runId, goodAnswer)
@@ -574,7 +576,7 @@ describe('asking about an item', () => {
     await app.askAgain(id, 'And 43?')
     expect(world.agents.started[3]).toMatchObject({
       command: reporter.continueCommand,
-      cwd: ANNAS_COPY,
+      cwd: OWN_FOLDER,
       env: { RVU_SESSION_ID: anew.env.RVU_SESSION_ID },
     })
   })

@@ -61,16 +61,19 @@ export const promptText = (task: Task): string => joinParts([taskText(task), REP
 export function backgroundPromptText({
   description,
   code,
+  inCopy,
   runDir,
   ...task
 }: Task & {
   description: string | null
   code: CodeVersion
+  /** As in `QuestionPromptInput`. */
+  inCopy: boolean
   runDir: string
 }): string {
   return joinParts([
     taskText(task),
-    whereSection(code),
+    whereSection(code, inCopy),
     TRUST_RULES,
     descriptionSection(description),
     dataSection(runDir),

@@ -38,12 +38,15 @@ import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { answerReading } from './reportCalls'
 import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
+import type { RunPlace } from './useAppDialogs'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
+import { useRunPlace } from './useRunPlace'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
+import { useWorktrees } from './useWorktrees'
 import { services, whenReady } from './workspace/services'
 
 /** What the side panel beside a thread or some lines is about. */
@@ -191,6 +194,15 @@ function sessionOfReport({ agent, folder }: Report): SessionOrigin | null {
   return agent?.sessionId && folder ? { agentId: agent.id, sessionId: agent.sessionId, folder } : null
 }
 
+/** Where the conversation goes on: where it was, as long as the PR is there, or else where the viewer wants it. */
+async function choosePlaceFor({ turns }: Conversation, pr: PullRequest): Promise<RunPlace | null> {
+  const { isOwnCopy, isCheckedOutIn } = useWorktrees()
+  const folder = turns.findLast(({ worktree }) => worktree !== null)?.worktree
+  if (folder && (isOwnCopy(folder) || (await isCheckedOutIn(folder, pr)))) return { folder }
+
+  return useRunPlace().choosePlace(pr, `Where should the agent read #${pr.number}?`, { copyWillDo: true })
+}
+
 async function startRun(conversation: Conversation, turn: Turn) {
   // Known before anything is awaited, as the report can be deleted meanwhile.
   const report = reportAskedAbout(conversation)
@@ -201,8 +213,14 @@ async function startRun(conversation: Conversation, turn: Turn) {
   if (!pr) throw new Error('That PR isn’t stored any more.')
 
   const origin = report && sessionOfReport(report)
-  // A chat about an item stays where its session is. Any other question goes where the PR is.
+  // A chat about an item stays where its session is, wherever the PR is by now.
   const session = conversation.subject.kind === 'item' ? usableSession(conversation, turn.id, agent, origin) : null
+  const place = session ?? (await choosePlaceFor(conversation, pr))
+  if (!place) {
+    await changeTurn(conversation.id, turn.id, queued => endTurn(queued, { exitCode: null, stopped: true }))
+    return
+  }
+
   const launchOf = async (setup: RunSetup): Promise<AgentLaunch> => {
     const here = { folder: setup.folder, newSessionId: crypto.randomUUID() }
     const plan = planRun(conversation, turn.id, agent, here, origin)
@@ -238,7 +256,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
     }
   }
 
-  await runs.startRun(pr, launchOf, session?.folder)
+  await runs.startRun(pr, launchOf, place.folder)
 }
 
 /** Starts the turn unless it was stopped or deleted while its run was being prepared. */
@@ -258,7 +276,7 @@ async function promptFor(
   plan: RunPlan,
   setup: RunSetup,
 ): Promise<(runDir: string) => string> {
-  const { pr, code, description } = setup
+  const { pr, code, inCopy, description } = setup
   if (plan.kind === 'continue') return runDir => followUpPrompt({ question, code, runDir })
 
   const about = subjectText(subject, await contextOf(prKey, subject, setup))
@@ -268,6 +286,7 @@ async function promptFor(
       pr,
       description,
       code,
+      inCopy,
       runDir,
       subject: about,
       question,

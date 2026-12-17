@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { changesNote, commitsMark, contentFor, localMark, syncSummary, worktreeSyncNote } from './localSync'
+import {
+  changesNote,
+  commitsMark,
+  contentFor,
+  localMark,
+  syncSummary,
+  versionNote,
+  worktreeSyncNote,
+} from './localSync'
 
 describe('commitsMark', () => {
   it('marks the commits only one side has', () => {
@@ -36,6 +44,16 @@ describe('worktreeSyncNote', () => {
 
   it('leaves out the changes when git couldn’t tell', () => {
     expect(worktreeSyncNote({ kind: 'ahead', commits: 2 }, null)).toBe('Local is 2 commits ahead of remote')
+  })
+})
+
+describe('versionNote', () => {
+  it('says which version of the PR a folder has', () => {
+    expect(versionNote({ kind: 'in_sync' })).toBe('newest commit')
+    expect(versionNote({ kind: 'ahead', commits: 1 })).toBe('1 commit ahead')
+    expect(versionNote({ kind: 'behind', commits: 2 })).toBe('2 commits behind')
+    expect(versionNote({ kind: 'diverged' })).toBe('diverged from what’s pushed')
+    expect(versionNote({ kind: 'unknown' })).toBe('not at the newest commit')
   })
 })
 

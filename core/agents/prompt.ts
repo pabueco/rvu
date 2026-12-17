@@ -8,8 +8,9 @@ import type { CodeVersion } from './references'
 export interface QuestionPromptInput {
   pr: PullRequest
   description: string | null
-  /** A snapshot is of the viewer's own folder, rather than rvu's worktree. */
   code: CodeVersion
+  /** It runs in rvu's worktree, rather than the developer's own folder. */
+  inCopy: boolean
   runDir: string
   subject: string
   question: string
@@ -19,14 +20,14 @@ export interface QuestionPromptInput {
 }
 
 /**
- * Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, read at a
- * snapshot, where it only reads. `returningTo` is for a session that worked in the folder before: the PR's head on
+ * Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, read as it was
+ * at the start, where it only reads. `returningTo` is for a session that worked in the folder before: the PR's head on
  * GitHub, which the folder may not be at any more.
  */
-export function whereSection({ base, head, snapshot }: CodeVersion, returningTo?: string): string {
+export function whereSection({ base, head }: CodeVersion, inCopy: boolean, returningTo?: string): string {
   const sinceThen = returningTo ? " It's the folder you worked in, and may be on another branch or commit by now." : ''
 
-  if (snapshot) {
+  if (!inCopy) {
     const folder = returningTo ? "the developer's own checkout" : "the developer's own checkout of the PR"
     const prHead = returningTo
       ? ` The PR's head on GitHub is ${returningTo}: if the folder is on another branch, HEAD and diff.txt aren't the PR's code.`
@@ -34,8 +35,8 @@ export function whereSection({ base, head, snapshot }: CodeVersion, returningTo?
 
     return `## Where you are
 
-The working folder is ${folder}.${sinceThen} HEAD here means ${head}: a snapshot rvu took of the folder when this run began, with changes not yet committed or pushed. BASE is the merge base (${base}). Compare BASE with HEAD.${prHead}
-You may read, search and run tests. Don't change, commit or stash anything, and don't switch branches: it's the developer's working copy, and they may be editing it now. If the files may have changed since the snapshot, read HEAD with \`git show ${head}:<path>\`.`
+The working folder is ${folder}.${sinceThen} HEAD here means ${head}: the folder as it was when this run began, with anything not yet committed or pushed. BASE is the merge base (${base}). Compare BASE with HEAD.${prHead}
+You may read, search and run tests. Don't change, commit or stash anything, and don't switch branches: it's the developer's working copy, and they may be editing it now. If the files may have changed since then, read HEAD with \`git show ${head}:<path>\`.`
   }
 
   return `## Where you are
@@ -94,6 +95,7 @@ export function questionPrompt({
   pr,
   description,
   code,
+  inCopy,
   runDir,
   subject,
   question,
@@ -107,7 +109,7 @@ export function questionPrompt({
   return [
     forked ? forkedOpening(pr) : opening(pr),
     TRUST_SECTION,
-    whereSection(code, forked ? pr.headOid : undefined),
+    whereSection(code, inCopy, forked ? pr.headOid : undefined),
     `## How to answer
 
 - Answer the question in the first sentence, then show why.

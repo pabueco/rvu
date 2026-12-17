@@ -67,6 +67,7 @@ describe('backgroundPromptText', () => {
     items: [comment('one')],
     description: 'Keeps it.',
     code: { base: 'ba5e', head: 'f00d', snapshot: false },
+    inCopy: true,
     runDir: '/data/agent-runs/r1',
   }
 
@@ -88,9 +89,7 @@ describe('backgroundPromptText', () => {
 
   it('says whose folder it runs in', () => {
     expect(backgroundPromptText(input)).toContain("rvu's own worktree of the PR")
-    expect(backgroundPromptText({ ...input, code: { ...input.code, snapshot: true } })).toContain(
-      "the developer's own checkout of the PR",
-    )
+    expect(backgroundPromptText({ ...input, inCopy: false })).toContain("the developer's own checkout of the PR")
   })
 
   it('keeps the agent from changing the files that other agents on the PR read', () => {

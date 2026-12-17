@@ -7,7 +7,7 @@ export interface CodeVersion {
   /** The PR's merge base. */
   base: string
   head: string
-  /** The head is a snapshot of a folder, which GitHub doesn't have. */
+  /** GitHub doesn't have the head: it's a snapshot of a folder with changes, or has commits that aren't pushed. */
   snapshot: boolean
 }
 

@@ -3,6 +3,7 @@ import type { StartOptions } from '@core/actions/run'
 import type { Agent } from '@core/agents/agent'
 import type { RuleDraft } from '@core/domain/commentLinks'
 import type { PullRequest } from '@core/domain/types'
+import type { LocalWorktree } from '@core/domain/worktrees'
 
 /** Asks before stopping the runs that are going, to quit or to restart into an update. */
 export interface StopRunsRequest {
@@ -30,6 +31,23 @@ export interface ConfirmRequest {
   /** For what can't be taken back. */
   color?: 'error'
   answer: (yes: boolean) => void
+}
+
+/** Where a run works: a folder of the viewer's, or rvu's own copy of the PR when it's null. */
+export interface RunPlace {
+  folder: string | null
+}
+
+/** Asks where a run should work, in `PlaceDialog`. */
+export interface PlaceRequest {
+  title: string
+  pr: PullRequest
+  /** The folders the PR is checked out in. */
+  worktrees: LocalWorktree[]
+  /** Whether rvu's own copy will be at the newest commit. It may not while an agent works there. Null if it won't do. */
+  copy: 'newest' | 'in use' | null
+  /** Null when the viewer closes it. */
+  answer: (place: RunPlace | null) => void
 }
 
 export type SettingsPane =
@@ -61,6 +79,7 @@ const agentEdit = shallowRef<{ agent: Agent | null } | null>(null)
 const checkoutRequest = shallowRef<CheckoutRequest | null>(null)
 const stopRunsRequest = shallowRef<StopRunsRequest | null>(null)
 const confirmRequest = shallowRef<ConfirmRequest | null>(null)
+const placeRequest = shallowRef<PlaceRequest | null>(null)
 
 function openSettings(pane?: SettingsPane) {
   if (pane) settingsPane.value = pane
@@ -77,6 +96,19 @@ function confirm(question: Omit<ConfirmRequest, 'answer'>): Promise<boolean> {
       resolve(yes)
     }
     confirmRequest.value = { ...question, answer }
+  })
+}
+
+/** Asks in `PlaceDialog`. Null when the viewer closes it. */
+function askPlace(question: Omit<PlaceRequest, 'answer'>): Promise<RunPlace | null> {
+  placeRequest.value?.answer(null)
+
+  return new Promise(resolve => {
+    const answer = (place: RunPlace | null) => {
+      placeRequest.value = null
+      resolve(place)
+    }
+    placeRequest.value = { ...question, answer }
   })
 }
 
@@ -97,5 +129,7 @@ export function useAppDialogs() {
     stopRunsRequest,
     confirmRequest,
     confirm,
+    placeRequest,
+    askPlace,
   }
 }

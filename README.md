@@ -135,7 +135,7 @@ Open a worktree in your editor, reveal it in Finder, or copy its path. **Setting
 
 ## PR actions
 
-An action is a prompt for an AI agent or a shell command. Define it in **Settings > Actions** and run it from **Run** in the PR header or from the command bar. **Review** and **Explain this PR** are there to start with. An action runs in the folder the PR is checked out in. When there's none, rvu asks how to check the PR out and starts the action after that. Turn on **Checks out the PR** for an action that does this itself. Prompts in the background don't need the PR checked out.
+An action is a prompt for an AI agent or a shell command. Define it in **Settings > Actions** and run it from **Run** in the PR header or from the command bar. **Review** and **Explain this PR** are there to start with. An action runs in the folder the PR is checked out in. When there are several, rvu asks which one. When there's none, it asks how to check the PR out and starts the action after that. Turn on **Checks out the PR** for an action that does this itself. Prompts in the background don't need the PR checked out.
 
 Prompts go to an agent you set up in **Settings > Agents** (see [Agents](#agents)), in a terminal in rvu or in the background. In the **Run** menu you can add a note and pick which comments and reported items the agent gets. rvu shows when an agent needs you, and can continue its session after it ended.
 
@@ -176,7 +176,7 @@ An agent is a set of shell commands in **Settings > Agents**, with examples for 
 | Start, in a terminal | Prompts in a terminal |
 | Continue, in a terminal | Going on with a session in rvu or in your own terminal |
 
-For questions and prompts in the background, agents read your own PR in the folder it's checked out in, and other PRs in a worktree of rvu's own. [Agent tab reference](docs/SPEC.md#agent-tab)
+For questions and prompts in the background, agents read the PR in the folder it's checked out in, or in a worktree of rvu's own when it isn't checked out. rvu asks which one to use when there are several folders, or when the folder misses commits that were pushed. [Agent tab reference](docs/SPEC.md#agent-tab)
 
 ## Menu bar and notifications
 

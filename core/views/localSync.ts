@@ -17,6 +17,22 @@ function syncLead(status: SyncStatus): string {
   }
 }
 
+/** Which version of the PR a folder has, next to its name where the viewer picks one. */
+export function versionNote(status: SyncStatus): string {
+  switch (status.kind) {
+    case 'in_sync':
+      return 'newest commit'
+    case 'ahead':
+      return `${plural(status.commits, 'commit')} ahead`
+    case 'behind':
+      return `${plural(status.commits, 'commit')} behind`
+    case 'diverged':
+      return 'diverged from what’s pushed'
+    case 'unknown':
+      return 'not at the newest commit'
+  }
+}
+
 /** Whether the PR's files on the local branch match the remote's, which can take a load to tell. */
 export type ContentCheck = { kind: 'checking' } | { kind: 'same' } | { kind: 'differs'; files: number }
 
