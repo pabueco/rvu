@@ -1143,7 +1143,7 @@ describe('the agent editor', () => {
           UModal: passSlots,
           UFormField: passSlots,
           UTextarea: Textarea,
-          ActionsVariablesPopover: Popover,
+          VariablesPopover: Popover,
           USelectMenu: true,
           UInput: true,
           UButton: true,
@@ -1158,6 +1158,7 @@ describe('the agent editor', () => {
     await nextTick()
 
     expect((start.element as HTMLTextAreaElement).value).toBe('claude --mcp-config "$RVU_MCP_CONFIG" -p')
+    expect((start.element as HTMLTextAreaElement).selectionStart).toBe('claude --mcp-config "$RVU_MCP_CONFIG"'.length)
     dialog.unmount()
   })
 })

@@ -3,18 +3,16 @@ import { PR_VARIABLES } from '@core/actions/env'
 import { validateAgent, type Agent } from '@core/agents/agent'
 import { AGENT_VARIABLES, FORK_VARIABLES, TERMINAL_START_VARIABLES } from '@core/agents/variables'
 import { AGENT_PRESETS } from '~/lib/agentPresets'
-import { insertAtCursor } from '~/lib/insertAtCursor'
 
 // Makes or changes an agent. Saving writes the list at once, like the action editor does.
 const { agentEdit } = useAppDialogs()
 const { agents, setAgents } = usePreferences()
 const attempt = useAttempt()
 
-type CommandField = 'start' | 'continue' | 'fork' | 'terminalStart' | 'terminalContinue'
-type Textarea = { textareaRef: HTMLTextAreaElement | null }
+type CommandKey = 'start' | 'continue' | 'fork' | 'terminalStart' | 'terminalContinue'
 
 const name = ref('')
-const commands = reactive<Record<CommandField, string>>({
+const commands = reactive<Record<CommandKey, string>>({
   start: '',
   continue: '',
   fork: '',
@@ -24,18 +22,13 @@ const commands = reactive<Record<CommandField, string>>({
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
 const saving = ref(false)
-const inputs: Partial<Record<CommandField, Textarea | null>> = {}
-/** A function ref, since a `:ref` inside `v-for` collects an array. */
-const keepInput = (field: CommandField) => (input: unknown) => {
-  inputs[field] = input as Textarea | null
-}
 
 const runVariables = [...AGENT_VARIABLES, ...PR_VARIABLES]
 const forkVariables = [...FORK_VARIABLES, ...PR_VARIABLES]
 const terminalStartVariables = [...TERMINAL_START_VARIABLES, ...PR_VARIABLES]
 
 interface Field {
-  key: CommandField
+  key: CommandKey
   label: string
   help: string
   variables: readonly { name: string; description: string }[]
@@ -145,7 +138,7 @@ function applyPreset(picked: string) {
   if (!preset) return
   presetName.value = preset.name
 
-  const example: Record<CommandField, string> = {
+  const example: Record<CommandKey, string> = {
     start: preset.agent.startCommand,
     continue: preset.agent.continueCommand ?? '',
     fork: preset.agent.forkCommand ?? '',
@@ -153,19 +146,9 @@ function applyPreset(picked: string) {
     terminalContinue: preset.agent.terminalContinueCommand ?? '',
   }
   if (!editing.value) name.value = preset.agent.name
-  for (const key of Object.keys(example) as CommandField[]) {
+  for (const key of Object.keys(example) as CommandKey[]) {
     if (!editing.value || !commands[key].trim()) commands[key] = example[key]
   }
-}
-
-function insertVariable(field: CommandField, variable: string) {
-  const area = inputs[field]?.textareaRef ?? null
-  const inserted = insertAtCursor(area, commands[field], variable)
-  commands[field] = inserted.value
-  void nextTick(() => {
-    area?.focus()
-    area?.setSelectionRange(inserted.cursor, inserted.cursor)
-  })
 }
 
 /** An empty optional command is none. */
@@ -223,27 +206,17 @@ async function save() {
           <legend class="mb-2 text-sm font-medium text-highlighted">
             {{ group.title }}
           </legend>
-          <UFormField v-for="field in group.fields" :key="field.key" :label="field.label" :help="field.help">
-            <template #hint>
-              <ActionsVariablesPopover
-                :variables="field.variables"
-                :filled-in="field.filledIn"
-                @insert="insertVariable(field.key, $event)"
-              />
-            </template>
-            <UTextarea
-              :ref="keepInput(field.key)"
-              v-model="commands[field.key]"
-              class="w-full"
-              :ui="{ base: 'font-mono text-xs' }"
-              :rows="field.rows"
-              autoresize
-              :maxrows="field.maxrows"
-              autocapitalize="off"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </UFormField>
+          <CommandField
+            v-for="field in group.fields"
+            :key="field.key"
+            v-model="commands[field.key]"
+            :label="field.label"
+            :help="field.help"
+            :variables="field.variables"
+            :filled-in="field.filledIn"
+            :rows="field.rows"
+            :maxrows="field.maxrows"
+          />
         </fieldset>
 
         <div class="flex items-center justify-between gap-3">

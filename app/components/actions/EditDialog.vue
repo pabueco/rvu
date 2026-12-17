@@ -3,7 +3,6 @@ import { isBackgroundPrompt, programOf, validateAction, type Action, type Action
 import { INPUT_VARIABLES, PR_VARIABLES } from '@core/actions/env'
 import { ACTION_MODES, actionIcon } from '~/lib/actionModes'
 import { ACTION_PRESETS, type ActionPreset } from '~/lib/actionPresets'
-import { insertAtCursor } from '~/lib/insertAtCursor'
 
 // Makes or changes an action. Saving writes the list at once, like the PR links do.
 const { actionEdit } = useAppDialogs()
@@ -47,7 +46,6 @@ const form = ref(emptyForm())
 /** The example the fields were last filled from, by name. */
 const presetName = ref<string>()
 const saving = ref(false)
-const commandInput = ref<{ textareaRef: HTMLTextAreaElement | null } | null>(null)
 
 /** The fields with the action's in them. What it doesn't have stays. */
 const filledWith = (fields: ActionForm, { mode, ...action }: ActionPreset['action']): ActionForm => ({
@@ -125,17 +123,6 @@ const pickedAgentId = computed({
 
 /** Repos that are gone stay listed while the action still names them, so saving doesn't drop them unseen. */
 const repoItems = computed(() => [...new Set([...repos.value, ...form.value.repos])].sort())
-
-/** Puts the variable at the cursor. */
-function insertVariable(variable: string) {
-  const area = commandInput.value?.textareaRef ?? null
-  const inserted = insertAtCursor(area, form.value.command, variable)
-  form.value.command = inserted.value
-  void nextTick(() => {
-    area?.focus()
-    area?.setSelectionRange(inserted.cursor, inserted.cursor)
-  })
-}
 
 /** The action as the fields have it, with only what its kind uses. */
 const draft = computed<Action>(() => {
@@ -216,30 +203,20 @@ async function save() {
           </UFormField>
         </template>
 
-        <template v-else>
-          <UFormField label="Command">
-            <template #hint>
-              <ActionsVariablesPopover :variables="commandVariables" @insert="insertVariable" />
-            </template>
-            <UTextarea
-              ref="commandInput"
-              v-model="form.command"
-              class="w-full"
-              :ui="{ base: 'font-mono text-xs' }"
-              :rows="3"
-              autoresize
-              :maxrows="10"
-              placeholder="CI=1 pnpm test"
-              autocapitalize="off"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <template #help>
-              Runs with your shell in the folder the PR is checked out in, with your terminal’s environment. Aliases
-              aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
-            </template>
-          </UFormField>
-        </template>
+        <CommandField
+          v-else
+          v-model="form.command"
+          label="Command"
+          :variables="commandVariables"
+          :rows="3"
+          :maxrows="10"
+          placeholder="CI=1 pnpm test"
+        >
+          <template #help>
+            Runs with your shell in the folder the PR is checked out in, with your terminal’s environment. Aliases
+            aren’t loaded; use <code class="font-mono">zsh -ic '…'</code> if you need them.
+          </template>
+        </CommandField>
 
         <UFormField label="Runs">
           <URadioGroup v-model="form.modes[form.does]" :items="modeItems" />
