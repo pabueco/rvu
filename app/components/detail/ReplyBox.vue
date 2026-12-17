@@ -122,7 +122,7 @@ const canMove = computed(() => panelOfThread(key.value) === null)
 
 /** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
 const box = ref<HTMLElement | null>(null)
-const { composing, onFocusOut, onEscape } = useComposing(box)
+const { composing, onFocusIn, onFocusOut, onEscape } = useComposing(box)
 const editorShown = computed(() => !props.inDiff || composing.value || hasText.value || draft.value !== null)
 
 async function startComposing() {
@@ -157,6 +157,7 @@ watch(appendRequest, async request => {
     class="flex flex-col gap-2 border-default p-3"
     :class="side ? 'h-full border-l' : 'border-t'"
     :data-composer="inDiff || undefined"
+    @focusin="inDiff && onFocusIn()"
     @focusout="inDiff && onFocusOut($event)"
     @keydown.esc="inDiff && onEscape()"
   >

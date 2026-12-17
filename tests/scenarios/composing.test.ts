@@ -21,7 +21,7 @@ beforeEach(async () => {
 
     return () =>
       h('div', { id: 'pane', tabindex: -1 }, [
-        h('div', { ref: box, onFocusout: composer.onFocusOut }, [
+        h('div', { ref: box, onFocusin: composer.onFocusIn, onFocusout: composer.onFocusOut }, [
           h('textarea', { id: 'editor' }),
           h('button', { id: 'tool' }),
         ]),
@@ -37,6 +37,13 @@ beforeEach(async () => {
 afterEach(() => host.unmount())
 
 describe('using a composer that is one line at rest', () => {
+  it('counts as used once the focus is in it, as when its editor already shows for its text', () => {
+    composing.value = false
+    element('editor').focus()
+
+    expect(composing.value).toBe(true)
+  })
+
   it("stays open when one of its tools is clicked, which in WebKit focuses the pane it's in", () => {
     press('tool')
     focusGoesTo(element('pane'))

@@ -1,5 +1,5 @@
 /**
- * Whether the viewer is using a composer that's one line at rest: from opening it until they
+ * Whether the viewer is using a composer that's one line at rest: from focusing it until they
  * click, tab or press Escape out of it. Clicks in its menus, which open outside it, count as in.
  * The caller keeps it open while it holds text.
  */
@@ -14,6 +14,10 @@ export function useComposing(box: Ref<HTMLElement | null>) {
   // or focus that lands somewhere else closes it.
   function onPointerDown(event: PointerEvent) {
     if (outside(event.target)) composing.value = false
+  }
+  // An editor that already shows for its text is used without being opened, and has to stay when it's emptied.
+  function onFocusIn() {
+    composing.value = true
   }
   function onFocusOut(event: FocusEvent) {
     const next = event.relatedTarget
@@ -30,5 +34,5 @@ export function useComposing(box: Ref<HTMLElement | null>) {
   })
   onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown, true))
 
-  return { composing, onFocusOut, onEscape }
+  return { composing, onFocusIn, onFocusOut, onEscape }
 }
