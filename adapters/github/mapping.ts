@@ -10,6 +10,7 @@ import type {
   CheckKind,
   CheckSummary,
   CommentPlace,
+  Commit,
   ConvEvent,
   DiffSide,
   Label,
@@ -164,6 +165,17 @@ export interface RawLabel {
   color: string
 }
 
+export interface RawCommit {
+  oid: string
+  messageHeadline: string
+  messageBody: string
+  committedDate: string
+  additions: number
+  deletions: number
+  changedFilesIfAvailable: number | null
+  author: { name: string; user: RawActor | null }
+}
+
 /** A PR without its conversation: `PULL_SUMMARY`. */
 export interface RawPullSummary {
   id: string
@@ -254,6 +266,19 @@ export function mapActor(raw: { login: string; __typename?: string; type?: strin
   if (!raw) return null
   const isBot = raw.__typename === 'Bot' || raw.type === 'Bot' || raw.login.endsWith('[bot]')
   return { login: raw.login.replace(/\[bot\]$/, ''), kind: isBot ? 'bot' : 'user' }
+}
+
+export function mapCommit(raw: RawCommit): Commit {
+  const { additions, deletions, changedFilesIfAvailable: changedFiles } = raw
+  return {
+    sha: raw.oid,
+    headline: raw.messageHeadline,
+    body: raw.messageBody,
+    at: raw.committedDate,
+    author: mapActor(raw.author.user),
+    authorName: raw.author.name,
+    stats: changedFiles === null ? null : { additions, deletions, changedFiles },
+  }
 }
 
 /** The host lists every kind of reaction, even with nobody using it. */

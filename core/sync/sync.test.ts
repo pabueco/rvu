@@ -284,6 +284,8 @@ class FakeHost implements HostAdapter {
     return this.threadStates.filter(s => ids.includes(s.nodeId))
   }
 
+  fetchPull = async () => null
+  fetchCommit = async () => null
   renderMarkdown = async () => ''
   mentionableUsers = async () => []
   fetchPrFiles = async () => []

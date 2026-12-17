@@ -10,6 +10,7 @@ import type { FileChange } from '@core/domain/prFiles'
 import type { PrStateChange } from '@core/domain/prStatus'
 import { withoutMessage, withoutPendingReview } from '@core/domain/unconfirmed'
 import type {
+  Commit,
   ConvEvent,
   DiffStats,
   MessageRemote,
@@ -52,6 +53,7 @@ export class FakeGitHub implements HostAdapter {
   private readonly snapshotsByKey = new Map<string, PullSnapshot>()
   /** Each PR's files at its head, and the viewer's Viewed checkboxes on them, by PR key. */
   private readonly prFiles = new Map<string, { files: FileChange[]; viewed: Record<string, ViewedState> }>()
+  private readonly commitsByRepo = new Map<string, Commit[]>()
   /** The index's etag. Only changes to the index move it, as on GitHub. */
   private indexVersion = 1
   private readonly callCounts = new Map<keyof HostAdapter, number>()
@@ -67,6 +69,10 @@ export class FakeGitHub implements HostAdapter {
       this.snapshotsByKey.set(snapshot.pr.key, structuredClone(snapshot))
     }
     this.indexVersion++
+  }
+
+  seedCommit(repo: string, commit: Commit) {
+    this.commitsByRepo.set(repo, [...(this.commitsByRepo.get(repo) ?? []), structuredClone(commit)])
   }
 
   /** The labels the repo offers, which adding one looks its id up in. */
@@ -196,6 +202,20 @@ export class FakeGitHub implements HostAdapter {
         .filter(snapshot => nodeIds.includes(snapshot.pr.nodeId))
         .map(snapshot => ({ ...snapshot, detailUpdatedAt: snapshot.pr.updatedAt })),
     )
+  }
+
+  async fetchPull(repo: string, number: number) {
+    await this.enter('fetchPull')
+    const snapshot = this.inRepo(repo).find(candidate => candidate.pr.number === number)
+    if (!snapshot) return null
+    const { pr } = snapshot
+    return structuredClone({ ...snapshot, pr: { ...pr, signals: null }, detailUpdatedAt: pr.updatedAt })
+  }
+
+  async fetchCommit(repo: string, sha: string) {
+    await this.enter('fetchCommit')
+    const commit = this.commitsByRepo.get(repo)?.find(candidate => candidate.sha.startsWith(sha))
+    return structuredClone(commit ?? null)
   }
 
   async fetchThreadStates(repo: string, nodeIds: string[]) {
