@@ -176,7 +176,7 @@ An agent is a set of shell commands in **Settings > Agents**, with examples for 
 | Start, in a terminal | Prompts in a terminal |
 | Continue, in a terminal | Going on with a session in rvu or in your own terminal |
 
-For questions and prompts in the background, agents read the PR in the folder it's checked out in, or in a worktree of rvu's own when it isn't checked out. rvu asks which one to use when there are several folders, or when the folder misses commits that were pushed. [Agent tab reference](docs/SPEC.md#agent-tab)
+For questions and prompts in the background, agents read the PR in the folder it's checked out in, or in rvu's copy of the PR, a worktree of its own, when it isn't checked out. rvu asks which one to use when there are several folders, or when the folder misses commits that were pushed. [Agent tab reference](docs/SPEC.md#agent-tab)
 
 ## Menu bar and notifications
 

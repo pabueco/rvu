@@ -11,7 +11,7 @@ import { AGENT_ICON } from '~/lib/badges'
  */
 const props = defineProps<{ panel: AgentPanel }>()
 
-const { panelConversation, panelSubject, closePanel, remove, terminalSession } = useAgentQuestions()
+const { panel: openPanel, panelConversation, panelSubject, closePanel, remove, terminalSession } = useAgentQuestions()
 const { sessionItems } = useSessionActions()
 const { snapshots } = useWorkspace()
 const { itemOf } = useReports()
@@ -62,7 +62,9 @@ const lines = computed(() => {
 
 /** Gone with its question, which there's nothing left of to show. */
 async function deleteQuestion(conversationId: string) {
-  if (await attempt(() => remove(conversationId))) closePanel()
+  const { panel } = props
+  // Its run takes a moment to stop, and another panel may be open by then.
+  if ((await attempt(() => remove(conversationId))) && openPanel.value === panel) closePanel()
 }
 
 const menu = computed((): DropdownMenuItem[][] => {

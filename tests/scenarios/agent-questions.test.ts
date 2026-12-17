@@ -730,8 +730,8 @@ describe('the side panel', () => {
     panel.unmount()
   })
 
-  it('each thread and each question about lines has a box of its own', async () => {
-    const { app, pullRequest, first, second } = await openApp()
+  it('each thread, item and question about lines has a box of its own', async () => {
+    const { app, pullRequest, first, second } = await openApp({ annasPr: true })
     const lines = { path: 'a.ts', start: 3, end: 3 }
     const ids = [await app.askAgent(1, lines, 'Why 42?'), await app.askAgent(1, lines, 'Why not 41?')]
     const panel = await app.openAgentPanel({ threadKey: first.key })
@@ -743,8 +743,13 @@ describe('the side panel', () => {
       await panel.setProps({ panel: { prKey: pullRequest.key, conversationId } })
       boxes.push(chatIn(panel).element)
     }
+    // Items count up on each PR, so two PRs have an i1.
+    for (const prKey of ['o/r#1', 'o/r#2']) {
+      await panel.setProps({ panel: { prKey, subject: { kind: 'item', itemKey: 'i1' } } })
+      boxes.push(chatIn(panel).element)
+    }
 
-    expect(new Set(boxes).size).toBe(4)
+    expect(new Set(boxes).size).toBe(6)
     panel.unmount()
   })
 })
