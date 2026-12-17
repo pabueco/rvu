@@ -8,8 +8,9 @@ import {
   agents,
   botThreadsSnapshot,
   checkouts,
-  findings,
+  items,
   prs,
+  reports,
   runs,
 } from '../../../.storybook/fixtures'
 import { withWorkspace } from '../../../.storybook/workspace'
@@ -23,7 +24,7 @@ async function openMenu({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Run' }))
 }
 
-// The rate-limit PR: open comments by the viewer and coderabbit, one finding agreed with and three to check.
+// The rate-limit PR: open comments by the viewer and coderabbit, an item agreed with, two to decide, and two that only inform.
 const meta = preview.meta({
   component: RunMenu,
   args: { pr: prs.rateLimit },
@@ -33,7 +34,8 @@ const meta = preview.meta({
     withWorkspace({
       repos: [API],
       snapshots: [botThreadsSnapshot],
-      findings: Object.values(findings),
+      reports: Object.values(reports),
+      items: Object.values(items),
       setup: () => {
         void agentsPreference.set(agents)
         void checkoutsPreference.set(checkouts)
@@ -67,13 +69,22 @@ export const PickingItems = meta.story({
   },
 })
 
+/** The items that only inform stay out of the list until something is typed. */
+export const SearchingInformation = meta.story({
+  play: async context => {
+    await openMenu(context)
+    await userEvent.click(await page.findByRole('button', { name: /for Address comments$/ }))
+    await userEvent.type(await page.findByPlaceholderText('Search comments and items…'), 'bucket')
+  },
+})
+
 /** Long names are cut off, and many actions scroll. */
 export const ManyActions = meta.story({
   decorators: [
     withWorkspace({
       setup: () =>
         void actionsPreference.set([
-          promptAction({ name: 'Address the comments and findings, then run the checks and write a summary' }),
+          promptAction({ name: 'Address the comments and items, then run the checks and write a summary' }),
           ...Array.from({ length: 16 }, (_, index) =>
             commandAction({ id: `test-${index}`, name: `Test package ${index + 1}` }),
           ),

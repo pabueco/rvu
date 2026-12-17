@@ -1,31 +1,36 @@
-import { commentText, findingPlace } from '../agents/findingText'
-import { sectionOf, sortFindings, type Finding } from '../agents/findings'
+import { placeOfLines } from '../agents/references'
+import { awaitsYou, isSettled, type Item, type Report } from '../agents/reports'
 import { previewOf } from '../domain/preview'
 import { fileOf } from '../domain/threadActivity'
 import type { ThreadView } from '../domain/threadView'
 import type { ThreadRecord } from '../domain/types'
 
-/** A comment or finding an action was given to work on. */
+/**
+ * A comment or an item an action was given to work on. Runs stored by older versions may hold `kind: 'finding'`,
+ * which nothing reads any more.
+ */
 export interface ItemRef {
-  kind: 'comment' | 'finding'
+  kind: 'comment' | 'item'
   key: string
 }
 
-export type ItemSection = 'comments' | 'agreed' | 'undecided'
+export type ItemSection = 'comments' | 'agreed' | 'undecided' | 'information'
 
 export const ITEM_SECTIONS: Record<ItemSection, string> = {
   comments: 'Open comments',
   agreed: 'Agreed',
   undecided: 'Not decided yet',
+  information: 'Information',
 }
 
-/** What the list of an action's items shows for one comment or finding. */
+/** What the list of an action's items shows for one comment or item. */
 export interface PickableItem {
   ref: ItemRef
   section: ItemSection
   ticked: boolean
-  author: string | null
-  /** "session.ts:24", "Main thread", "Review". */
+  /** Who wrote a comment, or the labels of an item. */
+  from: string | null
+  /** "session.ts:24", "Main thread", "Review", or the title of the report an item has no place in. */
   place: string
   preview: string
 }
@@ -56,34 +61,64 @@ function commentItem(view: ThreadView): PickableItem | null {
     ref: { kind: 'comment', key: thread.key },
     section: 'comments',
     ticked: thread.kind === 'code' && view.state === 'needs_you',
-    author: shown.actor?.login ?? null,
+    from: shown.actor?.login ?? null,
     place: placeOf(thread),
     preview: previewOf(shown.body),
   }
 }
 
-function findingItem(finding: Finding): PickableItem | null {
-  const section = sectionOf(finding)
-  if (section !== 'agreed' && section !== 'to-check') return null
+/** The first lines or file an item points at, in plain text. An item may point at a comment only, or at nothing. */
+function placeOfItem({ references }: Item, report: Report): string {
+  const lines = references.find(reference => reference.kind === 'lines')
+  if (lines) return placeOfLines(lines).replaceAll('`', '')
+
+  const file = references.find(reference => reference.kind === 'file')
+  return file ? file.path : report.title
+}
+
+/** Settled items are left out. One the user agreed with is ticked, one that needs them is undecided. */
+function sectionOfItem(item: Item): ItemSection | null {
+  if (isSettled(item)) return null
+  if (item.answer?.kind === 'agree') return 'agreed'
+
+  return awaitsYou(item) ? 'undecided' : 'information'
+}
+
+function reportedItem(item: Item, report: Report): PickableItem | null {
+  const section = sectionOfItem(item)
+  if (!section) return null
 
   return {
-    ref: { kind: 'finding', key: finding.key },
-    section: section === 'agreed' ? 'agreed' : 'undecided',
+    ref: { kind: 'item', key: item.key },
+    section,
     ticked: section === 'agreed',
-    author: null,
-    place: findingPlace(finding),
-    preview: commentText(finding),
+    from: item.labels.join(', ') || null,
+    place: placeOfItem(item, report),
+    preview: item.title,
   }
 }
 
+/** The newest report's items first, each report's in the order its agent reported them. */
+function reportedItems(reports: readonly Report[], items: readonly Item[]): PickableItem[] {
+  const newestFirst = [...reports].sort((a, b) => b.at.localeCompare(a.at))
+
+  return newestFirst
+    .flatMap(report => items.filter(item => item.reportKey === report.key).map(item => reportedItem(item, report)))
+    .filter((item): item is PickableItem => item !== null)
+}
+
 /**
- * What an action can take along from a PR, in the list's order, and which of it starts ticked: the
- * code comments in state needs_you and the findings the user agreed with. A thread whose code
- * changed is in state addressed, not needs_you, so the state alone keeps it unticked. Takes all of
- * the PR's views and findings, not a filtered list.
+ * What an action can take along from a PR, in the list's order, and which of it starts ticked: the code
+ * comments in state needs_you and the items the user agreed with. A thread whose code changed is in state
+ * addressed, not needs_you, so the state alone keeps it unticked. Takes all of the PR's views, reports and
+ * items, not a filtered list.
  */
-export function pickableItems(views: readonly ThreadView[], findings: readonly Finding[]): PickableItem[] {
-  const items = [...views.map(commentItem), ...sortFindings(findings).map(findingItem)].filter(
+export function pickableItems(
+  views: readonly ThreadView[],
+  reports: readonly Report[],
+  items: readonly Item[],
+): PickableItem[] {
+  const listed = [...views.map(commentItem), ...reportedItems(reports, items)].filter(
     (item): item is PickableItem => item !== null,
   )
 
@@ -91,5 +126,5 @@ export function pickableItems(views: readonly ThreadView[], findings: readonly F
     SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section)
   const tickedFirst = (a: PickableItem, b: PickableItem) => Number(b.ticked) - Number(a.ticked)
 
-  return items.sort((a, b) => bySection(a, b) || tickedFirst(a, b))
+  return listed.sort((a, b) => bySection(a, b) || tickedFirst(a, b))
 }

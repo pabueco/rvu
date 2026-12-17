@@ -7,14 +7,15 @@ import {
   codeThread,
   commandAction,
   comment,
-  finding,
+  item,
   me,
   pr,
   promptAction,
+  report,
   snapshot,
 } from '@core/testing/builders'
 import { boot } from './driver'
-import { addFindingToDb, addRepoToDb, createWorld } from './world'
+import { addReportToDb, addRepoToDb, createWorld } from './world'
 
 export const CHECKOUT = '/src/r'
 
@@ -31,11 +32,18 @@ export const claude: Agent = {
   terminalContinueCommand: null,
 }
 
+/** Agreed with the note "Only the last page", and on line 3 of `a.ts`, read at `base..h1`. */
+const agreedItem = item({
+  answer: { kind: 'agree', note: 'Only the last page', at: '2025-12-31T11:00:00Z' },
+  references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3 }],
+  code: { base: 'base', head: 'h1', snapshot: false },
+})
+
 /**
- * PR 1 by anna, checked out, with a comment that needs the viewer, one that waits for anna, and a finding they agreed
- * with. `address` is a prompt for `claude`, and `count` a command that takes everything.
+ * PR 1 by anna, checked out, with a comment that needs the viewer and one that waits for anna. `agreed` adds a report
+ * with an item the viewer agreed with. `address` is a prompt for `claude`, and `count` a command that takes everything.
  */
-export async function openCommentedApp(extra: Partial<PullRequest> = {}) {
+export async function openCommentedApp(extra: Partial<PullRequest> = {}, { agreed = false } = {}) {
   const world = createWorld()
   const pullRequest = pr(1, { title: 'Fix login', ...extra })
   const answered = codeThread(pullRequest, 'T1', { path: 'a.ts' })
@@ -54,7 +62,7 @@ export async function openCommentedApp(extra: Partial<PullRequest> = {}) {
     { path: '/src/r-1', head: 'h1', branch: 'b1' },
   ])
   await addRepoToDb(world, 'o/r')
-  await addFindingToDb(world, finding({ decision: { kind: 'agreed', at: '2025-12-31T11:00:00Z', draft: null } }))
+  if (agreed) await addReportToDb(world, report(), agreedItem)
 
   const app = await boot(world)
   await app.setCheckout('o/r', CHECKOUT)
@@ -63,7 +71,7 @@ export async function openCommentedApp(extra: Partial<PullRequest> = {}) {
 
   const ticked: ItemRef[] = [
     { kind: 'comment', key: answered.key },
-    { kind: 'finding', key: 'f1' },
+    ...(agreed ? [{ kind: 'item' as const, key: agreedItem.key }] : []),
   ]
   return { app, world, pullRequest, seeded, answered, waiting, ticked }
 }

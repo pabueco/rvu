@@ -190,7 +190,7 @@ const NOT_CHECKED_OUT = [{ path: CHECKOUT, head: 'base', branch: 'main' }]
 
 describe('what an action takes along', () => {
   it("a prompt starts its agent where the PR is checked out, with what's ticked", async () => {
-    const { app, world, ticked } = await openCommentedApp()
+    const { app, world, ticked } = await openCommentedApp({}, { agreed: true })
 
     const run = await start(app, 'address')
 
@@ -198,7 +198,7 @@ describe('what an action takes along', () => {
     expect(started).toMatchObject({ command: claude.terminalStartCommand, cwd: '/src/r-1' })
     expect(started.env.RVU_PROMPT).toMatch(/^Address the comments\n\nPR #1: Fix login/)
     expect(started.env.RVU_PROMPT).toContain('@anna: It is the answer')
-    expect(started.env.RVU_PROMPT).toContain('Regression: Drops rows')
+    expect(started.env.RVU_PROMPT).toContain('i1: Drops rows')
     expect(started.env.RVU_PROMPT).not.toContain('Rename this')
     expect(run).toMatchObject({
       folder: '/src/r-1',

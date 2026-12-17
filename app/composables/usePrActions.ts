@@ -24,10 +24,10 @@ import { DEFAULT_ACTIONS } from '~/lib/actionPresets'
 import { errorText } from '~/lib/errorText'
 import { actionsPreference, defaultActionsAddedPreference } from './preferences/settings'
 import { useActionRuns, type LaunchOptions } from './useActionRuns'
-import { useAgentFindings } from './useAgentFindings'
 import { useAgentRuns, type FolderSetup } from './useAgentRuns'
 import { useAppDialogs, type CheckoutRequest } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
+import { useReports } from './useReports'
 import { useWorkspace } from './useWorkspace'
 import { resetWaitingActions, startKey, useWaitingActions } from './useWaitingActions'
 import { useWorktrees } from './useWorktrees'
@@ -123,7 +123,7 @@ export function usePrActions() {
   init()
   const { actions, agents, defaultAgentId, checkouts } = usePreferences()
   const { snapshots, findThread, threadsOfPr, providerOf } = useWorkspace()
-  const { findingOf, findingsOf, textForAgent } = useAgentFindings()
+  const { itemOf, itemsOf, reportsOf, textForAgent } = useReports()
   const { runs, states, launch, showGoing } = useActionRuns()
   const { withSetup } = useAgentRuns()
   const { checkedOutIn, gitPath } = useWorktrees()
@@ -149,7 +149,8 @@ export function usePrActions() {
       }
     })
 
-  const itemsOn = (pr: PullRequest): PickableItem[] => pickableItems(threadsOfPr(pr.key), findingsOf(pr.key))
+  const itemsOn = (pr: PullRequest): PickableItem[] =>
+    pickableItems(threadsOfPr(pr.key), reportsOf(pr.key), itemsOf(pr.key))
 
   /** Only what the action takes, so its run doesn't say it got more. */
   function givenTo(action: Action, pr: PullRequest, { note = '', items }: StartOptions): Given {
@@ -164,15 +165,19 @@ export function usePrActions() {
     }
   }
 
-  /** The comment or finding as it reads now. Null once it's gone. */
+  /** The comment or item as it reads now. Null once it's gone, as is a finding a run from an older version had. */
   async function textOf(ref: ItemRef, pr: PullRequest): Promise<string | null> {
     if (ref.kind === 'comment') {
       const view = findThread(ref.key)
       return view && threadForAgent(view)
     }
 
-    const finding = findingOf(pr.key, ref.key)
-    return finding && textForAgent(finding, pr)
+    // Typed as text, as what an older version stored may be a finding.
+    const kind: string = ref.kind
+    if (kind !== 'item') return null
+
+    const item = itemOf(pr.key, ref.key)
+    return item && textForAgent(item, pr)
   }
 
   /** The run in that folder, and what it's started with, once the items are read. */

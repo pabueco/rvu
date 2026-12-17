@@ -4,6 +4,7 @@ import { migrate } from '@adapters/store/migrations'
 import { SqliteStore } from '@adapters/store/sqliteStore'
 import type { ActionRun } from '@core/actions/run'
 import type { Finding } from '@core/agents/findings'
+import type { Item, Report } from '@core/agents/reports'
 import type { EditorLaunch } from '@core/domain/editor'
 import { NO_COMMENTS, type DocumentEntry } from '@core/documents/documents'
 import type { Draft } from '@core/drafts/drafts'
@@ -152,6 +153,14 @@ export async function addDraftToDb(world: World, draft: Draft) {
 export async function addRunsToDb(world: World, runs: ActionRun[]) {
   await migrate(world.db)
   await new SqliteStore(world.db).saveRuns(runs)
+}
+
+/** A report and its item, which the app already had stored before this scenario starts. */
+export async function addReportToDb(world: World, report: Report, item: Item) {
+  await migrate(world.db)
+  const store = new SqliteStore(world.db)
+  await store.saveReport(report)
+  await store.saveItem(item)
 }
 
 /** A review's finding the app already had stored before this scenario starts. */

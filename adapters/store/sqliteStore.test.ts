@@ -608,7 +608,7 @@ describe('SqliteStore', () => {
         note: 'Mind the cache',
         items: [
           { kind: 'comment', key: 'o/r#1:c1' },
-          { kind: 'finding', key: 'f1' },
+          { kind: 'item', key: 'i1' },
         ],
         code: { base: 'b1', head: 'h1', snapshot: false },
       }),

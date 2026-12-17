@@ -1,9 +1,10 @@
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
-import { commandAction, promptAction } from '@core/testing/builders'
+import type { ItemRef } from '@core/actions/items'
+import { commandAction, fileChange, promptAction } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import type RunMenuComponent from '~/components/actions/RunMenu.vue'
-import { address, claude, count, openCommentedApp } from './harness/commentedPr'
+import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import { stubLayout } from './harness/dom'
 import type { App } from './harness/driver'
 import type { World } from './harness/world'
@@ -12,7 +13,7 @@ const test = commandAction()
 
 /** The Run menu of the PR with things to address, open. It sits outside the mounted component, as any popover does. */
 async function openMenu(setUp: (app: App) => Promise<void> = async () => {}) {
-  const opened = await openCommentedApp()
+  const opened = await openCommentedApp({}, { agreed: true })
   const { app, pullRequest } = opened
   await app.defineActions([address, count, test])
   await setUp(app)
@@ -208,7 +209,7 @@ describe('what an action takes along from the run menu', () => {
       return menu.entries().length
     }
 
-    // Both comments were started by me, and the finding has no author.
+    // Both comments were started by me, and the item has no labels.
     expect(await found('me ·')).toBe(2)
     expect(await found('b.ts')).toBe(1)
     expect(await found('Rename')).toBe(1)
@@ -246,6 +247,51 @@ describe('what an action takes along from the run menu', () => {
 
     expect(menu.note()?.value).toBe('')
     expect(menu.count('Address comments')).toBe('2')
+  })
+})
+
+describe('an item the user agreed with, from the run menu', () => {
+  it('goes to the next action, with its text, its code and their note', async () => {
+    const { world, menu } = await openMenu()
+    world.git.setHistory(CHECKOUT, {
+      repo: 'o/r',
+      parents: { base: [], h1: ['base'] },
+      diffs: { 'base..h1': [fileChange('a.ts', { patch: '@@ -3 +3 @@\n-const answer = 41\n+const answer = 42' })] },
+      unfetched: [],
+    })
+    expect(menu.count('Address comments')).toBe('2')
+
+    await menu.click('Address comments')
+
+    const prompt = world.runs.started[0]!.env.RVU_PROMPT
+    expect(prompt).toContain('i1: Drops rows')
+    expect(prompt).toContain('The last page is never sent')
+    expect(prompt).toContain('+const answer = 42')
+    expect(prompt).toContain("The developer's note: Only the last page")
+  })
+
+  it('is left out of the list once it is dismissed', async () => {
+    const { app, menu, ticked } = await openMenu()
+    await menu.openList('Address comments')
+    expect(menu.entries()).toHaveLength(3)
+
+    await app.answerItem(1, ticked[1]!.key, 'dismiss')
+    await app.passTime(200)
+
+    expect(menu.entries()).toHaveLength(2)
+  })
+
+  it('is left out of a run that started from a finding of an older version', async () => {
+    const { app, world, answered } = await openMenu()
+    const stored = [
+      { kind: 'comment', key: answered.key },
+      { kind: 'finding', key: 'f1' },
+    ] as ItemRef[]
+
+    await app.runAction('address', 1, { items: stored, fresh: true })
+
+    expect(app.runs()[0]!.items).toEqual([{ kind: 'comment', key: answered.key }])
+    expect(world.runs.started[0]!.env.RVU_PROMPT).toContain('@anna: It is the answer')
   })
 })
 

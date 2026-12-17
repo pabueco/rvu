@@ -5,7 +5,7 @@ import type { PullRequest } from '@core/domain/types'
 import { actionIcon } from '~/lib/actionModes'
 import { keepMovedFocus } from '~/lib/keepMovedFocus'
 
-// The viewer's actions for a PR, and what one starts with: a note, and the comments and findings
+// The viewer's actions for a PR, and what one starts with: a note, and the comments and items
 // ticked. Both count for one run, so opening the menu starts them over.
 // WebKit's Tab skips buttons that have no tabindex, so the ones in here have one.
 const props = defineProps<{ pr: PullRequest }>()
@@ -80,7 +80,7 @@ const rows = computed(() => {
     problem,
     disabled: problem !== null || (hasNote.value && !takesNote(action)),
     takesItems: takesItems(action),
-    countLabel: `${ticked.value.length} of ${items.value.length} comments and findings for ${action.name}`,
+    countLabel: `${ticked.value.length} of ${items.value.length} comments and items for ${action.name}`,
   }))
 })
 

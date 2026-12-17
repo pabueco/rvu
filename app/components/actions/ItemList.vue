@@ -2,7 +2,7 @@
 import type { Action } from '@core/actions/action'
 import { ITEM_SECTIONS, itemId, type ItemRef, type ItemSection, type PickableItem } from '@core/actions/items'
 
-// Picks the comments and findings an action works on, and can start it with them.
+// Picks the comments and items an action works on, and can start it with them.
 // The tabindexes are for WebKit, as in the Run menu.
 const props = defineProps<{ items: PickableItem[]; action: Action }>()
 const emit = defineEmits<{ back: []; run: [] }>()
@@ -15,14 +15,21 @@ const tickedIds = computed({
   },
 })
 
-const entryOf = ({ ref, author, place, preview }: PickableItem) => ({
+const entryOf = ({ ref, from, place, preview }: PickableItem) => ({
   id: itemId(ref),
-  label: author ? `${author} · ${place}` : place,
+  label: from ? `${from} · ${place}` : place,
   description: preview,
 })
 
+const search = ref('')
+
+/** Information is only there to be found, as nothing in it needs the user. */
+const shownSections = computed(() =>
+  (Object.keys(ITEM_SECTIONS) as ItemSection[]).filter(section => section !== 'information' || search.value !== ''),
+)
+
 const groups = computed(() =>
-  (Object.keys(ITEM_SECTIONS) as ItemSection[]).map(section => ({
+  shownSections.value.map(section => ({
     id: section,
     label: ITEM_SECTIONS[section],
     items: props.items.filter(item => item.section === section).map(entryOf),
@@ -30,7 +37,7 @@ const groups = computed(() =>
 )
 
 /** All of them, where the palette stops at 12. Not written in the template: a new object sends it back to its first entry. */
-const search = computed(() => ({ resultLimit: props.items.length }))
+const fuse = computed(() => ({ resultLimit: props.items.length }))
 </script>
 
 <template>
@@ -48,12 +55,13 @@ const search = computed(() => ({ resultLimit: props.items.length }))
 
   <UCommandPalette
     v-model="tickedIds"
+    v-model:search-term="search"
     multiple
     value-key="id"
     :groups="groups"
-    :fuse="search"
+    :fuse="fuse"
     preserve-group-order
-    placeholder="Search comments and findings…"
+    placeholder="Search comments and items…"
     :ui="{
       label: 'font-medium text-muted',
       itemLabel: 'text-xs',
@@ -67,8 +75,8 @@ const search = computed(() => ({ resultLimit: props.items.length }))
       <UCheckbox :model-value="tickedIds.includes(item.id)" inert />
     </template>
 
-    <template #empty="{ searchTerm }">
-      {{ searchTerm ? `Nothing matches “${searchTerm}”.` : 'No open comments or findings.' }}
+    <template #empty>
+      {{ search ? `Nothing matches “${search}”.` : 'No open comments or items.' }}
     </template>
 
     <template #footer>
