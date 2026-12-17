@@ -1,7 +1,7 @@
 // What agents report on a PR: reports with items, and the answers to them. rvu keeps what they say and checks none of it.
 import type { Draft } from '../drafts/drafts'
 import type { RunAgent } from './agent'
-import { pointsAtLines, type CodeVersion, type Reference } from './references'
+import { pointsAtLines, type CodeVersion, type ItemReference, type Reference } from './references'
 
 export interface ReportFields {
   title: string
@@ -32,7 +32,7 @@ export type ItemAnswer =
 export interface ItemFields {
   title: string
   text: string
-  references: Reference[]
+  references: ItemReference[]
   labels: string[]
   needsYou: boolean
   important: boolean

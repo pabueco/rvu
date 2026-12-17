@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { item, report } from '../testing/builders'
-import { parseDone, parseItem, parseReport, reportsText } from './reportTools'
+import { parseDone, parseItem, parseReport, REPORTING_TOOLS, reportsText } from './reportTools'
 
 describe('parseReport', () => {
   const full = { title: 'Review', introduction: 'Exports stream now [1].', references: [{ path: 'a.ts' }] }
@@ -131,6 +131,39 @@ describe('reportsText', () => {
         ],
       },
     ])
+  })
+
+  it('an item keeps its marks, and list_reports gives them back as show_here: true', () => {
+    const asked = [{ path: 'a.ts', show_here: true }, { path: 'b.ts' }]
+    const parsed = parseItem({ report: 'r1', title: 'Drops rows', text: 'Never sent.', references: asked })
+    if (!parsed.ok || parsed.value.kind !== 'new') throw new Error('not taken')
+
+    expect(parsed.value.fields.references).toStrictEqual([
+      { kind: 'file', path: 'a.ts', showHere: true },
+      { kind: 'file', path: 'b.ts' },
+    ])
+    const [{ items }] = read([report()], [item(parsed.value.fields)]) as [{ items: [{ references: unknown }] }]
+    expect(items[0].references).toStrictEqual(asked)
+  })
+
+  it('a report’s own references have no show_here, in its schema or read from a call', () => {
+    const schemaOf = (tool: string) =>
+      JSON.stringify(REPORTING_TOOLS.find(({ name }) => name === tool)!.inputSchema.properties)
+    const parsed = parseReport({
+      title: 'Review',
+      introduction: 'Fine.',
+      references: [{ path: 'a.ts', show_here: true }],
+    })
+
+    expect(schemaOf('report_item')).toContain('show_here')
+    expect(schemaOf('report')).not.toContain('show_here')
+    expect(parsed).toStrictEqual({
+      ok: true,
+      value: {
+        kind: 'new',
+        fields: { title: 'Review', introduction: 'Fine.', references: [{ kind: 'file', path: 'a.ts' }] },
+      },
+    })
   })
 
   it('says who answered each item, and how', () => {

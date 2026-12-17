@@ -1,6 +1,14 @@
 // The tools agents report with: what they say about themselves, how a call is read, and the lists as text.
 import type { McpTool } from './mcp'
-import { fieldsOf, parseReferences, REFERENCES_SCHEMA, type Reference } from './references'
+import {
+  fieldsOf,
+  ITEM_REFERENCES_SCHEMA,
+  parseItemReferences,
+  parseReferences,
+  REFERENCES_SCHEMA,
+  type ItemReference,
+  type Reference,
+} from './references'
 import { reporterName, type Item, type ItemAnswer, type ItemFields, type Report, type ReportFields } from './reports'
 
 const POINTING =
@@ -37,7 +45,7 @@ const REPORT_ITEM_TOOL: McpTool = {
         type: 'string',
         description: 'Markdown: what the developer has to know to decide, short. Needed for a new item.',
       },
-      references: REFERENCES_SCHEMA,
+      references: ITEM_REFERENCES_SCHEMA,
       labels: {
         type: 'array',
         items: { type: 'string' },
@@ -123,10 +131,14 @@ const readText = (call: Call, name: string, errors: string[]) =>
 const readYesOrNo = (call: Call, name: string, errors: string[]) =>
   read(call[name], isYesOrNo, `${name} must be true or false.`, errors)
 
-function readReferences(call: Call, errors: string[]): Reference[] | undefined {
+function readReferences<T extends Reference>(
+  call: Call,
+  parse: (value: unknown) => { references: T[]; errors: string[] },
+  errors: string[],
+): T[] | undefined {
   if (!isGiven(call.references)) return undefined
 
-  const parsed = parseReferences(call.references)
+  const parsed = parse(call.references)
   errors.push(...parsed.errors)
   return parsed.references
 }
@@ -149,7 +161,7 @@ export function parseReport(
   const key = readText(call, 'id', errors)
   const title = readText(call, 'title', errors)
   const introduction = readText(call, 'introduction', errors)
-  const references = readReferences(call, errors)
+  const references = readReferences(call, parseReferences, errors)
   if (errors.length > 0) return { ok: false, errors }
 
   if (key !== undefined) {
@@ -174,7 +186,7 @@ export function parseItem(
   const report = readText(call, 'report', errors)
   const title = readText(call, 'title', errors)
   const text = readText(call, 'text', errors)
-  const references = readReferences(call, errors)
+  const references = readReferences(call, parseItemReferences, errors)
   const labels = read(call.labels, isTexts, 'labels must be a list of text.', errors)
   const needsYou = readYesOrNo(call, 'needs_you', errors)
   const important = readYesOrNo(call, 'important', errors)
@@ -226,6 +238,11 @@ function referenceEntry(reference: Reference) {
   }
 }
 
+const itemReferenceEntry = (reference: ItemReference) => ({
+  ...referenceEntry(reference),
+  ...(reference.showHere && { show_here: true }),
+})
+
 /** The commits the references are at, which an agent can read them from with git. */
 const codeEntry = ({ code }: Report | Item) => code && { base: code.base, head: code.head }
 
@@ -241,7 +258,7 @@ const itemEntry = (item: Item) => ({
   id: item.key,
   title: item.title,
   text: item.text,
-  references: item.references.map(referenceEntry),
+  references: item.references.map(itemReferenceEntry),
   labels: item.labels,
   needs_you: item.needsYou,
   important: item.important,

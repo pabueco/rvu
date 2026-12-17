@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fileChange, item } from '../testing/builders'
-import { commentPlace, commentTarget, itemForAgent, itemForGitHub, linesAfter } from './itemText'
-import type { CodeLines, LinesCode, Reference } from './references'
+import { commentPlace, commentTarget, itemForAgent, itemForGitHub, itemPlace, linesAfter } from './itemText'
+import type { CodeLines, ItemReference, LinesCode, Reference } from './references'
 
 const route: Reference = { kind: 'lines', path: 'server/export.ts', at: 'head', start: 20, end: 21 }
 const handler: Reference = { kind: 'lines', path: 'server/errors.ts', at: 'base', start: 2, end: 2 }
@@ -144,7 +144,36 @@ describe('linesAfter', () => {
   })
 })
 
+const shown = (reference: Reference): ItemReference => ({ ...reference, showHere: true })
+
+describe('itemPlace', () => {
+  it('names the first lines, then the first file', () => {
+    expect(itemPlace({ references: [file, route, handler] })).toBe('export.ts:20-21')
+    expect(itemPlace({ references: [other, file] })).toBe('csv.ts')
+    expect(itemPlace({ references: [other] })).toBeNull()
+  })
+
+  it('goes by the marked lines, not the first', () => {
+    expect(itemPlace({ references: [route, shown(handler)] })).toBe('errors.ts:2 before this PR')
+  })
+})
+
 describe('commentTarget', () => {
+  it('goes by the marked lines, not the first', () => {
+    expect(commentTarget({ references: [route, shown(handler)] })).toEqual({ kind: 'lines', lines: shown(handler) })
+  })
+
+  it('goes by marked lines rather than an unmarked comment', () => {
+    expect(commentTarget({ references: [comment, shown(route)] })).toMatchObject({ kind: 'lines' })
+  })
+
+  it('replies if the comment is the marked one', () => {
+    expect(commentTarget({ references: [route, shown(comment)] })).toEqual({
+      kind: 'reply',
+      threadKey: 'o/r#214:t:T1',
+    })
+  })
+
   it('prefers a comment, then the first lines, then the first file', () => {
     expect(commentTarget(cutOff)).toEqual({ kind: 'reply', threadKey: 'o/r#214:t:T1' })
     expect(commentTarget({ references: [file, route, handler] })).toMatchObject({ kind: 'lines', lines: route })

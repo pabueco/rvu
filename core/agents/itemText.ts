@@ -7,7 +7,15 @@ import { fenced } from '../domain/threadForAgent'
 import type { CommentPlace } from '../domain/types'
 import { shortSha } from '../domain/words'
 import { answerForGitHub, type GitHubNames } from './answer'
-import { placeOfLines, type CodeLines, type LinesCode, type LinesOrFile, type Reference } from './references'
+import {
+  markedFirst,
+  placeOfLines,
+  type CodeLines,
+  type ItemReference,
+  type LinesCode,
+  type LinesOrFile,
+  type Reference,
+} from './references'
 import { noteOf, type Item } from './reports'
 
 function fencedCode(code: LinesCode, { start, end }: CodeLines): string {
@@ -59,8 +67,14 @@ export function itemForAgent(
   ].join('\n\n')
 }
 
-/** The first lines or file an item points at: "export.ts:20", and "before this PR" for lines at base. */
-export function itemPlace({ references }: Pick<Item, 'references'>): string | null {
+/**
+ * The first lines or file an item points at, the marked ones first: "export.ts:20", and "before this PR" for lines at
+ * base.
+ */
+export const itemPlace = ({ references }: { references: readonly ItemReference[] }): string | null =>
+  markedFirst(references, firstPlace)
+
+function firstPlace(references: readonly ItemReference[]): string | null {
   const lines = references.find(reference => reference.kind === 'lines')
   if (lines) {
     const place = pathWithLines(fileName(lines.path), lines)
@@ -110,8 +124,12 @@ export function linesAfter(lines: CodeLines, changes: readonly FileChange[]): Li
 export type CommentTarget =
   { kind: 'reply'; threadKey: string } | { kind: 'lines'; lines: CodeLines } | { kind: 'file'; path: string }
 
-/** Where a comment made from the item goes: in the thread it's about, else on its first lines, else on its first file. */
-export function commentTarget({ references }: Pick<Item, 'references'>): CommentTarget | null {
+/** Where a comment made from the item goes: where the item shows, if it's marked anywhere. */
+export const commentTarget = ({ references }: Pick<Item, 'references'>): CommentTarget | null =>
+  markedFirst(references, firstTarget)
+
+/** In the thread it's about, else on its first lines, else on its first file. */
+function firstTarget(references: readonly ItemReference[]): CommentTarget | null {
   const comment = references.find(reference => reference.kind === 'comment')
   if (comment) return { kind: 'reply', threadKey: comment.threadKey }
 

@@ -28,30 +28,47 @@ export type Reference =
   | { kind: 'comment'; threadKey: string }
   | { kind: 'item'; itemKey: string }
 
+/** An item's reference. Marked, the item shows at it: in the diff, or under the comment. */
+export type ItemReference = Reference & { showHere?: true }
+
 /** Lines, or only their file where the lines can't be named. */
 export type LinesOrFile = Extract<Reference, { kind: 'lines' | 'file' }>
 
-/** The schema of a tool's `references`. */
-export const REFERENCES_SCHEMA: Record<string, unknown> = {
+const REFERENCE_PROPERTIES = {
+  path: { type: 'string', description: "The file's path in the repo" },
+  start: { type: 'integer', minimum: 1, description: 'The first line, counted from 1' },
+  end: { type: 'integer', minimum: 1, description: 'The last line, included. Left out, it is start' },
+  at: {
+    type: 'string',
+    enum: ['base', 'head'],
+    description: 'The version the line numbers are from: base is the merge base. Left out, it is head',
+  },
+  comment: { type: 'string', description: "A comment thread's id, from list_comments" },
+  item: { type: 'string', description: "An item's key, such as i3" },
+}
+
+const referencesSchema = (properties: Record<string, unknown>): Record<string, unknown> => ({
   type: 'array',
   items: {
     type: 'object',
     description:
       'One of: lines of a file { path, start, end, at }, a whole file { path }, a comment { comment }, or an item { item }.',
-    properties: {
-      path: { type: 'string', description: "The file's path in the repo" },
-      start: { type: 'integer', minimum: 1, description: 'The first line, counted from 1' },
-      end: { type: 'integer', minimum: 1, description: 'The last line, included. Left out, it is start' },
-      at: {
-        type: 'string',
-        enum: ['base', 'head'],
-        description: 'The version the line numbers are from: base is the merge base. Left out, it is head',
-      },
-      comment: { type: 'string', description: "A comment thread's id, from list_comments" },
-      item: { type: 'string', description: "An item's key, such as i3" },
-    },
+    properties,
   },
-}
+})
+
+/** The schema of a tool's `references`. */
+export const REFERENCES_SCHEMA = referencesSchema(REFERENCE_PROPERTIES)
+
+/** The same for an item's, which can be marked. */
+export const ITEM_REFERENCES_SCHEMA = referencesSchema({
+  ...REFERENCE_PROPERTIES,
+  show_here: {
+    type: 'boolean',
+    description:
+      'Shows the item right at this reference too: in the diff at these lines or on this file, if the PR changes them, or under this comment. Without it, the item is only in the report. Set it where the developer should come across the item, usually on one reference. In a report that explains the PR, leave it out of most items.',
+  },
+})
 
 export const fieldsOf = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
@@ -70,6 +87,31 @@ export function parseReferences(value: unknown): { references: Reference[]; erro
   })
 
   return { references, errors }
+}
+
+/** As `parseReferences`, with each one's mark. */
+export function parseItemReferences(value: unknown): { references: ItemReference[]; errors: string[] } {
+  const parsed = parseReferences(value)
+  if (parsed.errors.length > 0) return parsed
+
+  // Without errors there's one reference per entry.
+  const marks = ((value ?? []) as unknown[]).map(entry => fieldsOf(entry).show_here ?? false)
+  const errors = marks.flatMap((mark, index) =>
+    typeof mark === 'boolean' ? [] : [`references[${index}].show_here must be true or false.`],
+  )
+  const references = parsed.references.map((reference, index) =>
+    marks[index] === true ? { ...reference, showHere: true as const } : reference,
+  )
+
+  return { references, errors }
+}
+
+/** What `pick` finds among the marked references, else among all of them. */
+export function markedFirst<T>(
+  references: readonly ItemReference[],
+  pick: (references: readonly ItemReference[]) => T | null,
+): T | null {
+  return pick(references.filter(({ showHere }) => showHere)) ?? pick(references)
 }
 
 type ParsedReference = { ok: true; reference: Reference } | { ok: false; errors: string[] }

@@ -1,5 +1,5 @@
 import { computed, readonly, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import type { CodeLines, Reference } from '@core/agents/references'
+import { markedFirst, type CodeLines, type Reference } from '@core/agents/references'
 import type { Item } from '@core/agents/reports'
 import { prPushes } from '@core/domain/prPushes'
 import { repoOfPrKey, type PullSnapshot } from '@core/domain/types'
@@ -18,7 +18,7 @@ const isAtHead = (reference: Reference): reference is CodeLines & { kind: 'lines
   reference.kind === 'lines' && reference.at === 'head'
 
 /**
- * When a push changed an item's code since it was reported, who pushed it: the first lines at the head it points at.
+ * When a push changed an item's code since it was reported, who pushed it: the first lines at the head it points at, the marked ones first.
  * Never for a snapshot of the viewer's folder, where their own changes after it are expected.
  */
 export function useCodeChange(item: MaybeRefOrGetter<Item | null>) {
@@ -30,7 +30,7 @@ export function useCodeChange(item: MaybeRefOrGetter<Item | null>) {
     const snapshot = current && snapshots.value.get(current.prKey)
     if (!snapshot || !current.code || current.code.snapshot) return null
 
-    const lines = current.references.find(isAtHead)
+    const lines = markedFirst(current.references, references => references.find(isAtHead) ?? null)
     return lines ? { snapshot, lines, from: { head: current.code.head, at: current.at } } : null
   })
 

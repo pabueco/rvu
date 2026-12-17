@@ -164,6 +164,14 @@ describe('itemDetail', () => {
     expect(itemDetail(onComment, noThread)).toBe('login.ts:41')
   })
 
+  it('names the marked lines rather than a comment that isn’t marked', () => {
+    const [lines, comment] = onComment.references
+
+    expect(itemDetail({ ...onComment, references: [{ ...lines!, showHere: true }, comment!] }, () => thread)).toBe(
+      'login.ts:41',
+    )
+  })
+
   it('says only how it was settled, and by whom if not the user', () => {
     expect(itemDetail({ ...bug, answer: { ...done, by: { name: 'Claude Code', note: '' } } }, noThread)).toBe(
       'Done by Claude Code',

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { parseReferences, placeOfLines, pointsAtLines } from './references'
+import {
+  markedFirst,
+  parseItemReferences,
+  parseReferences,
+  placeOfLines,
+  pointsAtLines,
+  type ItemReference,
+} from './references'
 
 describe('parseReferences', () => {
   it('reads lines, where the end is the start and the version the head unless given', () => {
@@ -33,6 +40,53 @@ describe('parseReferences', () => {
       'references[1].end must be a line number from 1.',
       'references[1].at must be "base" or "head".',
     ])
+  })
+})
+
+describe('parseItemReferences', () => {
+  it('reads show_here on an item’s reference', () => {
+    const parsed = parseItemReferences([
+      { path: 'a.ts', start: 3, show_here: true },
+      { path: 'b.ts', show_here: false },
+      { comment: 'T1', show_here: null },
+    ])
+
+    expect(parsed).toStrictEqual({
+      references: [
+        { kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3, showHere: true },
+        { kind: 'file', path: 'b.ts' },
+        { kind: 'comment', threadKey: 'T1' },
+      ],
+      errors: [],
+    })
+  })
+
+  it('refuses a show_here that isn’t a boolean', () => {
+    expect(parseItemReferences([{ path: 'a.ts', show_here: 'yes' }]).errors).toEqual([
+      'references[0].show_here must be true or false.',
+    ])
+  })
+
+  it('names what else is wrong with the shape', () => {
+    expect(parseItemReferences('a.ts').errors).toEqual(['references must be a list.'])
+    expect(parseItemReferences([{ show_here: true }]).errors).toEqual([
+      'references[0] needs a path, a comment or an item.',
+    ])
+  })
+})
+
+describe('markedFirst', () => {
+  const unmarked = { kind: 'file', path: 'a.ts' } as const
+  const marked = { kind: 'file', path: 'b.ts', showHere: true } as const
+  const pathIn = (path: string) => (references: readonly ItemReference[]) =>
+    references.some(reference => reference.kind === 'file' && reference.path === path) ? path : null
+
+  it('looks at the others only when the marked ones have nothing', () => {
+    const first = (references: readonly ItemReference[]) => references.length
+
+    expect(markedFirst([unmarked, marked], first)).toBe(1)
+    expect(markedFirst([unmarked, marked], pathIn('a.ts'))).toBe('a.ts')
+    expect(markedFirst([unmarked, marked], pathIn('c.ts'))).toBeNull()
   })
 })
 

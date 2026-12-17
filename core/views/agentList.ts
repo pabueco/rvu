@@ -1,6 +1,7 @@
 // What a PR's Agent tab lists: agents' reports with their items, and the user's questions.
 import { isUnread, lastActivity, type Conversation } from '../agents/conversation'
 import { itemPlace } from '../agents/itemText'
+import { markedFirst, type ItemReference } from '../agents/references'
 import { awaitsYou, isSettled, type Item, type ItemAnswer, type Report } from '../agents/reports'
 import { subjectLabel, subjectPlace } from '../agents/subject'
 import { selectionId, type AgentSelection } from '../domain/agentSelection'
@@ -117,7 +118,10 @@ function answerText(answer: ItemAnswer): string {
 }
 
 /** "jonas · session.ts:24", or only the author for a thread not on code. Null once the comment is gone. */
-function commentPlace({ references }: Item, threadOf: (key: string) => ThreadView | null): string | null {
+function commentPlace(
+  references: readonly ItemReference[],
+  threadOf: (key: string) => ThreadView | null,
+): string | null {
   const comment = references.find(reference => reference.kind === 'comment')
   const view = comment && threadOf(comment.threadKey)
   if (!view) return null
@@ -132,7 +136,10 @@ export function itemDetail(item: Item, threadOf: (key: string) => ThreadView | n
   const answer = item.answer && answerText(item.answer)
   if (isSettled(item)) return answer ?? ''
 
-  const place = commentPlace(item, threadOf) ?? itemPlace(item)
+  const place = markedFirst(
+    item.references,
+    references => commentPlace(references, threadOf) ?? itemPlace({ references }),
+  )
   return [item.labels.join(', '), place, answer].filter(part => part).join(' · ')
 }
 

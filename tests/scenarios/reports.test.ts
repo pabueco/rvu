@@ -618,6 +618,23 @@ describe('a prompt in the background', () => {
     expect(await app.itemChange(1, 'i1')).toMatchObject({ head: 'h2' })
   })
 
+  it('says the code changed by the marked lines', async () => {
+    const { app } = await openReview({ mine: true })
+    const runId = await start(app, 'review')
+    await report(app, runId, 'report', aReport)
+    const [unchanged, changed] = [
+      { path: 'a.ts', start: 40 },
+      { path: 'a.ts', start: 3 },
+    ]
+    await report(app, runId, 'report_item', { ...anItem, references: [unchanged, changed] })
+    await report(app, runId, 'report_item', { ...anItem, references: [unchanged, { ...changed, show_here: true }] })
+
+    await push(app, 'h2')
+
+    expect(await app.itemChange(1, 'i1')).toBeNull()
+    expect(await app.itemChange(1, 'i2')).toMatchObject({ head: 'h2' })
+  })
+
   it('starts without asking to check the PR out', async () => {
     const { app, world } = await openReview()
 
