@@ -75,7 +75,7 @@ describe('outcomeOf', () => {
     })
   })
 
-  it('calls a run the viewer stopped cancelled, whatever it exited with', () => {
+  it('calls a run the user stopped cancelled, whatever it exited with', () => {
     expect(outcomeOf({ exitCode: null, signal: 'Terminated: 15' }, true, T1)).toEqual({
       status: 'cancelled',
       at: T1,
@@ -105,13 +105,13 @@ describe('endRun and isUnread', () => {
     expect(isUnread(ended)).toBe(true)
   })
 
-  it('is read when it ended in front of the viewer', () => {
+  it('is read when it ended in front of the user', () => {
     const ended = endRun(running(), { status: 'succeeded', at: T1 }, true)
     expect(isUnread(ended)).toBe(false)
     expect(ended.readAt).toBe(T1)
   })
 
-  it('is never news when the viewer cancelled it, or quitting cut it off', () => {
+  it('is never news when the user cancelled it, or quitting cut it off', () => {
     expect(isUnread(endRun(running(), { status: 'cancelled', at: T1 }, false))).toBe(false)
     expect(isUnread(endRun(running(), { status: 'interrupted', at: T1 }, false))).toBe(false)
   })
@@ -222,7 +222,7 @@ describe('runNotification', () => {
     expect(runNotification(failed, null, 1, 'never')).toBeNull()
   })
 
-  it('says nothing about a run the viewer cancelled, or one still going', () => {
+  it('says nothing about a run the user cancelled, or one still going', () => {
     expect(runNotification(endRun(running(), { status: 'cancelled', at: T1 }, false), null, 1, 'always')).toBeNull()
     expect(runNotification(running(), null, 1, 'always')).toBeNull()
   })

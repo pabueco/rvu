@@ -39,7 +39,7 @@ export function useSessionActions() {
 
   const refuse = (title: string) => toast.add({ title, color: 'error' })
 
-  /** Asks before a session goes on in a folder of the viewer's that has another branch by now. */
+  /** Asks before a session goes on in a folder of the user's that has another branch by now. */
   async function mayContinueIn({ session: { folder }, run }: TerminalSession, pr: PullRequest): Promise<boolean> {
     const checksOutPr = run && actions.value.find(action => action.id === run.actionId)?.checksOutPr
     // rvu's copy has no branch, and an action that checks the PR out started on another one.

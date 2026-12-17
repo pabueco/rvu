@@ -30,7 +30,7 @@ export const WithoutReport = meta.story({
 
 export const Running = meta.story({ args: { run: running! } })
 
-/** A session that waits for the viewer, who hasn't looked yet. */
+/** A session that waits for the user, who hasn't looked yet. */
 export const NeedsYou = meta.story({
   args: { run: session },
   decorators: [withWorkspace({ runStates: { [session.id]: asksPermission }, runNews: [session.id] })],

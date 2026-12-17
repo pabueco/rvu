@@ -65,7 +65,7 @@ describe('questionPrompt', () => {
     )
   })
 
-  it("in the viewer's own folder, the prompt says it's theirs and only to read", () => {
+  it("in the user's own folder, the prompt says it's theirs and only to read", () => {
     const prompt = questionPrompt(inOwnFolder)
 
     expect(prompt).toContain("the developer's own checkout")
@@ -98,7 +98,7 @@ describe('questionPrompt', () => {
     expect(questionPrompt(inOwnFolder)).not.toContain('the folder you worked in')
   })
 
-  it("a fork in the viewer's own folder is told the PR's head, which the folder may not be at", () => {
+  it("a fork in the user's own folder is told the PR's head, which the folder may not be at", () => {
     const sentence = "The PR's head on GitHub is ppppppp"
 
     expect(questionPrompt({ ...inOwnFolder, forked: true })).toContain(sentence)

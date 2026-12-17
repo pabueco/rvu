@@ -52,11 +52,11 @@ export function runStatus(run: ActionRun, state: RunState | undefined): RunStatu
 /** Working, or going without saying. */
 export const isBusy = (run: ActionRun, state: RunState | undefined): boolean => runStatus(run, state) === 'running'
 
-/** Working or needing the viewer. A session that rests leaves room for another. */
+/** Working or needing the user. A session that rests leaves room for another. */
 export const isGoing = (run: ActionRun, state: RunState | undefined): boolean =>
   ['running', 'needs_you'].includes(runStatus(run, state))
 
-/** Whether the session has news after this state: it needs the viewer or finished its turn, until they look or it works again. */
+/** Whether the session has news after this state: it needs the user or finished its turn, until they look or it works again. */
 export function newsAfter(had: boolean, before: RunState | undefined, now: RunState, watched: boolean): boolean {
   if (watched || now.phase === 'working') return false
   // Resting, or saying the same again, changes nothing.
@@ -69,7 +69,7 @@ export const hasNews = (run: ActionRun, news: ReadonlySet<string>): boolean => i
 
 /**
  * What to say about a session's new state, or null when there's nothing to say. Needing
- * the viewer is worth telling like a failure, and a finished turn counts as a success.
+ * the user is worth telling like a failure, and a finished turn counts as a success.
  */
 export function stateNotification(
   run: ActionRun,

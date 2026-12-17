@@ -134,10 +134,10 @@ function panelOfThread(threadKey: string): AgentPanel | null {
   return subject?.kind === 'thread' && subject.threadKey === threadKey ? open : null
 }
 
-/** In front of the viewer, so its news is no news to them. */
+/** In front of the user, so its news is no news to them. */
 const isWatched = (id: string) => windowFocused.value && shownIds.value.includes(id)
 
-/** Questions with news the viewer is looking at, which are read at once. */
+/** Questions with news the user is looking at, which are read at once. */
 const watchedUnread = computed(() => conversations.value.filter(c => isWatched(c.id) && isUnread(c)))
 
 function blocker(pr: PullRequest): AskBlocker | null {
@@ -196,7 +196,7 @@ function reportAskedAbout({ prKey, subject }: Conversation): Report | null {
   return item && reportOf(prKey, item.reportKey)
 }
 
-/** Where the conversation goes on: where it was, as long as the PR is there, or else where the viewer wants it. */
+/** Where the conversation goes on: where it was, as long as the PR is there, or else where the user wants it. */
 async function choosePlaceFor({ turns }: Conversation, pr: PullRequest): Promise<RunPlace | null> {
   const { isOwnCopy, isCheckedOutIn } = useWorktrees()
   const folder = turns.findLast(({ worktree }) => worktree !== null)?.worktree

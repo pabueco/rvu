@@ -2,7 +2,7 @@ import type { McpTool, ToolCall, ToolReply } from '@core/agents/mcp'
 import type { AgentWorktree } from '~/platform/agents'
 
 /**
- * What Rust knows about agents: rvu's own worktrees, kept by `repo#number`, the MCP tokens, and what the app asked of
+ * What Rust knows about agents: rvu's copies, kept by `repo#number`, the MCP tokens, and what the app asked of
  * them. It outlives the app's restarts, as the host process does. The agents mock calls these through `currentWorld()`,
  * which fallow doesn't follow.
  */

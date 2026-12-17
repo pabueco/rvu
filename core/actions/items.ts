@@ -46,7 +46,7 @@ function commentItem(view: ThreadView): PickableItem | null {
   const { thread } = view
   if (thread.kind === 'description' || view.state === 'done' || view.state === 'resolved') return null
 
-  // A code thread is about what was first asked, the others about what's new to the viewer. The PR's
+  // A code thread is about what was first asked, the others about what's new to the user. The PR's
   // description opens its main thread, but is no comment.
   const shown =
     thread.kind === 'code'

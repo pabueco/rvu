@@ -30,7 +30,7 @@ export const reportBy = (extra: Partial<Report> = {}) =>
     ...extra,
   })
 
-/** Item `i1` of `r1`, which needs the viewer, on lines 1–5 of `a.ts`. */
+/** Item `i1` of `r1`, which needs the user, on lines 1–5 of `a.ts`. */
 export const itemOn = (extra: Partial<Item> = {}) => item({ references: [around], code: pushed, ...extra })
 
 /**

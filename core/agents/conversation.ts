@@ -199,7 +199,7 @@ export function usableSession(
 
 /**
  * Continues or forks the usable session if the run works in its folder. Otherwise starts a new one, which is told the
- * conversation so far. A session from another folder would keep that folder's rules: rvu's worktree allows what the
+ * conversation so far. A session from another folder would keep that folder's rules: rvu's copy allows what the
  * developer's own folder doesn't.
  */
 export function planRun(
@@ -308,7 +308,7 @@ export function isUnread(conversation: Conversation): boolean {
 const entryOf = ({ id, subject }: Conversation): AgentSelection =>
   subject.kind === 'item' ? { kind: 'item', key: subject.itemKey } : { kind: 'question', id }
 
-/** Only an answer or a run that ended without one is news. Stopping and interrupting are the viewer's own doing. */
+/** Only an answer or a run that ended without one is news. Stopping and interrupting are the user's own doing. */
 export function questionNotification(
   conversation: Conversation,
   turn: Turn,

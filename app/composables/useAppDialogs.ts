@@ -10,7 +10,7 @@ export interface StopRunsRequest {
   onCancel?: () => void
 }
 
-/** A question the viewer answers with yes or no, in `ConfirmDialog`. */
+/** A question the user answers with yes or no, in `ConfirmDialog`. */
 interface ConfirmQuestion {
   title: string
   description?: string
@@ -33,7 +33,7 @@ export interface Choice<T = unknown> {
   value: T
 }
 
-/** A question the viewer answers with one of the choices, in `ChoiceDialog`. */
+/** A question the user answers with one of the choices, in `ChoiceDialog`. */
 interface ChoiceQuestion<T = unknown> {
   title: string
   description: string
@@ -95,10 +95,10 @@ function ask<Question, Answer>(
   })
 }
 
-/** Asks in `ConfirmDialog`. False when the viewer cancels or closes it. */
+/** Asks in `ConfirmDialog`. False when the user cancels or closes it. */
 const confirm = (question: ConfirmQuestion) => ask<ConfirmQuestion, boolean>(confirmRequest, question, false)
 
-/** Asks in `ChoiceDialog`. Null when the viewer closes it or is asked something else. */
+/** Asks in `ChoiceDialog`. Null when the user closes it or is asked something else. */
 async function choose<T>(question: ChoiceQuestion<T>): Promise<T | null> {
   const picked = await ask<ChoiceQuestion, Choice | null>(choiceRequest, question, null)
   return question.choices.find(choice => choice === picked)?.value ?? null

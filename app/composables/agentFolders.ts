@@ -7,12 +7,12 @@ import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
 import { runningProcesses } from './workspace/runProcess'
 
-// Where an agent reads a PR: in a folder of the viewer's as it is, or in rvu's copy of the PR, its own worktree.
+// Where an agent reads a PR: in a folder of the user's as it is, or in rvu's copy of the PR, its own worktree.
 
 export interface AgentFolder {
   folder: string
   code: CodeVersion
-  /** It's rvu's copy of the PR. Otherwise the viewer's own folder, where it may only read and run tests. */
+  /** It's rvu's copy of the PR. Otherwise the user's own folder, where it may only read and run tests. */
   inCopy: boolean
   /** The PR's description as rvu has it, for the prompt. */
   description: string | null
@@ -39,7 +39,7 @@ export const needsCheckout = (repo: string) => `Needs a local checkout of ${repo
 /**
  * Has `start` start a run in the folder, or without one in rvu's copy of the PR, which stays as it is until `start` is
  * done. The run's process is known by then, and keeps it there. Throws when the folder can't be read, with a message
- * for the viewer.
+ * for the user.
  */
 export async function inAgentFolder<T>(
   pr: PullRequest,

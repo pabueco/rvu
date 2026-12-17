@@ -130,12 +130,12 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   const inDocumentsFolder = () => selection.value.kind === 'folder' && selection.value.id === 'documents'
 
-  /** The list in front of the viewer, which `j`, `k` and `n` move through. */
+  /** The list in front of the user, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
-    // Nothing there needs the viewer, so `n` has nothing to go to.
+    // Nothing there needs the user, so `n` has nothing to go to.
     if (selection.value.kind === 'worktrees') return { step: worktreesPage.step, next: () => {} }
     if (selection.value.kind === 'activity') return { step: activityPage.step, next: () => {} }
     if (selection.value.kind === 'document' || inDocumentsFolder()) return { step: documents.step, next: () => {} }

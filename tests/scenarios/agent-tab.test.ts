@@ -293,7 +293,7 @@ describe('Comment on the PR', () => {
     expect(answerOf(app)).toBe('agree')
   })
 
-  it('is disabled for a comment in the viewer’s own review, which takes no reply', async () => {
+  it('is disabled for a comment in the user’s own review, which takes no reply', async () => {
     const own = codeThread(pr(1), 'own', { path: 'a.ts', can: { reply: false, resolve: false, unresolve: false } })
     const references = [{ kind: 'comment', threadKey: own.key }] as const
     const { app, world, seeded } = await openTab([
@@ -812,7 +812,7 @@ describe('the note', () => {
     note.unmount()
   })
 
-  it('is saved on its own item as the viewer goes to another one, or leaves', async () => {
+  it('is saved on its own item as the user goes to another one, or leaves', async () => {
     const items = [itemOn({ answer: agreed }), itemOn({ key: 'i2', answer: agreed })]
     const { app } = await openTab([{ report: reportBy(), items }])
     const module = (await import('~/components/agent/Item.vue')) as { default: typeof ItemComponent }

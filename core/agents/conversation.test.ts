@@ -232,7 +232,7 @@ describe('endTurn', () => {
     expect(endTurn(answerTurn(started, answer()), { exitCode: 0, stopped: false }).status).toBe('answered')
   })
 
-  it('stops a turn the viewer stopped', () => {
+  it('stops a turn the user stopped', () => {
     expect(endTurn(started, { exitCode: null, stopped: true }).status).toBe('stopped')
   })
 

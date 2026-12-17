@@ -662,7 +662,7 @@ describe('a run ending', () => {
     await app.cancelRun(run.id)
 
     expect(world.runs.cancelled).toEqual([run.id])
-    // The viewer asked for it, so it's no news.
+    // The user asked for it, so it's no news.
     expect(app.runs()[0]).toMatchObject({ status: 'cancelled', unread: false })
     expect(world.notifications).toEqual([])
   })

@@ -7,7 +7,7 @@ export interface UnreadMarks {
   folders: ReadonlySet<FolderId>
   /**
    * PRs with a run that's news, wherever a row shows one. Unread threads don't count: rows
-   * already show what needs the viewer, and other PRs' threads would only be noise.
+   * already show what needs the user, and other PRs' threads would only be noise.
    */
   prs: ReadonlySet<string>
 }

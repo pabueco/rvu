@@ -114,7 +114,7 @@ function init() {
   })
 }
 
-/** The Agent tab of the PR on screen: what agents reported and the viewer asked, and which of it shows. */
+/** The Agent tab of the PR on screen: what agents reported and the user asked, and which of it shows. */
 export function useAgentTab() {
   init()
   return { entries, selected, select, step, selectNextAwaiting, isCollapsed, toggle }

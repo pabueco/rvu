@@ -4,7 +4,7 @@ import { versionNote } from '@core/views/localSync'
 import { useAppDialogs, type Choice } from './useAppDialogs'
 import { useWorktrees } from './useWorktrees'
 
-/** Where a run works: a folder of the viewer's, or rvu's own copy of the PR when it's null. */
+/** Where a run works: a folder of the user's, or rvu's copy of the PR when it's null. */
 export interface RunPlace {
   folder: string | null
 }
@@ -22,14 +22,14 @@ const folderChoice = (worktree: LocalWorktree, pr: PullRequest): Choice<RunPlace
   value: { folder: worktree.path },
 })
 
-/** Which folder a run works in, which the viewer is only asked when it isn't clear. */
+/** Which folder a run works in, which the user is only asked when it isn't clear. */
 export function useRunPlace() {
   const { worktreesWith, withStatus } = useWorktrees()
   const { choose } = useAppDialogs()
 
   /**
-   * The folder the PR is checked out in, or none of the viewer's when it's checked out nowhere. Asks when there are
-   * several, and when the only one misses pushed commits that rvu's copy would have. Null when the viewer decided
+   * The folder the PR is checked out in, or none of the user's when it's checked out nowhere. Asks when there are
+   * several, and when the only one misses pushed commits that rvu's copy would have. Null when the user decided
    * against it.
    */
   async function choosePlace(

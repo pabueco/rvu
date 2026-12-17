@@ -40,7 +40,7 @@ async function openApp(folders: (typeof ON_BRANCH | typeof DETACHED)[] = [ON_BRA
   return opened
 }
 
-/** A push the viewer hasn't pulled, so a folder on the branch is a commit behind. */
+/** A push the user hasn't pulled, so a folder on the branch is a commit behind. */
 async function push(app: App, world: World) {
   world.github.push('o/r#1', 'h2')
   world.git.setWorktreeState(BRANCH_FOLDER, { changes: 0, lastCommit: '', counts: { behind: 1, ahead: 0 } })

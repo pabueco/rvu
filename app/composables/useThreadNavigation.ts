@@ -123,7 +123,7 @@ export function useThreadNavigation() {
     // Picked first: once settled, the thread may have left the list.
     const next = isOpen ? nextUnsettled(visibleThreads.value, view.thread.key) : null
     await settle()
-    // Not if the viewer moved on while it was being saved.
+    // Not if the user moved on while it was being saved.
     if (next && selectedThreadKey.value === view.thread.key) open(next)
   }
 

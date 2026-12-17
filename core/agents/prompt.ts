@@ -8,7 +8,7 @@ export interface QuestionPromptInput {
   pr: PullRequest
   description: string | null
   code: CodeVersion
-  /** It runs in rvu's worktree, rather than the developer's own folder. */
+  /** It runs in rvu's copy, rather than the developer's own folder. */
   inCopy: boolean
   subject: string
   question: string
@@ -20,7 +20,7 @@ export interface QuestionPromptInput {
 const changesFrom = (base: string, head: string) => `\`git diff ${base} ${head}\` shows what the PR changes.`
 
 /**
- * Where the agent works: rvu's worktree, where it may do anything but commit, or the developer's folder, read as it was
+ * Where the agent works: rvu's copy, where it may do anything but commit, or the developer's folder, read as it was
  * at the start, where it only reads. `returningTo` is for a session that worked in the folder before: the PR's head on
  * GitHub, which the folder may not be at any more.
  */

@@ -39,7 +39,7 @@ const hasText = computed(() => body.value.trim().length > 0)
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 
 const review = computed(() => draft.value?.review ?? null)
-/** Comments already in the viewer's pending review, which go out with the review written here. */
+/** Comments already in the user's pending review, which go out with the review written here. */
 const pendingComments = computed(() => {
   const snapshot = snapshots.value.get(props.view.pr.key)
   return review.value && snapshot ? pendingFileComments(snapshot) : []

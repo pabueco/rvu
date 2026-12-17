@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { McpTool, ToolCall, ToolReply } from '@core/agents/mcp'
 import { listenTo } from './tauri'
 
-/** One of rvu's own worktrees, where agents run: detached, in the app's data folder. */
+/** One of rvu's copies, where agents run: detached, in the app's data folder. */
 export interface AgentWorktree {
   path: string
   /** The commit it's at, which is the PR's head only if it was moved there. */
@@ -24,10 +24,10 @@ export const agentWorktreePrepare = (
 export const agentWorktreeRemove = (checkout: string, repo: string, number: number): Promise<void> =>
   invoke('agent_worktree_remove', { checkout, repo, number })
 
-/** Every PR that has a worktree of rvu's own. */
+/** Every PR that rvu has a copy of. */
 export const agentWorktreesList = (): Promise<{ repo: string; number: number }[]> => invoke('agent_worktrees_list')
 
-/** The folder rvu's own worktrees are in. */
+/** The folder rvu's copies are in. */
 export const agentWorktreesRoot = (): Promise<string> => invoke('agent_worktrees_root')
 
 /**

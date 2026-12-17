@@ -227,7 +227,7 @@ describe("the user's answers", () => {
     return { ...opened, runId }
   }
 
-  it('another agent marks an item done, with a note beside the viewer’s, and the item says who', async () => {
+  it('another agent marks an item done, with a note beside the user’s, and the item says who', async () => {
     const { app } = await openReported()
     await app.defineAgents([codex])
     await app.answerItem(1, 'i1', 'agree', 'With a test')
@@ -477,7 +477,7 @@ describe('a prompt in the background', () => {
   })
   const explain = { ...review, id: 'explain', name: 'Explain' }
 
-  /** PR 1 with the two prompts. It's only checked out if it's the viewer's own. */
+  /** PR 1 with the two prompts. It's only checked out if it's the user's own. */
   async function openReview({ mine = false, unfetched = [] }: { mine?: boolean; unfetched?: string[] } = {}) {
     const opened = await openCommentedApp(mine ? { author: me } : {})
     setHistory(opened.world, CHECKOUT, unfetched)
@@ -513,7 +513,7 @@ describe('a prompt in the background', () => {
     expect(runOf(app, runId)).toMatchObject({ status: 'running', folder: RVUS_COPY, code: atHead('h1') })
   })
 
-  it("on the viewer's own PR runs in their folder, at a snapshot", async () => {
+  it("on the user's own PR runs in their folder, at a snapshot", async () => {
     const { app, world } = await openReview({ mine: true })
     world.agents.nextSnapshot = 'snap1'
 
@@ -625,7 +625,7 @@ describe('a prompt in the background', () => {
     expect(questionRun(world).env.RVU_HEAD_SHA).toBe('h2')
   })
 
-  it("leaves rvu's copy to the first that finds no folder of the viewer's, however long another looks", async () => {
+  it("leaves rvu's copy to the first that finds no folder of the user's, however long another looks", async () => {
     const { app, world } = await openReview()
     const found = world.git.holdWorktrees()
     const first = app.runAction('review', 1)

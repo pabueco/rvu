@@ -14,7 +14,7 @@ export const agentSelection = shallowRef<{ prKey: string; entry: AgentSelection 
 export const reportOnScreen = shallowRef<{ prKey: string; key: string } | null>(null)
 
 /**
- * An item's report opens with it. From then on it's open because the viewer looked into it, so it doesn't close over
+ * An item's report opens with it. From then on it's open because the user looked into it, so it doesn't close over
  * the item once nothing in it awaits them any more.
  */
 export function selectOnAgentTab(prKey: string, entry: AgentSelection) {

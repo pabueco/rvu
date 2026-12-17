@@ -55,7 +55,7 @@ describe('runCard', () => {
     })
   })
 
-  it('says what a session needs the viewer for', () => {
+  it('says what a session needs the user for', () => {
     const blocked = { phase: 'blocked', message: 'approve Bash: touch made.txt' } as const
     expect(runCard(run('r', 'p', 9), blocked, null, true, now)).toMatchObject({
       status: 'needs_you',

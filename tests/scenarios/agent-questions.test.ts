@@ -52,7 +52,7 @@ const chatIn = (panel: VueWrapper) => panel.getComponent<typeof ConversationComp
 const goodAnswer = { text: 'It is fine [1].', references: [{ path: 'a.ts', start: 3 }] }
 
 /**
- * The viewer's PR 1 with two threads on `a.ts`, the first on line 3, and its checkout's history: `h1`, `h2`
+ * The user's PR 1 with two threads on `a.ts`, the first on line 3, and its checkout's history: `h1`, `h2`
  * once pushed, and `snap`, a snapshot of a folder at `h1`. Anna's PR 2 is at `h2` when asked for. The checkout
  * and the agents are set unless told otherwise.
  */
@@ -60,7 +60,7 @@ async function openApp(
   options: { checkout?: boolean; agents?: Agent[]; unfetched?: string[]; gone?: string[]; annasPr?: boolean } = {},
 ) {
   const world = createWorld()
-  // The viewer's own, so its threads are read and Anna's messages need them.
+  // The user's own, so its threads are read and Anna's messages need them.
   const pullRequest = pr(1, { title: 'Fix login', author: me })
   const first = codeThread(pullRequest, 'T1', { path: 'a.ts', lineRange: { start: 3, end: 3 } })
   const second = codeThread(pullRequest, 'T2', { path: 'a.ts', lineRange: { start: 1, end: 1 } })
@@ -92,7 +92,7 @@ async function openApp(
   return { app, world, pullRequest, first, second }
 }
 
-/** The viewer has the PR's branch checked out in their own folder, beside the repo's checkout. */
+/** The user has the PR's branch checked out in their own folder, beside the repo's checkout. */
 function checkOutInOwnFolder(app: App, pullRequest: PullRequest) {
   app.world.git.setWorktrees(CHECKOUT, [
     { path: CHECKOUT, head: 'base', branch: 'main' },
@@ -122,7 +122,7 @@ function turnsOf(app: App, conversationId: string): Turn[] {
 const runIdOf = (app: App, index: number) => app.world.runs.startedPiped[index]!.runId
 
 describe('asking', () => {
-  it("asking about a thread runs the question agent in rvu's worktree", async () => {
+  it("asking about a thread runs the question agent in rvu's copy", async () => {
     const { app, world, pullRequest, first } = await openApp()
 
     await app.askAgent(1, { threadKey: first.key }, 'Why 42?')
@@ -426,7 +426,7 @@ describe('asking about an item', () => {
   }
 
   /**
-   * Anna's PR 2 with item i1. For a prompt in a terminal, it's checked out in the viewer's own folder, where its session
+   * Anna's PR 2 with item i1. For a prompt in a terminal, it's checked out in the user's own folder, where its session
    * works. For one in the background it's checked out nowhere, so the session works in rvu's copy.
    */
   async function openReported(mode: 'terminal' | 'background' = 'terminal') {
@@ -520,7 +520,7 @@ describe('asking about an item', () => {
     expect(world.agents.prepared.map(({ moveToHead }) => moveToHead)).toEqual([true, false])
   })
 
-  it("leaves rvu's copy to others while it reads the viewer's folder", async () => {
+  it("leaves rvu's copy to others while it reads the user's folder", async () => {
     const { app, world } = await openReported()
     await app.askAgent(2, about, 'Are you sure?')
     world.git.setWorktrees(CHECKOUT, onlyMain)
@@ -533,7 +533,7 @@ describe('asking about an item', () => {
     expect(world.agents.prepared.map(({ moveToHead }) => moveToHead)).toEqual([true, false])
   })
 
-  it("goes on in rvu's copy on the viewer's own PR too, after it was cleaned up", async () => {
+  it("goes on in rvu's copy on the user's own PR too, after it was cleaned up", async () => {
     const { app, world, pullRequest } = await openApp({ agents: [claude, reporter] })
     const { runId, folder } = await reportItem(app, 1, 'background')
     expect(folder).toBe(WORKTREE)
@@ -774,7 +774,7 @@ describe('notifications', () => {
   })
 })
 
-describe('what the viewer is looking at', () => {
+describe('what the user is looking at', () => {
   it('an answer in the panel beside its thread is read at once', async () => {
     const { app, world, first } = await openApp()
     await app.focus(true)
@@ -927,7 +927,7 @@ describe('continuing a session in a terminal', () => {
     return { ...opened, id, sessionId: opened.world.runs.startedPiped[0]!.env.RVU_SESSION_ID! }
   }
 
-  it("copy session command fills in the session in rvu's worktree", async () => {
+  it("copy session command fills in the session in rvu's copy", async () => {
     const { app, world, id, sessionId } = await openAnswered()
 
     await app.copySessionCommand(id)

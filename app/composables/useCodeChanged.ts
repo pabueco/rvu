@@ -9,7 +9,7 @@ const isAtHead = (reference: Reference): reference is CodeLines & { kind: 'lines
 
 /**
  * Whether the item's lines changed in the PR since its agent read them: the first it points at in the head, the marked
- * ones first. False while that isn't known, and for a snapshot of the viewer's folder, where their own changes after it
+ * ones first. False while that isn't known, and for a snapshot of the user's folder, where their own changes after it
  * are expected.
  */
 export function useCodeChanged(item: MaybeRefOrGetter<Item | null>) {

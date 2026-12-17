@@ -44,7 +44,7 @@ async function draftReply(threadKey: string, text: string): Promise<DraftRef> {
 }
 
 /**
- * Where the item's lines are in what GitHub has. An agent in the viewer's folder read code that may differ from it, so
+ * Where the item's lines are in what GitHub has. An agent in the user's folder read code that may differ from it, so
  * its line numbers mean nothing there. Only the file of lines that aren't in the PR as they were read.
  */
 async function linesOnPr({ code, prKey }: Item, lines: CodeLines): Promise<LinesOrFile> {
@@ -91,7 +91,7 @@ async function startDraft(item: Item, target: CommentTarget): Promise<DraftRef> 
   }
 }
 
-/** Why no comment can be drafted from the item: it would reply in the viewer's review, which takes no replies yet. */
+/** Why no comment can be drafted from the item: it would reply in the user's review, which takes no replies yet. */
 function commentBlocker(item: Item): string | null {
   const target = commentTarget(item)
   const isPending = target?.kind === 'reply' && useWorkspace().findThread(target.threadKey)?.state === 'pending'
@@ -134,7 +134,7 @@ export function useItemActions() {
     await copy(await textForAgent(item, prOf(item.prKey)), 'item for an agent', { showText: false })
   }
 
-  /** With its items and the chats about them, once the viewer said yes. */
+  /** With its items and the chats about them, once the user said yes. */
   async function deleteReport(report: Report) {
     const sure = await confirm({
       title: 'Delete this report?',

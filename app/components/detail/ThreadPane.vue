@@ -19,7 +19,7 @@ const { panelOfThread } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
-// The description can't be answered or marked done, nor can a thread only the viewer sees, so they have no reply box at all.
+// The description can't be answered or marked done, nor can a thread only the user sees, so they have no reply box at all.
 const hasReplyBox = computed(() => !isDescription.value && props.view.state !== 'pending')
 
 /** The agent's panel, when it's this thread's. */

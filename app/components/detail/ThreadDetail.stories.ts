@@ -180,7 +180,7 @@ export const SinceYourReviewLine = meta.story({
   ],
 })
 
-/** sam's thread on the limit, which the viewer asked the agent about, and its answer. */
+/** sam's thread on the limit, which the user asked the agent about, and its answer. */
 const askedTheAgent = withWorkspace({
   history: questionsHistory,
   files: fileTexts,

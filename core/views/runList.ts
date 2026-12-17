@@ -15,7 +15,7 @@ export const panelRuns = (runs: readonly ActionRun[], prKey: string): ActionRun[
 /** Shaped like a thread for the role filter, which goes by `pr.key`. */
 const byPr = (runs: readonly ActionRun[]) => runs.map(run => ({ run, pr: { key: run.prKey } }))
 
-/** The Actions folder: every run in the history, newest first, by the viewer's role on its PR. */
+/** The Actions folder: every run in the history, newest first, by the user's role on its PR. */
 export const folderRuns = (
   runs: readonly ActionRun[],
   filter: RoleFilter,
@@ -34,7 +34,7 @@ export interface RunCardModel {
   name: string
   /** What the status icon can't say, such as the exit code. */
   detail: string | null
-  /** What a session says it's about, such as what it needs the viewer for. */
+  /** What a session says it's about, such as what it needs the user for. */
   message: string | null
   /** How long it's been running, or how long ago it ended. */
   time: string

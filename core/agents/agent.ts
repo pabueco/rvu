@@ -1,4 +1,4 @@
-/** A set of shell commands the viewer wrote, which rvu runs to talk to an AI agent. */
+/** A set of shell commands the user wrote, which rvu runs to talk to an AI agent. */
 export interface Agent {
   id: string
   name: string

@@ -70,11 +70,11 @@ const { inActionsFolder, shownRunId, selectedRunId, panelOpenFor, canShowHere, s
  * environment the first time. A terminal attaching before the host knows the run would get nothing.
  */
 const starting = shallowRef(new Set<string>())
-/** Runs the viewer asked to stop, until they have. */
+/** Runs the user asked to stop, until they have. */
 const cancelling = shallowRef(new Set<string>())
 /** What the running programs last said about themselves, by run id. One that says nothing has none. */
 const states = shallowRef<ReadonlyMap<string, RunState>>(new Map())
-/** The running sessions that need the viewer or finished their turn, and weren't looked at since. */
+/** The running sessions that need the user or finished their turn, and weren't looked at since. */
 const sessionNews = shallowRef<ReadonlySet<string>>(new Set())
 // Shared and cheap to start, and what's watched below needs it before any caller exists.
 const windowFocused = useWindowFocus()
@@ -129,13 +129,13 @@ const ownerOf = (runId: string): ProcessOwner => ({
   },
 })
 
-/** Runs at work, for the Actions row's spinner. A session waiting for the viewer isn't. */
+/** Runs at work, for the Actions row's spinner. A session waiting for the user isn't. */
 const busyCount = computed(() => runs.value.filter(run => isBusy(run, states.value.get(run.id))).length)
 
-/** The run in front of the viewer, if any. Its ending is no news to them. */
+/** The run in front of the user, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
-/** The report in front of the viewer, if any. Its runs' ends are no news to them. */
+/** The report in front of the user, if any. Its runs' ends are no news to them. */
 const watchedReport = computed(() => {
   const shown = reportOnScreen.value
   return windowFocused.value && shown ? useReports().reportOf(shown.prKey, shown.key) : null
@@ -326,7 +326,7 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  // Started first: by the time an agent's call is answered, the reports and their keys are known, and rvu's own copies.
+  // Started first: by the time an agent's call is answered, the reports and their keys are known, and rvu's copies.
   useReports()
   useWorktrees()
   whenReady(load)
@@ -339,7 +339,7 @@ export function useActionRuns() {
   const attempt = useAttempt()
 
   /**
-   * Selects it, unless that would take the viewer away from a program they're typing
+   * Selects it, unless that would take the user away from a program they're typing
    * into. A terminal run opens the panel and takes the keyboard. A background one
    * stays out of the way.
    */
@@ -358,7 +358,7 @@ export function useActionRuns() {
   function sayStarted(run: ActionRun) {
     if (run.mode === 'terminal' || panelOpenFor(run.prKey) || inActionsFolder.value) return
 
-    // The viewer may have gone elsewhere by the time they click.
+    // The user may have gone elsewhere by the time they click.
     const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
     toast.add({
       title: `Started ${run.actionName}`,

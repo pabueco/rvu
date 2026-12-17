@@ -63,7 +63,7 @@ export interface WorkspaceSeed {
   runs?: ActionRun[]
   /** What running runs last said about themselves, by run id. */
   runStates?: Record<string, RunState>
-  /** The ids of the running sessions that need the viewer or finished their turn. Items that do come with `items`. */
+  /** The ids of the running sessions that need the user or finished their turn. Items that do come with `items`. */
   runNews?: string[]
   /** Questions to agents, with their messages. */
   questions?: Conversation[]

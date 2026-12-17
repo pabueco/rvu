@@ -6,7 +6,7 @@ import { answerText } from '@core/views/agentList'
 import { AGENT_ICON, ITEM_ANSWER_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
-/** An item an agent reported, at its code. Laid out as a thread's card, and dashed, as only the viewer sees it. */
+/** An item an agent reported, at its code. Laid out as a thread's card, and dashed, as only the user sees it. */
 const props = defineProps<{ item: Item; collapsed: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 

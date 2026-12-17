@@ -172,9 +172,9 @@ export interface App {
   place(): { kind: string; id?: string; prKey?: string; threadKey: string | null }
   /** The message the open thread was opened at, such as an edit draft's. */
   openedMessage(): string | null
-  /** The PR the viewer navigated to and hasn't looked at yet, and its head then. */
+  /** The PR the user navigated to and hasn't looked at yet, and its head then. */
   arrivedAt(): { prKey: string; head: string | null } | null
-  /** Where the viewer's pick on the PR page says to start from. */
+  /** Where the user's pick on the PR page says to start from. */
   startingPoint(): StartingPointChoice
   pickStartingPoint(choice: StartingPointChoice): Promise<void>
   showTab(tab: PrTab): Promise<void>
@@ -196,7 +196,7 @@ export interface App {
   toggleQuietLine(): Promise<void>
   /** The counts beside the PR's tabs. Undefined where none shows. */
   tabCounts(): { conversation: number | undefined; files: string | undefined }
-  /** The count beside the PR's Agent tab: the items that need the viewer. */
+  /** The count beside the PR's Agent tab: the items that need the user. */
   agentTabCount(): number | undefined
   /** The pill before the starting point picker, offering the reference something came back since. Null while none shows. */
   pill(): { label: string; color: 'primary' | 'neutral' } | null
@@ -215,7 +215,7 @@ export interface App {
   needsCheckout(): boolean
   /** A badge after the stack's file's path in its diff: opens PR `o/r#<number>`'s Files tab at the file. */
   openFileIn(path: string, number: number): Promise<void>
-  /** The file in front of the viewer, which file keys act on, and whether it was seen. */
+  /** The file in front of the user, which file keys act on, and whether it was seen. */
   fileOnScreen(): { path: string; seen: SeenState | null } | null
   /** Ticks the file seen, or not. With `advance`, as from the diff, it goes on to the next unseen file. */
   toggleSeen(path: string, options?: { advance: boolean }): Promise<void>
@@ -262,7 +262,7 @@ export interface App {
   draftReview(threadKey: string): ReviewVerdict | null
   /** The labels of the thread's reply box's send buttons, Cmd+Enter's first. */
   replyActions(threadKey: string): [string, string | null]
-  /** Sends the draft now, as a comment or into the viewer's review. Says whether sending started. */
+  /** Sends the draft now, as a comment or into the user's review. Says whether sending started. */
   send(threadKey: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Holds the draft for the PR's next push. */
   queueForPush(threadKey: string): Promise<void>
@@ -297,7 +297,7 @@ export interface App {
   startComment(path: string, place: CommentPlace): Promise<string>
   /** Types into a new comment's box. Nothing waits, as with `type`. */
   typeComment(key: string, text: string): void
-  /** Sends a new comment on its own, or into the viewer's review. Says whether sending started. */
+  /** Sends a new comment on its own, or into the user's review. Says whether sending started. */
   sendComment(key: string, how?: 'comment' | 'review'): Promise<boolean>
   /** Clicks a draft in the Drafts folder. */
   openDraft(key: string): Promise<void>
@@ -419,7 +419,7 @@ export interface App {
   reports(number: number): Report[]
   /** The items of those reports. */
   items(number: number): Item[]
-  /** The viewer answers the item, with a note if there's one. */
+  /** The user answers the item, with a note if there's one. */
   answerItem(number: number, key: string, kind: ItemAnswer['kind'], note?: string): Promise<void>
   /** Comment on the PR, or Open your draft once there's one. */
   commentOnItem(number: number, key: string): Promise<void>
@@ -478,7 +478,7 @@ export interface App {
   repoLabels(repo: string): string[]
   /** Saves the PR's title, as the header's title field does. */
   setTitle(number: number, title: string): Promise<void>
-  /** Picks or takes back the viewer's reaction on a message of the thread, as its reaction picker or chips do. */
+  /** Picks or takes back the user's reaction on a message of the thread, as its reaction picker or chips do. */
   react(threadKey: string, messageId: string, content: ReactionContent): Promise<void>
   /** The message's reactions as shown. */
   reactions(threadKey: string, messageId: string): { content: ReactionContent; count: number; mine: boolean }[]
@@ -488,7 +488,7 @@ export interface App {
   deleteMessage(threadKey: string, messageId: string): Promise<void>
   /** "Review" in the PR header, with the verdict it was picked with. */
   startReview(number: number, verdict?: ReviewVerdict): Promise<void>
-  /** The ids of the comments in the viewer's pending review on the open PR, as shown. Empty when there is none. */
+  /** The ids of the comments in the user's pending review on the open PR, as shown. Empty when there is none. */
   pendingReviewComments(): string[]
   /** Clicks a pending review's comment. */
   openPendingComment(number: number, commentId: string): Promise<void>
@@ -537,7 +537,7 @@ export interface App {
   // Moving between threads
   /** `j` and `k`: the next or previous thread of the list on screen. */
   stepThread(direction: 'next' | 'previous'): Promise<void>
-  /** The next thread that needs the viewer, in this list or else the inbox. */
+  /** The next thread that needs the user, in this list or else the inbox. */
   nextNeedingYou(): Promise<void>
   /** `j` and `k` in the Drafts folder. */
   stepDraft(direction: 'next' | 'previous'): Promise<void>

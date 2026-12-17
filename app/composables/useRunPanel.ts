@@ -56,7 +56,7 @@ const shownRunId = computed(() => {
   return list.some(run => run.id === selectedRunId.value) ? selectedRunId.value : null
 })
 
-/** Whether the run can show where the viewer is: on its PR, or in the Actions folder. */
+/** Whether the run can show where the user is: on its PR, or in the Actions folder. */
 const canShowHere = (run: ActionRun) => inActionsFolder.value || useWorkspace().currentPr.value?.key === run.prKey
 
 /** Another PR's run would only take away the terminal on screen. Its own PR selects it on the next visit. */
@@ -93,7 +93,7 @@ async function togglePanel() {
 /** Started by `useActionRuns` once the runs are loaded. */
 export function watchRunSelection() {
   // A new PR on screen, or the selected run leaving its list, selects the newest one there.
-  // The Actions folder lists every run, and its selection is the viewer's.
+  // The Actions folder lists every run, and its selection is the user's.
   watch(
     [currentPrRuns, inActionsFolder],
     ([list, inFolder]) => {

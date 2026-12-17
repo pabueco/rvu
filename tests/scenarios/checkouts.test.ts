@@ -8,7 +8,7 @@ import { addRepoToDb, createWorld, type World } from './harness/world'
 const ON_MAIN = { path: CHECKOUT, head: 'base', branch: 'main' }
 
 const test = commandAction()
-/** The viewer's own way to check a PR out: an agent that finds a free worktree. */
+/** The user's own way to check a PR out: an agent that finds a free worktree. */
 const free = promptAction({ id: 'free', name: 'Check out with Claude', prompt: 'Check it out', checksOutPr: true })
 
 /** PR 1 on screen, with a comment that isn't ticked by itself, and PR 2. Neither is checked out. */

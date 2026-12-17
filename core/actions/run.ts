@@ -57,7 +57,7 @@ export interface LiveRun extends RunExit {
 
 export const MAX_RUNS = 200
 
-/** What the viewer starts an action with. */
+/** What the user starts an action with. */
 export interface StartOptions {
   note?: string
   /** Without any, the ones ticked by themselves. */
@@ -82,7 +82,7 @@ export const isUnread = (run: ActionRun) => run.end !== null && run.readAt === n
 /** Ctrl+C in the terminal: a shell's code for it, or the signal itself when the program didn't catch it. */
 const wasInterrupted = (exit: RunExit) => exit.exitCode === 130 || Boolean(exit.signal?.startsWith('Interrupt'))
 
-/** What an exit means. A run the viewer cancelled ended because they asked, whatever its code. */
+/** What an exit means. A run the user cancelled ended because they asked, whatever its code. */
 export function outcomeOf(exit: RunExit, cancelled: boolean, at: string): RunEnd {
   if (cancelled || wasInterrupted(exit)) return { status: 'cancelled', at }
   if (exit.exitCode === 0) return { status: 'succeeded', at }
@@ -94,7 +94,7 @@ export const endedSilently = (run: ActionRun, report: Report | null): boolean =>
   run.agent !== null && run.mode === 'background' && run.end?.status === 'succeeded' && report === null
 
 /**
- * Ends a run. It's news unless the viewer watched it end, cancelled it, or it was
+ * Ends a run. It's news unless the user watched it end, cancelled it, or it was
  * cut off by quitting, none of which they'd need telling about.
  */
 export function endRun(run: ActionRun, end: RunEnd, watched: boolean): ActionRun {
@@ -116,9 +116,9 @@ function endTitle(name: string, end: Extract<RunEnd, { status: 'succeeded' | 'fa
 }
 
 /**
- * What to say when a run ends, or null when there's nothing to say: the viewer
+ * What to say when a run ends, or null when there's nothing to say: the user
  * cancelled it, it's still going, or Settings asks for quiet. Each gets its own,
- * because each answers something the viewer started. It opens the run's report if it has one.
+ * because each answers something the user started. It opens the run's report if it has one.
  */
 export function runNotification(
   run: ActionRun,

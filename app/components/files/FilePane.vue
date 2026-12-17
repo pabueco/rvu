@@ -74,7 +74,7 @@ const differenceNote = computed(() => {
   return 'How your local version differs from GitHub’s: + only yours, − only on GitHub.'
 })
 
-/** Generated files the viewer asked to see anyway, for as long as the app runs. */
+/** Generated files the user asked to see anyway, for as long as the app runs. */
 const shownGenerated = ref(new Set<string>())
 const folded = computed(() => isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path))
 
@@ -174,7 +174,7 @@ const seenButton = computed(() =>
     : ({ icon: 'i-lucide-circle', label: 'Mark seen', variant: 'ghost', color: 'neutral' } as const),
 )
 
-// Only the Files tab reads through a list. Elsewhere, moving on is up to the viewer.
+// Only the Files tab reads through a list. Elsewhere, moving on is up to the user.
 const seenTip = computed(() => {
   if (seen.value === 'seen') return 'Mark not seen'
   return files.shown.value ? 'Mark seen, and go to the next file' : 'Mark seen'

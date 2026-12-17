@@ -45,10 +45,10 @@ export function resetPrActions() {
   waiting.clear()
 }
 
-/** One of the viewer's actions, as it stands on a PR. */
+/** One of the user's actions, as it stands on a PR. */
 export interface PrAction {
   action: Action
-  /** Working or needing the viewer. */
+  /** Working or needing the user. */
   going: boolean
   /** Why it can't run. */
   problem: string | null
@@ -119,7 +119,7 @@ async function addDefaultActions() {
   await defaultActionsAddedPreference.load()
   if (defaultActionsAddedPreference.ref.value) return
 
-  // Not left to the runs, whose load may still be going: saving without the viewer's own would lose them.
+  // Not left to the runs, whose load may still be going: saving without the user's own would lose them.
   await actionsPreference.load()
   const added = DEFAULT_ACTIONS.map(action => ({ ...action, id: crypto.randomUUID(), repos: null }))
   await actionsPreference.set([...actionsPreference.ref.value, ...added])
@@ -200,7 +200,7 @@ export function usePrActions() {
 
   /**
    * The run to show instead of starting another: one that's still starting, whatever the new one comes with, or one
-   * that's going, unless the viewer wrote a note or asked for another.
+   * that's going, unless the user wrote a note or asked for another.
    */
   function runInstead(action: Action, pr: PullRequest, { note }: Given, { fresh }: StartOptions): ActionRun | null {
     const going = goingRuns(action, pr)
@@ -258,12 +258,12 @@ export function usePrActions() {
     })
   }
 
-  /** Asks how to check the PR out and waits for it. Null when the viewer decided against it, or it didn't work. */
+  /** Asks how to check the PR out and waits for it. Null when the user decided against it, or it didn't work. */
   async function checkOutFor(action: Action, pr: PullRequest): Promise<string | null> {
     const checkout = await chooseCheckout(action, pr)
     if (!checkout || !(await mayCheckOut(checkout, pr))) return null
 
-    // Only set by now, so a start that the viewer gave up leaves an earlier one waiting.
+    // Only set by now, so a start that the user gave up leaves an earlier one waiting.
     const key = waitingKey(action, pr)
     const token = Symbol(key)
     waiting.set(key, token)
@@ -276,7 +276,7 @@ export function usePrActions() {
     return folder
   }
 
-  /** Null when the viewer decided against it, or the PR couldn't be checked out. */
+  /** Null when the user decided against it, or the PR couldn't be checked out. */
   async function placeFor(action: Action, pr: PullRequest, { folder: given }: StartOptions): Promise<Place | null> {
     if (given) return { kind: 'works', folder: given }
 
@@ -295,7 +295,7 @@ export function usePrActions() {
 
   /**
    * Starts the action where the PR is checked out, or asks to check it out first. A prompt in the background needs no
-   * checkout, as it can read the PR in rvu's own copy. Returns the run that's going then, if there is one.
+   * checkout, as it can read the PR in rvu's copy. Returns the run that's going then, if there is one.
    */
   async function start(action: Action, pr: PullRequest, options: StartOptions = {}): Promise<ActionRun | null> {
     const given = givenTo(action, pr, options)
@@ -332,7 +332,7 @@ export function usePrActions() {
     })
   }
 
-  /** The ways to check the PR out: the main checkout first, a new worktree, then the viewer's own actions. */
+  /** The ways to check the PR out: the main checkout first, a new worktree, then the user's own actions. */
   function checkoutsOn(pr: PullRequest): Checkout[] {
     const folder = checkouts.value[pr.repo]
     if (!folder) return []
@@ -357,13 +357,13 @@ export function usePrActions() {
     })
   }
 
-  /** Whether the viewer agrees to it, as the one to the main checkout can switch a branch that's in use. */
+  /** Whether the user agrees to it, as the one to the main checkout can switch a branch that's in use. */
   async function mayCheckOut({ action, folder }: Checkout, pr: PullRequest): Promise<boolean> {
     const switchesBranch = folder !== null && folder === checkouts.value[pr.repo] && !goingRuns(action, pr).length
     return !switchesBranch || maySwitchBranch(folder, pr.repo)
   }
 
-  /** The viewer's own start where any action that checks the PR out does, and rvu's in the main checkout. */
+  /** The user's own start where any action that checks the PR out does, and rvu's in the main checkout. */
   const startCheckout = ({ action, folder }: Checkout, pr: PullRequest) =>
     start(action, pr, folder === null ? {} : { folder: checkouts.value[pr.repo] })
 
