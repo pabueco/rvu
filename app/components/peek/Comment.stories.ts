@@ -13,7 +13,7 @@ const inTheConversation = commentsIn(threads.rateMain.key)[0]!
 
 const meta = preview.meta({
   component: Comment,
-  decorators: [inFrame('w-[28rem] text-sm'), withWorkspace({ repos: [WEB, API], snapshots })],
+  decorators: [inFrame('w-[30rem] text-sm'), withWorkspace({ repos: [WEB, API], snapshots })],
   args: { snapshot: rateLimit, comment: asked },
 })
 

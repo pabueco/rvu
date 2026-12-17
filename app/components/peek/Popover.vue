@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { useHoveredLink } from './useHoveredLink'
+import { usePeek } from './usePeek'
 
 /** What the hovered link in any rendered markdown points at. One for the whole app. */
 const { hovered, close } = useHoveredLink()
+const peek = usePeek(() => hovered.value?.target ?? null)
+
+// The keyboard moves on without the pointer leaving the link.
+const { selection, selectedThreadKey } = useWorkspace()
+watch([selection, selectedThreadKey], close)
 </script>
 
 <template>
@@ -15,13 +21,7 @@ const { hovered, close } = useHoveredLink()
     @update:open="open => !open && close()"
   >
     <template #content>
-      <div data-link-peek class="w-[28rem] max-w-[90vw]">
-        <div class="space-y-3 p-4">
-          <USkeleton class="h-5 w-3/4" />
-          <USkeleton class="h-4 w-full" />
-          <USkeleton class="h-4 w-5/6" />
-        </div>
-      </div>
+      <PeekCard data-link-peek :peek="peek" @opened="close" />
     </template>
   </UPopover>
 </template>

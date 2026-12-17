@@ -1,9 +1,10 @@
 import type { CodeTarget } from '@core/domain/linkTargets'
 import type { Commit, ConvEvent, PullSnapshot } from '@core/domain/types'
-import { jonas, lee } from './people'
-import { API, mainThread, prIn, prs, said, threads } from './prs'
-import { daysAgo, minutesAgo } from './time'
 import { snapshot } from '@core/testing/builders'
+import { fileTexts } from './files'
+import { jonas, lee, sam } from './people'
+import { API, mainThread, prIn, prs, said, snapshotOf, threads } from './prs'
+import { daysAgo, minutesAgo } from './time'
 
 // What links in a comment point at, apart from the PRs everything else uses.
 
@@ -61,11 +62,26 @@ export const longComment: ConvEvent = {
   ].join(''),
 }
 
-/** Lines of the rate-limit PR's export endpoint, at its head. */
+/** The rate-limit PR, whose first comment on code can be linked to. */
+export const linkedCommentUrl = `${prs.rateLimit.url}#discussion_r1120001`
+export const rateLimitWithLinkedComment: PullSnapshot = {
+  ...snapshotOf.rateLimit,
+  events: snapshotOf.rateLimit.events.map(event =>
+    event.threadKey === threads.rateCode.key && event.actor === sam ? { ...event, url: linkedCommentUrl } : event,
+  ),
+}
+
+/** Lines of the export endpoint as `linkedCommit` left it, and the checkout that has them. */
 export const exportLines: CodeTarget = {
   kind: 'code',
   repo: API,
-  sha: prs.rateLimit.headOid,
+  sha: linkedCommit.sha,
   path: 'server/export.ts',
   lines: { start: 8, end: 14 },
+}
+export const exportText = fileTexts[`${prs.rateLimit.headOid}:${exportLines.path}`]!
+export const exportLinesUrl = `https://github.com/${API}/blob/${exportLines.sha}/${exportLines.path}#L8-L14`
+export const linkedCodeCheckout = {
+  files: { [`${exportLines.sha}:${exportLines.path}`]: exportText },
+  history: { parents: { [exportLines.sha]: [] }, diffs: {} },
 }

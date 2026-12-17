@@ -5,7 +5,7 @@ import Commit from './Commit.vue'
 
 const meta = preview.meta({
   component: Commit,
-  decorators: [inFrame('w-[28rem] text-sm')],
+  decorators: [inFrame('w-[30rem] text-sm')],
   args: { repo: API, commit: linkedCommit },
 })
 

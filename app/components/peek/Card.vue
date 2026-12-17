@@ -6,7 +6,7 @@ const props = defineProps<{ peek: Peek }>()
 defineEmits<{ opened: [] }>()
 
 /** Code has long lines, where the rest is read as text. */
-const width = computed(() => (props.peek.kind === 'code' ? 'w-[36rem]' : 'w-[28rem]'))
+const width = computed(() => (props.peek.kind === 'code' ? 'w-[36rem]' : 'w-[30rem]'))
 </script>
 
 <template>

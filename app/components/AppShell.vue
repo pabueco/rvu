@@ -154,6 +154,7 @@ const list = computed(() => {
       <FindBar class="absolute inset-x-0 bottom-4 z-20 mx-auto w-fit" />
     </UDashboardGroup>
     <CommandBar />
+    <PeekPopover />
     <AddLinkDialog />
     <SettingsDialog v-model:open="settingsOpen" />
     <!-- After Settings, which opens it, so it stacks on top. -->

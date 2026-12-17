@@ -4,9 +4,10 @@ import type { Commit, PrSignals } from '@core/domain/types'
 import { HostError } from '@core/sync/interfaces'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
-import { effectScope, nextTick, shallowRef } from 'vue'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { defineComponent, effectScope, h, nextTick, shallowRef } from 'vue'
 import type CardComponent from '~/components/peek/Card.vue'
+import type PopoverComponent from '~/components/peek/Popover.vue'
 import type { Peek } from '~/components/peek/usePeek'
 import { boot, type App } from './harness/driver'
 import { addRepoToDb, createWorld, type World } from './harness/world'
@@ -291,5 +292,44 @@ describe('the card of a hovered link', () => {
 
     expect(card.wrapper.text()).toContain('No local checkout set for o/r')
     expect(card.footer).toBeNull()
+  })
+})
+
+/** The app's popover, with a link to the viewer's PR in markdown beside it. */
+async function mountPopover() {
+  const popover = (await import('~/components/peek/Popover.vue')) as { default: typeof PopoverComponent }
+  const UPopover = defineComponent({
+    props: { open: { type: Boolean, required: true } },
+    setup:
+      (props, { slots }) =>
+      () =>
+        props.open ? h('div', { 'data-test': 'popover' }, slots.content?.()) : null,
+  })
+  const Host = defineComponent(() => () => [
+    h('div', { class: 'markdown-body' }, [h('a', { href: 'https://github.com/o/r/pull/1' }, 'a link')]),
+    h(popover.default),
+  ])
+  const page = mount(Host, { attachTo: document.body, global: { stubs: { UPopover } } })
+  onTestFinished(() => page.unmount())
+
+  return { link: page.get('.markdown-body a'), card: () => page.find('[data-test=popover]') }
+}
+
+describe('the popover', () => {
+  it('closes when the viewer moves on to another thread', async () => {
+    const next = codeThread(own, 'T2')
+    const { app } = await bootWithPrs(world => {
+      const said = comment(next.key, own.key, anna, '2025-12-31T09:00:00Z')
+      world.github.seed(snapshot(own, { threads: [thread, next], events: [asked, said] }))
+    })
+    await app.openThread(thread.key)
+    const { link, card } = await mountPopover()
+
+    await link.trigger('pointerover')
+    await app.passTime(300)
+    expect(card().text()).toContain('Mine')
+
+    await app.openThread(next.key)
+    expect(card().exists()).toBe(false)
   })
 })

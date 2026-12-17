@@ -7,7 +7,7 @@ import Pr from './Pr.vue'
 const meta = preview.meta({
   component: Pr,
   decorators: [
-    inFrame('w-[28rem] text-sm'),
+    inFrame('w-[30rem] text-sm'),
     withWorkspace({ repos: [WEB, API], snapshots: [...snapshots, ...teamStack] }),
   ],
 })
