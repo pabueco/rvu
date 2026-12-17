@@ -25,6 +25,7 @@ import {
   type ActivityPage,
   type ActivityStack,
 } from './activity'
+import type { RoleFilter } from './roleFilter'
 
 const noFilters: ActivityFilters = { repo: null, role: 'all', people: null, categories: [] }
 
@@ -393,6 +394,27 @@ describe('buildActivity', () => {
     const page = build({ snapshots, roleOf: prKey => roles[prKey]!, ...filtered({ role: 'reviewing' }) })
 
     expect(page.roleCounts).toEqual({ all: 4, mine: 1, reviewing: 1 })
+  })
+
+  it('counts each role over its own days, whichever one is picked', () => {
+    const roles: Record<string, PrRole> = { 'o/r#1': 'mine', 'o/r#2': 'reviewing', 'o/r#3': 'involved' }
+    // Only the PR the viewer is merely involved in moved on the latest day before today.
+    const snapshots = [
+      talk(1, [[anna, '2026-12-10T10:00:00Z']]),
+      talk(2, [[anna, '2026-12-10T11:00:00Z']]),
+      talk(3, [[anna, '2026-12-11T10:00:00Z']]),
+    ]
+    const countsWith = (role: RoleFilter) =>
+      build({
+        snapshots,
+        roleOf: prKey => roles[prKey]!,
+        now: new Date('2026-12-12T12:00:00Z'),
+        ...filtered({ role }),
+      }).roleCounts
+
+    expect(countsWith('all')).toEqual({ all: 1, mine: 1, reviewing: 1 })
+    expect(countsWith('mine')).toEqual(countsWith('all'))
+    expect(countsWith('reviewing')).toEqual(countsWith('all'))
   })
 
   it('counts people before the People filter, and not ghosts', () => {

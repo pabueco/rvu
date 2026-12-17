@@ -95,6 +95,7 @@ export type PrCommand =
   | 'copy local checkout'
   | 'copy PR link'
   | 'copy GitHub link'
+  | 'copy PR ID'
   | 'copy title'
   | 'edit description'
 
@@ -706,6 +707,7 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
   'copy local checkout': c => c.copyLocalCheckout(),
   'copy PR link': c => c.copyPrLink(),
   'copy GitHub link': c => c.copyGitHubLink(),
+  'copy PR ID': c => c.copyPrId(),
   'copy title': c => c.copyTitle(),
   'edit description': c => c.editDescription(),
 }
@@ -1739,10 +1741,10 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await prCommands.startReview(verdict)
       await settle()
     },
-    pendingReviewComments: () => prCommands.pendingReview.value?.comments.map(c => c.id) ?? [],
+    pendingReviewComments: () => prCommands.pendingComments.value.map(c => c.id),
     async openPendingComment(number, commentId) {
       await showPr(number)
-      const comment = prCommands.pendingReview.value?.comments.find(c => c.id === commentId)
+      const comment = prCommands.pendingComments.value.find(c => c.id === commentId)
       if (!comment) throw new Error(`No pending comment ${commentId}`)
       await prCommands.openComment(comment)
       await settle()

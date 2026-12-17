@@ -1,5 +1,5 @@
 import preview from '../../.storybook/preview'
-import { WEB, checkouts, prs, runs, session, snapshotOf, snapshots } from '../../.storybook/fixtures'
+import { WEB, checkouts, prs, reviewInProgress, runs, session, snapshots } from '../../.storybook/fixtures'
 import { withWorkspace } from '../../.storybook/workspace'
 import { checkoutsPreference } from '~/composables/preferences/settings'
 import { useAppDialogs } from '~/composables/useAppDialogs'
@@ -27,18 +27,10 @@ export const SwitchBranch = meta.story({
   ],
 })
 
-const pendingComment = { threadKey: null, path: 'src/a.ts', line: 1, body: 'Rename', bodyHtml: '', url: '' }
-
 export const DiscardReview = meta.story({
   decorators: [
     withWorkspace({
-      snapshots: [
-        ...snapshots,
-        {
-          ...snapshotOf.rateLimit,
-          pendingReview: { id: 'review', comments: ['c1', 'c2'].map(id => ({ ...pendingComment, id })) },
-        },
-      ],
+      snapshots: [reviewInProgress],
       selection: { kind: 'pr', prKey: prs.rateLimit.key },
       setup: () => usePrCommands().discardPendingReview(),
     }),

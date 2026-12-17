@@ -23,6 +23,7 @@ import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { useThreadNavigation } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
 import { useWorktreesPage } from './useWorktreesPage'
+import { canMarkDone } from './workspace/threadActions'
 
 /** What each shortcut does, for the keys themselves and for the command bar. */
 export function useShortcutActions(): Record<ShortcutId, () => void> {
@@ -229,7 +230,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       // The main conversation and review summaries have no resolved state on GitHub.
       toast.add({
         title: 'This thread can’t be resolved on GitHub.',
-        actions: [{ label: 'Mark done', onClick: () => void attempt(() => navigation.markDone(view)) }],
+        actions: canMarkDone(view)
+          ? [{ label: 'Mark done', onClick: () => void attempt(() => navigation.markDone(view)) }]
+          : [],
       })
     },
     reviewComment: () => void commands.startReview('comment'),
@@ -260,6 +263,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     copyLocalCheckout: forStackOr(stackCommands.copyLocalCheckout, commands.copyLocalCheckout),
     copyPrLink: () => void commands.copyPrLink(),
     copyGitHubLink: () => void commands.copyGitHubLink(),
+    copyPrId: () => void commands.copyPrId(),
     copyTitle: forStackOr(stackCommands.copyName, commands.copyTitle),
     copyForAgent: () => {
       if (documents.shownDocumentId.value) {

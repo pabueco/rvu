@@ -7,6 +7,7 @@ const { shortcutsOpen } = useAppDialogs()
 
 const STATE_MEANINGS: Record<ThreadState, string> = {
   needs_you: 'It’s your turn. Someone wrote to you, or your review was requested.',
+  pending: 'You wrote it in your review. Nobody sees it until you submit the review.',
   waiting: 'You’ve had your say, and it’s someone else’s turn.',
   addressed: 'The code under the thread changed and nobody has written since, so it may be handled.',
   done: 'You marked it done here. It’s still open on GitHub until someone resolves it, and a new message brings it back.',

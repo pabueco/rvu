@@ -1,6 +1,6 @@
 import { wrapsInlineCommentsOnly } from './reviewers'
 import { isMessage, sameLogin, type StatePolicy } from './threadState'
-import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
+import type { ConvEvent, PullSnapshot, ThreadKind, ThreadRecord } from './types'
 import { plural } from './words'
 
 export type TimelineItem =
@@ -109,6 +109,19 @@ export function collapseTimeline(events: ConvEvent[], counted: (event: ConvEvent
 /** A push by someone other than the pusher before, when both are known, which starts pushes of its own. */
 const pushedByAnother = (previous: string | null, event: ConvEvent) =>
   previous !== null && event.actor !== null && !sameLogin(event.actor.login, previous)
+
+/**
+ * Whether a message starts folded to one line. Tool and bot output does, because it isn't part of the
+ * conversation. A pending reply doesn't count yet either, but it's the viewer's own words. A review or
+ * a description on its own is all its thread has, so folding it would leave nothing to read.
+ */
+export function startsFolded(
+  message: { event: Pick<ConvEvent, 'pending'>; counted: boolean },
+  threadKind: ThreadKind,
+): boolean {
+  if (message.counted || message.event.pending) return false
+  return threadKind === 'main' || threadKind === 'code'
+}
 
 export const inlineCommentsLabel = (count: number) => plural(count, 'inline comment')
 

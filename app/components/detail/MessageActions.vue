@@ -157,6 +157,12 @@ const menu = computed(() => {
   ].filter(group => group.length)
 })
 
+const deleteConsequence = computed(() =>
+  props.event.pending
+    ? 'It’s removed from your review. This can’t be undone.'
+    : 'It’s removed from GitHub for everyone. This can’t be undone.',
+)
+
 function confirmDelete() {
   remove(props.event)
   confirmOpen.value = false
@@ -210,11 +216,7 @@ function confirmDelete() {
       </AppTooltip>
     </UDropdownMenu>
 
-    <UModal
-      v-model:open="confirmOpen"
-      :title="`Delete this ${noun}?`"
-      description="It’s removed from GitHub for everyone. This can’t be undone."
-    >
+    <UModal v-model:open="confirmOpen" :title="`Delete this ${noun}?`" :description="deleteConsequence">
       <template #body>
         <div class="flex justify-end gap-2">
           <UButton label="Cancel" variant="ghost" color="neutral" @click="confirmOpen = false" />

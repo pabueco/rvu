@@ -55,9 +55,9 @@ describe('nextNeedingYou', () => {
 })
 
 describe('nextUnsettled', () => {
-  const mixed = [t('a', 'waiting'), t('b', 'done'), t('c', 'resolved'), t('d', 'quiet')]
+  const mixed = [t('a', 'waiting'), t('b', 'done'), t('c', 'resolved'), t('p', 'pending'), t('d', 'quiet')]
 
-  it('skips done and resolved threads', () => {
+  it('skips done, resolved and pending threads', () => {
     expect(key(nextUnsettled(mixed, 'a'))).toBe('d')
   })
 

@@ -46,6 +46,20 @@ export const ReviewRequested = meta.story({
   },
 })
 
+/** Your own PR, approved while its checks still fail. */
+export const ApprovedChecksFailing = meta.story({
+  args: {
+    card: {
+      ...reply,
+      kind: 'approved',
+      text: 'jonas approved · checks failing',
+      compactText: 'jonas approved · checks failing',
+      preview: '',
+      compactPreview: '',
+    },
+  },
+})
+
 export const QueuedDraft = meta.story({
   args: { card: { ...reply, unread: false, state: 'waiting', draft: 'queued' } },
 })

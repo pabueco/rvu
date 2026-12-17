@@ -1,13 +1,5 @@
 import { withEditedMessage, withResolved } from '../domain/unconfirmed'
-import type {
-  CommentPlace,
-  ConvEvent,
-  PendingReviewComment,
-  PullSnapshot,
-  ReviewVerdict,
-  ThreadRecord,
-  Viewer,
-} from '../domain/types'
+import type { CommentPlace, ConvEvent, PullSnapshot, ReviewVerdict, ThreadRecord, Viewer } from '../domain/types'
 import type { ReplyHow } from '../compose/reply'
 import { findPosted, isEdit, planSend, type Draft, type SendPlan } from './drafts'
 
@@ -91,26 +83,14 @@ function standInEvent(s: PullSnapshot, sent: SentDraft, body: string, threadKey:
 const withEvent = (s: PullSnapshot, event: ConvEvent): PullSnapshot => ({ ...s, events: [...s.events, event] })
 
 function withReply(s: PullSnapshot, sent: SentDraft, target: Extract<SendTarget, { kind: 'thread' }>): PullSnapshot {
-  const thread = s.threads.find(t => t.key === sent.draft.threadKey)
   const event = standInEvent(s, sent, target.body, sent.draft.threadKey)
-  if (!target.review || !thread) return withEvent(s, event)
-
-  const comment: PendingReviewComment = {
-    id: event.id,
-    threadKey: thread.key,
-    path: thread.path ?? '',
-    line: thread.lineRange?.end ?? null,
-    place: thread.place,
-    body: target.body,
-    bodyHtml: sent.bodyHtml,
-    url: thread.url,
-  }
-  return withPendingComment(withEvent(s, { ...event, pending: true }), comment)
+  return target.review ? withPendingEvent(s, event) : withEvent(s, event)
 }
 
-function withPendingComment(s: PullSnapshot, comment: PendingReviewComment): PullSnapshot {
-  const pendingReview = s.pendingReview ?? { id: UNCONFIRMED_REVIEW_ID, comments: [] }
-  return { ...s, pendingReview: { ...pendingReview, comments: [...pendingReview.comments, comment] } }
+/** Puts a comment in the viewer's pending review, starting one when GitHub has none. */
+function withPendingEvent(s: PullSnapshot, event: ConvEvent): PullSnapshot {
+  const pendingReview = s.pendingReview ?? { id: UNCONFIRMED_REVIEW_ID }
+  return withEvent({ ...s, pendingReview }, { ...event, pending: true })
 }
 
 function withReview(s: PullSnapshot, sent: SentDraft, target: Extract<SendTarget, { kind: 'review' }>): PullSnapshot {
@@ -147,19 +127,7 @@ function withNewThread(
   }
   const event = standInEvent(s, sent, target.body, thread.key)
   const withThread = { ...s, threads: [...s.threads, thread] }
-  if (!target.review) return withEvent(withThread, event)
-
-  const comment: PendingReviewComment = {
-    id: event.id,
-    threadKey: thread.key,
-    path,
-    line: thread.lineRange?.end ?? null,
-    place,
-    body: target.body,
-    bodyHtml: sent.bodyHtml,
-    url: s.pr.url,
-  }
-  return withPendingComment(withEvent(withThread, { ...event, pending: true }), comment)
+  return target.review ? withPendingEvent(withThread, event) : withEvent(withThread, event)
 }
 
 function lineRangeOf(place: CommentPlace): ThreadRecord['lineRange'] {

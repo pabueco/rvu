@@ -99,11 +99,13 @@ async function lookedStackWorld(more: MoreHistory = {}) {
   return world
 }
 
-/** Merges PR 1 on GitHub. The app finds out at its next sync. */
-function mergeFirst(world: World) {
+/** Merges a PR on GitHub. The app finds out at its next sync. */
+function merge(world: World, prKey: string) {
   const at = '2026-01-02T00:00:00Z'
-  world.github.updatePullRequest('o/r#1', { status: 'closed', merged: true, closedAt: at, updatedAt: at })
+  world.github.updatePullRequest(prKey, { status: 'closed', merged: true, closedAt: at, updatedAt: at })
 }
+
+const mergeFirst = (world: World) => merge(world, 'o/r#1')
 
 describe('stack pages', () => {
   it('opening a stack page from any of its PRs names it by the top one', async () => {
@@ -166,6 +168,49 @@ describe('stack pages', () => {
     await app.back()
 
     expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#9' })
+  })
+
+  it('back returns to a stack page whose top pr merged, as the rest of the stack', async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.openPr(2)
+
+    merge(world, 'o/r#3')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.back()
+
+    expect(app.place()).toMatchObject({ kind: 'stack', prKey: 'o/r#2' })
+    expect(app.stackPage()?.prs).toEqual([2, 1])
+  })
+
+  it('the top pr merging keeps the stack page, without a step back to the same page', async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    await app.openPr(1)
+    await app.openStackPage(1)
+
+    merge(world, 'o/r#3')
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    expect(app.place()).toMatchObject({ kind: 'stack', prKey: 'o/r#2' })
+
+    await app.back()
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+  })
+
+  it('opening a stack again after a pr was added on top is no second step', async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    await app.openPr(1)
+    await app.openStackPage(1)
+
+    world.github.seed(snapshot(pr(4, { title: 'Step 4', author: me, baseRef: 'b3', baseOid: 'h3', headRef: 'b4' })))
+    await app.passTime(FOCUSED_INTERVAL_MS)
+    await app.openStackPage(1)
+    expect(app.stackPage()?.prs).toEqual([4, 3, 2, 1])
+
+    await app.back()
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
   })
 
   it('a restart on a stack page whose stack is gone shows its pr', async () => {

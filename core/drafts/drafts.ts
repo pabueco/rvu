@@ -1,5 +1,6 @@
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '../compose/attachments'
 import { replyTarget, type ReplyHow, type ReplyTarget } from '../compose/reply'
+import { pendingComments } from '../domain/pendingReview'
 import { sameLogin } from '../domain/threadState'
 import {
   canToggleResolved,
@@ -232,12 +233,11 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: 
 
   let target: ReplyTarget | null = null
   if (!draft.postedAt) {
-    const pending = snapshot.pendingReview ?? null
-    const problem = bodyProblem(draft, pending?.comments.length)
+    const problem = bodyProblem(draft, pendingComments(snapshot).length)
     if (problem) return { ok: false, error: problem }
     target = replyTarget(thread, snapshot.pr.nodeId, fillPlaceholders(draft.body, snapshot.pr), {
       verdict: draft.review,
-      pendingReviewId: pending?.id ?? null,
+      pendingReviewId: snapshot.pendingReview?.id ?? null,
       how,
     })
     if (!target) return { ok: false, error: 'This thread can’t be replied to.' }
@@ -248,8 +248,8 @@ export function planSend(draft: Draft, snapshot: PullSnapshot | undefined, how: 
   return { ok: true, target, resolveThreadId }
 }
 
-function bodyProblem(draft: Draft, pendingComments?: number): string | null {
-  if (!draft.body.trim() && !canBeEmpty(draft, pendingComments)) return 'This draft is empty.'
+function bodyProblem(draft: Draft, pendingCount?: number): string | null {
+  if (!draft.body.trim() && !canBeEmpty(draft, pendingCount)) return 'This draft is empty.'
   return hasUploadPlaceholder(draft.body) ? UPLOAD_PENDING_MESSAGE : null
 }
 

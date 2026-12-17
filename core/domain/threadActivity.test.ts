@@ -68,16 +68,22 @@ describe('threadActivity', () => {
   })
 
   describe("the viewer's approved PR", () => {
-    const approval = { stage: 'checks_failing' as const, at: 't5', headOid: 'h' }
+    const approval = { stage: 'checks_failing' as const, at: 't5', by: 'lucy', headOid: 'h' }
 
-    it('says what it asks of them on the main thread', () => {
+    it('says who approved, and what is in the way', () => {
       expect(activity(view('main', [message('anna', 'thoughts?')], { mergeTurn: approval }))).toMatchObject({
         kind: 'approved',
-        text: 'Approved · checks failing',
-        compactText: 'Main thread · Approved · checks failing',
+        text: 'lucy approved · checks failing',
+        compactText: 'Main thread · lucy approved · checks failing',
         preview: '',
         at: 't5',
       })
+    })
+
+    it('says only that it was approved once it can merge, which its PR already shows', () => {
+      const ready = { ...approval, stage: 'ready' as const }
+      expect(activity(view('main', [], { mergeTurn: ready })).text).toBe('lucy approved')
+      expect(activity(view('main', [], { mergeTurn: { ...ready, by: null } })).text).toBe('Approved')
     })
 
     it('describes what someone said since the approval', () => {
@@ -90,13 +96,15 @@ describe('threadActivity', () => {
     it('goes back to the approval once the viewer has answered what was said since', () => {
       const asked = message('anna', 'one more question?', { at: 't6' })
       const answered = message('me', 'Sounds good', { at: 't7' })
-      expect(activity(view('main', [asked, answered], { mergeTurn: approval })).text).toBe('Approved · checks failing')
+      expect(activity(view('main', [asked, answered], { mergeTurn: approval })).text).toBe(
+        'lucy approved · checks failing',
+      )
     })
 
     it("describes the thread as usual when it isn't what puts it in the inbox", () => {
       expect(
         activity(view('main', [message('anna', 'thoughts?')], { mergeTurn: approval, state: 'waiting' })).text,
-      ).not.toContain('Approved')
+      ).not.toContain('approved')
     })
   })
 

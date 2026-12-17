@@ -4,6 +4,7 @@ import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/atta
 import { editorContextOf, quoteBlock } from '@core/compose/editing'
 import { canReplyIn, canResolve } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
+import { pendingFileComments } from '@core/views/fileComments'
 import { useReplyActions } from './useReplyActions'
 
 const props = defineProps<{
@@ -38,9 +39,11 @@ const hasText = computed(() => body.value.trim().length > 0)
 const uploading = computed(() => hasUploadPlaceholder(body.value))
 
 const review = computed(() => draft.value?.review ?? null)
-const pendingReview = computed(() => snapshots.value.get(props.view.pr.key)?.pendingReview ?? null)
 /** Comments already in the viewer's pending review, which go out with the review written here. */
-const pendingComments = computed(() => (review.value ? (pendingReview.value?.comments ?? []) : []))
+const pendingComments = computed(() => {
+  const snapshot = snapshots.value.get(props.view.pr.key)
+  return review.value && snapshot ? pendingFileComments(snapshot) : []
+})
 
 const { canReview, canSend, isQueued, joinsReview, primary, secondary } = useReplyActions(() => props.view, {
   ready: () =>

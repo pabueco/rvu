@@ -240,24 +240,9 @@ export interface ConvEvent {
   editedAt?: string
 }
 
-/** A comment in the viewer's own review that isn't submitted yet, which only they can see. */
-export interface PendingReviewComment {
-  id: string
-  /** Null when its thread so far exists only in the pending review. */
-  threadKey: string | null
-  path: string
-  line: number | null
-  /** As on `ThreadRecord`. */
-  place?: CommentPlace | null
-  body: string
-  bodyHtml: string
-  url: string
-}
-
-/** The viewer's unsubmitted review, started on the host. Submitting a review sends it. */
+/** The viewer's unsubmitted review, started on the host. Submitting a review sends it, with its comments: the `pending` events. */
 export interface PendingReview {
   id: string
-  comments: PendingReviewComment[]
 }
 
 export interface PushActivity {

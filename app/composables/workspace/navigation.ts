@@ -65,7 +65,25 @@ export function isAvailable(place: Selection): boolean {
   }
 }
 
-// The page is named by a PR, and once that PR is in no stack, its own page stands in.
+/**
+ * A stack goes by its top PR, which changes as PRs join it, merge or close. This is the stack's page
+ * under today's name, or once it's no stack any more, the page of the PR that named it.
+ */
+function currentPageOf(prKey: string): Selection {
+  const stack = stackContaining(prKey) ?? stackUnder(prKey)
+  return stack ? { kind: 'stack', prKey: stack.members[0]!.pr.key } : { kind: 'pr', prKey }
+}
+
+/** What's left of a stack whose top PR left it: the stack of the open PR it was based on. */
+function stackUnder(prKey: string) {
+  const top = snapshots.value.get(prKey)?.pr
+  const below = [...snapshots.value.values()].find(
+    ({ pr }) => pr.status === 'open' && pr.repo === top?.repo && pr.headRef === top.baseRef,
+  )
+  return below ? stackContaining(below.pr.key) : null
+}
+
+// Once the PR that names the page is in no stack, what stands in for it shows.
 // A sync isn't the viewer looking.
 watch(
   () => {
@@ -75,7 +93,7 @@ watch(
       : null
   },
   prKey => {
-    if (prKey) select({ kind: 'pr', prKey }, { arriving: false })
+    if (prKey) select(currentPageOf(prKey), { arriving: false })
   },
   { flush: 'sync' },
 )
@@ -131,12 +149,12 @@ function showPlace(place: Selection, view: ThreadView | null) {
 }
 
 /**
- * A stack page whose PR is in no stack any more is that PR's page, as the sync would have made it.
+ * A stack page is what it is today, as the sync would have made it.
  * A followed Activity is the whole page: following isn't remembered across restarts.
  */
 function shownAs(place: Selection): Selection {
   if (place.kind === 'activity') return { kind: 'activity' }
-  if (place.kind === 'stack' && !stackContaining(place.prKey)) return { kind: 'pr', prKey: place.prKey }
+  if (place.kind === 'stack') return currentPageOf(place.prKey)
   return place
 }
 
@@ -171,11 +189,29 @@ function recordVisit(place: Place) {
   if (kind !== 'none') history = visit(history, place, kind)
 }
 
+/** The place under its stack's name today. One whose stack is gone keeps its old name, which can't be shown. */
+function renamed(place: Place): Place {
+  if (place.selection.kind !== 'stack') return place
+  const page = currentPageOf(place.selection.prKey)
+  return page.kind === 'stack' ? { ...place, selection: page } : place
+}
+
 function goBy(delta: 1 | -1) {
   if (!history) return
-  const target = move(history, delta, ({ selection: place }) => isAvailable(place))
+  const current = renamed(history.entries[history.index]!)
+  const target = move(history, delta, entry => {
+    const place = renamed(entry)
+    // A stack renamed since can come twice in a row, and a step has to go somewhere.
+    const isElsewhere = visitKind(current, place, { autoOpened: null, steppedTo: null }) !== 'none'
+    return isAvailable(place.selection) && isElsewhere
+  })
   if (!target) return
-  const { selection: place, threadKey, prTab: tab = 'conversation', stackTab: stackPageTab = 'prs' } = target.entry
+  const {
+    selection: place,
+    threadKey,
+    prTab: tab = 'conversation',
+    stackTab: stackPageTab = 'prs',
+  } = renamed(target.entry)
   const view = findThread(threadKey)
   // As it will be shown, so a thread that's gone since doesn't make showing it a new step.
   history = visit(

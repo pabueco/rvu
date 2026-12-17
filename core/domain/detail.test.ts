@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { headHunk, isNewFileHunk, lastLines, parseDiffHunk, tailHunk } from './diffHunk'
 import { DEFAULT_POLICY, type StatePolicy } from './threadState'
-import { buildThreadTimeline, collapseTimeline, pushLabel, type TimelineItem } from './threadTimeline'
+import { buildThreadTimeline, collapseTimeline, pushLabel, startsFolded, type TimelineItem } from './threadTimeline'
 import type { ConvEvent, PullSnapshot, ThreadRecord } from './types'
 
 describe('parseDiffHunk', () => {
@@ -276,6 +276,25 @@ describe('collapseTimeline', () => {
   it('keeps messages apart, with what counts', () => {
     const items = collapseTimeline([event('t1', {}), event('t2', {})], e => e.id === 't2')
     expect(items.map(i => i.kind === 'message' && i.counted)).toEqual([false, true])
+  })
+})
+
+describe('startsFolded', () => {
+  const uncounted = { event: {}, counted: false }
+
+  it('folds tool and bot output among other messages', () => {
+    expect(startsFolded(uncounted, 'main')).toBe(true)
+    expect(startsFolded(uncounted, 'code')).toBe(true)
+  })
+
+  it('leaves a review or a description open, as it is all its thread has', () => {
+    expect(startsFolded(uncounted, 'review_summary')).toBe(false)
+    expect(startsFolded(uncounted, 'description')).toBe(false)
+  })
+
+  it("leaves what counts and the viewer's pending words open", () => {
+    expect(startsFolded({ event: {}, counted: true }, 'main')).toBe(false)
+    expect(startsFolded({ event: { pending: true }, counted: false }, 'main')).toBe(false)
   })
 })
 

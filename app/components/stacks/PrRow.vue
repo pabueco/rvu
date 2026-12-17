@@ -119,7 +119,7 @@ useScrollIntoView(root, () => props.current)
           :aria-current="current ? 'page' : undefined"
           @click.stop="click"
         >
-          {{ description }}
+          <span>{{ description }}</span>
         </button>
         <UnreadDot v-if="hasUnreadRun" />
       </span>

@@ -23,15 +23,11 @@ export const foldChoices = shallowRef(new Map<string, FoldChoice>())
 /** A new comment to bring into view and focus, once its file's diff shows it. */
 export const revealRequest = shallowRef<{ key: string } | null>(null)
 
-/**
- * The main line's code threads, placed in the stack's combined diff. Comments only in a pending review
- * stay off it: they belong to a review in progress on one PR, whose own Files tab shows them.
- */
+/** The main line's code threads, placed in the stack's combined diff. */
 function stackDiffThreads(stack: StackView): DiffThread[] {
-  const { snapshots, threads, viewer, policy } = useWorkspace()
+  const { snapshots, threads, policy } = useWorkspace()
   const diff = stackDiff.value
-  const me = viewer.value
-  if (!diff || !me) return []
+  if (!diff) return []
 
   const combined = byPath(diff.files)
   return mainLine(stack).flatMap(({ pr }) => {
@@ -39,12 +35,10 @@ function stackDiffThreads(stack: StackView): DiffThread[] {
     if (!snapshot) return []
 
     const own = byPath(diff.ownFiles.get(pr.key) ?? [])
-    return diffThreadsOf(snapshot, threads.value, me, policy.value.ignoredLogins)
-      .filter(thread => thread.view !== null)
-      .map(thread => ({
-        ...thread,
-        place: placeInCombined(thread.place, own.get(thread.path), combined.get(thread.path)),
-      }))
+    return diffThreadsOf(snapshot, threads.value, policy.value.ignoredLogins).map(thread => ({
+      ...thread,
+      place: placeInCombined(thread.place, own.get(thread.path), combined.get(thread.path)),
+    }))
   })
 }
 
@@ -56,11 +50,9 @@ const allDiffThreads = computed<DiffThread[]>(() => {
   const stack = stackSubject.value
   if (stack) return stackDiffThreads(stack.stack)
 
-  const { snapshots, pageThreads, viewer, policy } = useWorkspace()
+  const { snapshots, pageThreads, policy } = useWorkspace()
   const snapshot = state.value && snapshots.value.get(state.value.prKey)
-  return snapshot && viewer.value
-    ? diffThreadsOf(snapshot, pageThreads.value, viewer.value, policy.value.ignoredLogins)
-    : []
+  return snapshot ? diffThreadsOf(snapshot, pageThreads.value, policy.value.ignoredLogins) : []
 })
 
 const commentOptions = computed(() => {

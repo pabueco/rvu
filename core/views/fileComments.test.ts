@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ConvEvent, PendingReviewComment, PullSnapshot, ThreadRecord } from '../domain/types'
+import type { ConvEvent, PullSnapshot, ThreadRecord } from '../domain/types'
 import { groupByFile, pendingFileComments, reviewFileComments, type FileComment } from './fileComments'
 
 const thread = (id: string, extra: Partial<ThreadRecord> = {}): ThreadRecord => ({
@@ -61,7 +61,6 @@ describe('reviewFileComments', () => {
       preview: 'c1',
       reply: false,
       outdated: true,
-      url: 'u-c1',
     })
     expect(onFile).toMatchObject({ lines: null, outdated: false })
   })
@@ -101,44 +100,28 @@ describe('reviewFileComments', () => {
 })
 
 describe('pendingFileComments', () => {
-  const pending = (id: string, extra: Partial<PendingReviewComment> = {}): PendingReviewComment => ({
-    id,
-    threadKey: null,
-    path: 'b.ts',
-    line: null,
-    body: 'Odd',
-    bodyHtml: '',
-    url: `u-${id}`,
-    ...extra,
-  })
+  it('picks the pending comments, and marks one on an existing thread as a reply', () => {
+    const s = snap(
+      [thread('1'), thread('2', { path: 'b.ts', lineRange: { start: 3, end: 5 } })],
+      [comment('1', '1'), comment('2', '1', { pending: true }), comment('3', '2', { pending: true })],
+    )
 
-  it('takes lines from the place, else the line', () => {
-    const comments = pendingFileComments([
-      pending('range', { line: 5, place: { subject: 'lines', side: 'new', startSide: 'new', start: 3, end: 5 } }),
-      pending('line', { line: 7 }),
-      pending('file', { place: { subject: 'file' } }),
-      pending('none'),
+    expect(pendingFileComments(s)).toMatchObject([
+      { id: '2', threadKey: 'p:t:1', path: 'a.ts', reply: true },
+      { id: '3', threadKey: 'p:t:2', path: 'b.ts', lines: { start: 3, end: 5 }, reply: false },
     ])
-    expect(comments.map(c => c.lines)).toEqual([{ start: 3, end: 5 }, { start: 7, end: 7 }, null, null])
-  })
-
-  it('marks one on an existing thread as a reply', () => {
-    const [onThread, starting] = pendingFileComments([pending('a', { threadKey: 'p:t:1' }), pending('b')])
-    expect(onThread).toMatchObject({ reply: true, outdated: false, threadKey: 'p:t:1', preview: 'Odd', url: 'u-a' })
-    expect(starting).toMatchObject({ reply: false, threadKey: null })
   })
 })
 
 describe('groupByFile', () => {
   const at = (id: string, path: string, start: number | null): FileComment => ({
     id,
-    threadKey: null,
+    threadKey: 'p:t:1',
     path,
     lines: start === null ? null : { start, end: start },
     preview: '',
     reply: false,
     outdated: false,
-    url: '',
   })
 
   it('groups by file in path order, then by line, whole-file comments first', () => {

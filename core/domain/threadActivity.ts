@@ -1,4 +1,4 @@
-import { APPROVAL_LABELS } from './approval'
+import { approvalNewsLabel } from './approval'
 import { mentionsLogin } from './mentions'
 import { previewOf } from './preview'
 import { sameLogin } from './threadState'
@@ -81,7 +81,7 @@ export function threadActivity(view: ThreadView, viewerLogin: string): ThreadAct
 
   const approval = approvalNews(view)
   if (approval && view.state === 'needs_you') {
-    return describe('approved', APPROVAL_LABELS[approval.stage], '')
+    return describe('approved', approvalNewsLabel(approval), '')
   }
 
   if (view.thread.kind === 'review_summary' && review) {

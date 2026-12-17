@@ -8,6 +8,8 @@ const color = computed(() => {
   switch (props.state) {
     case 'needs_you':
       return 'primary' as const
+    case 'pending':
+      return 'draft' as const
     case 'addressed':
       return ADDRESSED_BADGE.color
     case 'resolved':

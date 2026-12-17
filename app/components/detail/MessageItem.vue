@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { previewOf, shortAgo } from '@core/domain/preview'
-import { inlineCommentsLabel } from '@core/domain/threadTimeline'
+import { inlineCommentsLabel, startsFolded } from '@core/domain/threadTimeline'
 import type { ThreadView } from '@core/domain/threadView'
 import type { ConvEvent } from '@core/domain/types'
 import { editKey, editTargetOf } from '@core/drafts/drafts'
@@ -27,11 +27,10 @@ const { drafts } = useDrafts()
 /** The group of PR links this comment feeds, such as "Storybook". */
 const linkGroup = computed(() => currentLinkComments.value.get(props.event.id))
 
-// Any message folds to one line. Tool and bot output starts folded, because it isn't part
-// of the conversation. A pending reply doesn't count yet either, but it's the viewer's own words.
-const startsFolded = computed(() => !props.counted && !props.event.pending)
-const open = ref(!startsFolded.value)
-watch(startsFolded, folded => {
+// Any message folds to one line.
+const foldedAtFirst = computed(() => startsFolded(props, props.view.thread.kind))
+const open = ref(!foldedAtFirst.value)
+watch(foldedAtFirst, folded => {
   open.value = !folded
 })
 // Unless it's what was asked for, such as the comment behind a PR link.
@@ -158,7 +157,7 @@ watch(descriptionEditRequest, request => {
         <InlineTag v-if="isBot" class="text-muted">bot</InlineTag>
         <DetailReviewBadge v-if="event.reviewState" :state="event.reviewState" />
         <span class="min-w-0 flex-1 truncate text-muted">{{ preview }}</span>
-        <span class="flex items-center gap-1 text-xs text-muted">
+        <span class="flex items-center gap-1 text-muted">
           <UIcon v-if="event.unconfirmed" name="i-lucide-loader-circle" class="size-3 animate-spin" />
           <time :datetime="event.at" :title="absolute">{{ when }}</time>
         </span>
@@ -193,10 +192,14 @@ watch(descriptionEditRequest, request => {
               class="shrink-0"
             />
           </DetailInlineCommentsPopover>
-          <AppTooltip v-if="event.pending" text="In your review. Nobody sees it until you submit the review.">
+          <!-- A thread that's all pending says so above its messages. -->
+          <AppTooltip
+            v-if="event.pending && view.state !== 'pending'"
+            text="In your review. Nobody sees it until you submit the review."
+          >
             <UBadge label="Pending" variant="soft" color="draft" />
           </AppTooltip>
-          <span class="flex min-w-0 items-center gap-1 truncate text-xs text-muted">
+          <span class="flex min-w-0 items-center gap-1 truncate text-muted">
             <UIcon v-if="event.unconfirmed" name="i-lucide-loader-circle" class="size-3 shrink-0 animate-spin" />
             <time :datetime="event.at" :title="absolute">{{ when }}</time>
             <span

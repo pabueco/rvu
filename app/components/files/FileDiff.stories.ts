@@ -1,4 +1,5 @@
 import preview from '../../../.storybook/preview'
+import type { PullSnapshot } from '@core/domain/types'
 import {
   API,
   agents,
@@ -15,14 +16,16 @@ import {
   sendingComment,
   sendingCommentDraft,
   snapshots,
+  threads,
   writingCommentDraft,
   type SummaryFixture,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
-import { agentsPreference } from '~/composables/preferences/settings'
+import { agentsPreference, codeDisplayPreference } from '~/composables/preferences/settings'
 import { useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useFiles } from '~/composables/useFiles'
+import { DEFAULT_CODE_DISPLAY } from '~/lib/codeDisplay'
 import FileDiff from './FileDiff.vue'
 
 const meta = preview.meta({
@@ -42,6 +45,16 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen' },
 })
 
+const LONG_COMMENT =
+  'What happens to a request over the limit? A 429 with Retry-After would let clients wait exactly as long as they have to, instead of guessing and trying again too early.'
+
+/** The PR with its code thread resolved, which starts with `body`. */
+const withThreadResolved = (s: PullSnapshot, body: string): PullSnapshot => ({
+  ...s,
+  threads: s.threads.map(t => (t.key === threads.rateCode.key ? { ...t, isResolved: true } : t)),
+  events: s.events.map(e => (e.threadKey === threads.rateCode.key ? { ...e, body } : e)),
+})
+
 const picked = (path: string) => withWorkspace({ setup: () => useFiles().select(path) })
 
 /** With jonas's thread on line 11. */
@@ -53,6 +66,17 @@ export const Markdown = meta.story({ decorators: [picked('docs/limits.md')] })
 export const WholeFile = meta.story({
   decorators: [
     withWorkspace({ setup: () => void (useFiles().wholeFiles.value = new Set(['server/export.ts'])) }),
+    picked('server/export.ts'),
+  ],
+})
+
+/** A resolved thread between the lines, folded to its one-line summary. The columns stay equal, however long it is. */
+export const FoldedInlineThread = meta.story({
+  decorators: [
+    withWorkspace({
+      snapshots: snapshots.map(s => (s.pr.key === prs.rateLimit.key ? withThreadResolved(s, LONG_COMMENT) : s)),
+      setup: () => void codeDisplayPreference.set({ ...DEFAULT_CODE_DISPLAY, layout: 'split', comments: 'inline' }),
+    }),
     picked('server/export.ts'),
   ],
 })

@@ -189,7 +189,7 @@ async function toggleSeen() {
         </div>
         <PrStats :stats="stats" hide-files class="shrink-0 text-sm @max-[440px]:hidden" />
       </div>
-      <AppTooltip v-if="seen" :text="seenTip">
+      <AppTooltip v-if="seen" shortcut="toggleSeen" :text="seenTip">
         <UButton
           :icon="seenButton.icon"
           :label="seenButton.label"
@@ -197,11 +197,7 @@ async function toggleSeen() {
           :color="seenButton.color"
           class="shrink-0"
           @click="toggleSeen"
-        >
-          <template #trailing>
-            <ShortcutKeys :keys="shortcutKeys('toggleSeen')" size="sm" />
-          </template>
-        </UButton>
+        />
       </AppTooltip>
 
       <AppTooltip v-if="files.canCommentOn(file.path) && patch && !folded" text="Comment on file">

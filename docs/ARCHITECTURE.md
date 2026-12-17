@@ -62,7 +62,7 @@ Pushes carry no `threadKey` and are merged into a thread's view at read time, so
 
 ## State derivation
 
-`deriveState(thread, ctx) → {state, reason}`. The first match wins, and `reason` powers the "why is this here?" affordance.
+A thread made only of the viewer's pending comments is **Pending**, whatever else is true. For any other, `deriveState(thread, ctx) → {state, reason}`. The first match wins, and `reason` powers the "why is this here?" affordance.
 
 1. **Override**, if no message is newer than it. Clearing is derived, so nothing is deleted. A Done override also gives way while GitHub says the thread is resolved, and applies again if it's unresolved.
 2. **Resolved**, if GitHub says so.
@@ -234,7 +234,7 @@ An agent in the `agents` setting is a set of shell commands, and which program i
 
 - `pnpm test`: domain, sync, adapter and app logic tests. No rendered UI, no network.
 - Scenarios (`tests/scenarios/`) run the real composables against a fake world: GitHub, the database and the platform, through `tests/scenarios/harness/driver.ts`. When composables are reshaped, only the driver changes.
-- `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/rvu-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `RVU_E2E_REPO=owner/name` adds read-only checks on a real repo.
+- `pnpm test:e2e`: real GitHub. Writes go only to `pabueco/codecomms-sandbox` (`pnpm sandbox:seed`), guarded by `tests/e2e/guard.ts`. `RVU_E2E_REPO=owner/name` adds read-only checks on a real repo.
 - `scripts/drive.sh`: runs JS in a debug build, in the main window or the menu bar's panel, because Tauri has no WebDriver on macOS. The driver is behind `cfg(debug_assertions)` and isn't in release builds.
 
 ## Drafts

@@ -4,7 +4,7 @@ import { shortcutKeys } from '~/lib/shortcuts'
 
 const commands = usePrCommands()
 
-const comments = computed(() => commands.pendingReview.value?.comments ?? [])
+const comments = commands.pendingComments
 const hasPending = computed(() => comments.value.length > 0)
 
 // Pending comments show on hover instead of the tooltip, which then says nothing.

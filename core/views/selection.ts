@@ -64,6 +64,13 @@ export function sameSelection(a: Selection, b: Selection): boolean {
   }
 }
 
+/** The tab on screen. Both kinds stay picked while elsewhere, where changing one shows nothing. */
+function shownTab({ selection, prTab = 'conversation', stackTab = 'prs' }: Place): PrTab | StackTab | null {
+  if (selection.kind === 'pr') return prTab
+  if (selection.kind === 'stack') return stackTab
+  return null
+}
+
 /**
  * How going from `current` to `next` goes into the history: not at all while the viewer
  * is still where they were, as a new step, or in place of the current one.
@@ -73,10 +80,7 @@ export function visitKind(
   next: Place,
   passing: { autoOpened: string | null; steppedTo: string | null },
 ): 'none' | 'push' | 'replace' {
-  const samePlace =
-    sameSelection(current.selection, next.selection) &&
-    (current.prTab ?? 'conversation') === next.prTab &&
-    (current.stackTab ?? 'prs') === (next.stackTab ?? 'prs')
+  const samePlace = sameSelection(current.selection, next.selection) && shownTab(current) === shownTab(next)
   // Going back or forward lands exactly on the entry it went to.
   if (samePlace && current.threadKey === next.threadKey) return 'none'
   // A PR's default thread is part of selecting it, and J/K skim within one place.

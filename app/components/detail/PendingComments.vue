@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { PendingReviewComment } from '@core/domain/types'
+import type { FileComment } from '@core/views/fileComments'
 import { plural } from '@core/domain/words'
 
-defineProps<{ comments: PendingReviewComment[] }>()
+defineProps<{ comments: FileComment[] }>()
 
 const { discardPendingReview } = usePrCommands()
 

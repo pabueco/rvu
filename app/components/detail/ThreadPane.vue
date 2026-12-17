@@ -19,8 +19,8 @@ const { panel } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
 
-// The description can't be answered or marked done, so it has no reply box at all.
-const hasReplyBox = computed(() => !isDescription.value)
+// The description can't be answered or marked done, nor can a thread only the viewer sees, so they have no reply box at all.
+const hasReplyBox = computed(() => !isDescription.value && props.view.state !== 'pending')
 
 /** The agent's panel, when it's this thread's. */
 const agentPanel = computed(() => {
@@ -130,7 +130,8 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
             class="mx-auto max-w-(--content-max-width)"
           />
 
-          <div v-if="timeline.length" class="thread-timeline">
+          <!-- One per thread, as a message can be in two, and folding it in one shouldn't fold it in the other. -->
+          <div v-if="timeline.length" :key="view.thread.key" class="thread-timeline">
             <template v-for="item in timeline" :key="item.key">
               <!-- Spaced as a marker is. -->
               <USeparator v-if="item.key === sinceLine?.before" :label="sinceLine.label" data-event />

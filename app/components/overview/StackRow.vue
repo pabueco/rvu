@@ -78,7 +78,7 @@ useScrollIntoView(root, () => props.current)
           class="min-w-0 cursor-pointer truncate text-left font-medium text-highlighted hover:underline"
           @click.stop="openStack(stack.key)"
         >
-          {{ stack.title }}
+          <span>{{ stack.title }}</span>
         </button>
         <UnreadDot v-if="hidesUnreadRun" />
       </span>
