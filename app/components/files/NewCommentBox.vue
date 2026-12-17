@@ -3,6 +3,7 @@ import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/atta
 import { suggestionBlock, type EditorContext } from '@core/compose/editing'
 import type { ReplyHow } from '@core/compose/reply'
 import { placeLabel, sideLines } from '@core/domain/codeLocation'
+import { textWithin } from '@core/domain/diffHunk'
 import { previewOf } from '@core/domain/preview'
 import type { PullRequest } from '@core/domain/types'
 import { writtenOnOlderHead, type NewCommentDraft } from '@core/drafts/drafts'
@@ -31,16 +32,19 @@ const { blocker } = useAgentQuestions()
 const key = computed(() => props.draft.threadKey)
 const place = computed(() => props.draft.anchor.place)
 
-const context = computed<EditorContext>(() => {
+/** The lines commented on, where GitHub would apply a suggestion: on the new side. */
+const suggestible = computed(() => {
   const lines = sideLines(place.value)
+  return lines?.side === 'new' ? textWithin(props.hunks, lines) : []
+})
+
+const context = computed<EditorContext>(() => {
+  const lines = suggestible.value
   return {
     kind: 'pr',
     repo: props.pr.repo,
     participants: [],
-    suggestion:
-      lines?.side === 'new'
-        ? suggestionBlock({ kind: 'code', diffHunk: props.hunks, lineRange: lines, isOutdated: false })
-        : null,
+    suggestion: lines.length ? () => suggestionBlock(lines) : null,
     webUrl: `${props.pr.url}/files`,
   }
 })
@@ -99,7 +103,7 @@ const secondary = computed(() => actions.value[1])
 
 /** The editor shows while it's used or holds text, and is one line otherwise. */
 const box = ref<HTMLElement | null>(null)
-const { composing, onFocusOut, onEscape } = useComposing(box)
+const { composing, onFocusIn, onFocusOut, onEscape } = useComposing(box)
 const editorShown = computed(() => composing.value || props.autofocus || body.value.trim().length > 0)
 
 const editor = ref<{ focus(): void } | null>(null)
@@ -134,7 +138,7 @@ async function startComposing() {
       </AppTooltip>
     </template>
 
-    <div ref="box" class="flex flex-col gap-2 p-3" @focusout="onFocusOut" @keydown.esc="onEscape">
+    <div ref="box" class="flex flex-col gap-2 p-3" @focusin="onFocusIn" @focusout="onFocusOut" @keydown.esc="onEscape">
       <UInput
         v-if="!editorShown"
         model-value=""

@@ -1,5 +1,6 @@
 import { pathWithLines } from '../domain/codeLocation'
-import { fenced, threadForAgent } from '../domain/threadForAgent'
+import { fenced } from '../domain/codeFence'
+import { threadForAgent } from '../domain/threadForAgent'
 import type { ThreadView } from '../domain/threadView'
 import type { NewCommentAnchor, PullRequest } from '../domain/types'
 import type { CodeVersion } from './references'

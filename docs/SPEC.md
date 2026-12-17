@@ -188,7 +188,7 @@ Light and dark themes follow the system setting, unless Settings picks one. The 
 - CodeMirror 6 with markdown mode, as a source editor (no WYSIWYG).
 - Preview tab rendered via GitHub's markdown endpoint (`gh api markdown` with the repo as context), so it matches GitHub exactly.
 - @-mention autocomplete fed by the repo's mentionable users, cached per repo.
-- Suggestion blocks (```` ```suggestion ````) inserted from the diff hunk for review threads.
+- Suggestion blocks (```` ```suggestion ````) inserted for review threads, holding the lines the thread is at now, as they are at the PR's head.
 - Write, Split and Preview. Split shows the preview beside the text from 480px of editor width, and under it in a narrower editor.
 
 ### Drafts and send-after-push

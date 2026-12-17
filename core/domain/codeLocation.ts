@@ -7,7 +7,10 @@ export interface LineSpan {
 }
 
 /** A file's lines. A final newline ends the last one, it doesn't start another. */
-export const fileLines = (text: string): string[] => text.replace(/\n$/, '').split('\n')
+export const fileLines = (text: string): string[] => text.replace(/\r?\n$/, '').split(/\r?\n/)
+
+/** These lines of a file, as far as it has them. */
+export const linesIn = (text: string, { start, end }: LineSpan): string[] => fileLines(text).slice(start - 1, end)
 
 /** The lines a thread is about. GitHub leaves out the start for one line, and both for a whole file. */
 export function lineSpan(range: ThreadRecord['lineRange']): LineSpan | null {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ThreadRecord } from '../domain/types'
 import {
   editorContextOf,
   parseLogins,
@@ -85,59 +86,71 @@ describe('quoteBlock', () => {
 })
 
 describe('editorContextOf', () => {
-  it("takes a thread's repo, its writers once each, its lines and its page", () => {
-    const thread = {
+  const actor = (login: string) => ({ actor: { login, kind: 'user' as const } })
+  const view = (thread: Partial<ThreadRecord> = {}) => ({
+    pr: { repo: 'o/r', headOid: 'h2' },
+    thread: {
       kind: 'code' as const,
+      path: 'a.ts',
       isOutdated: false,
-      lineRange: { start: null, end: 1 },
-      diffHunk: '@@ -1 +1 @@\n+x',
+      lineRange: { start: 3, end: 4 },
       url: 'https://github.com/o/r/pull/1#t',
-    }
-    const actor = (login: string) => ({ actor: { login, kind: 'user' as const } })
-    expect(
-      editorContextOf({
-        pr: { repo: 'o/r' },
-        thread,
-        messages: [actor('ann'), actor('ben'), actor('ann'), { actor: null }],
-      }),
-    ).toEqual({
+      ...thread,
+    },
+    messages: [actor('ann'), actor('ben'), actor('ann'), { actor: null }],
+  })
+  const filesAt: Record<string, string> = { 'h2:a.ts': 'one\ntwo\nthree\nfour\n' }
+  const readFile = async (commit: string, path: string) => filesAt[`${commit}:${path}`] ?? null
+
+  const suggestionOf = (thread: Partial<ThreadRecord>) => editorContextOf(view(thread), readFile).suggestion
+
+  it("takes a thread's repo, its writers once each and its page", () => {
+    expect(editorContextOf(view(), readFile)).toMatchObject({
       kind: 'pr',
       repo: 'o/r',
       participants: ['ann', 'ben'],
-      suggestion: '```suggestion\nx\n```\n',
       webUrl: 'https://github.com/o/r/pull/1#t',
     })
+  })
+
+  it("suggests the lines the thread is at now, as they are at the PR's head", async () => {
+    const moved = { originalRange: { start: 1, end: 1 }, diffHunk: '@@ -0,0 +1,4 @@\n+three\n+x\n+y\n+z' }
+    expect(await suggestionOf(moved)?.()).toBe('```suggestion\nthree\nfour\n```\n')
+  })
+
+  it('suggests a single line', async () => {
+    expect(await suggestionOf({ lineRange: { start: null, end: 2 } })?.()).toBe('```suggestion\ntwo\n```\n')
+  })
+
+  it('leaves out the carriage returns of a file with Windows line endings', async () => {
+    const { suggestion } = editorContextOf(view(), async () => 'one\r\ntwo\r\nthree\r\nfour\r\n')
+    expect(await suggestion?.()).toBe('```suggestion\nthree\nfour\n```\n')
+  })
+
+  it("offers nothing where GitHub wouldn't apply it", () => {
+    const onOldSide = { subject: 'lines', side: 'old', startSide: 'old', start: 3, end: 4 } as const
+
+    expect(suggestionOf({ isOutdated: true })).toBeNull()
+    expect(suggestionOf({ kind: 'main', path: null })).toBeNull()
+    expect(suggestionOf({ lineRange: null })).toBeNull()
+    expect(suggestionOf({ place: { subject: 'file' } })).toBeNull()
+    expect(suggestionOf({ place: onOldSide })).toBeNull()
+  })
+
+  it("fails when the lines can't be read", async () => {
+    await expect(suggestionOf({ path: 'gone.ts' })?.()).rejects.toThrow('Couldn’t read these lines of gone.ts.')
+    await expect(suggestionOf({ lineRange: { start: 90, end: 91 } })?.()).rejects.toThrow(
+      'Couldn’t read these lines of a.ts.',
+    )
   })
 })
 
 describe('suggestionBlock', () => {
-  const thread = {
-    kind: 'code' as const,
-    isOutdated: false,
-    lineRange: { start: 2, end: 3 },
-    diffHunk: '@@ -1,3 +1,3 @@\n one\n-old\n+two\n+three',
-  }
-
-  it('takes the commented lines from the new side', () => {
-    expect(suggestionBlock(thread)).toBe('```suggestion\ntwo\nthree\n```\n')
-  })
-
-  it('handles a single line', () => {
-    expect(suggestionBlock({ ...thread, lineRange: { start: null, end: 1 } })).toBe('```suggestion\none\n```\n')
+  it('holds the lines', () => {
+    expect(suggestionBlock(['two', '  three'])).toBe('```suggestion\ntwo\n  three\n```\n')
   })
 
   it('uses a longer fence when the code has backticks', () => {
-    const diffHunk = '@@ -1 +1 @@\n+const a = ```x```'
-    expect(suggestionBlock({ ...thread, diffHunk, lineRange: { start: null, end: 1 } })).toBe(
-      '````suggestion\nconst a = ```x```\n````\n',
-    )
-  })
-
-  it("offers nothing where GitHub wouldn't apply it", () => {
-    expect(suggestionBlock({ ...thread, isOutdated: true })).toBeNull()
-    expect(suggestionBlock({ ...thread, kind: 'main' })).toBeNull()
-    expect(suggestionBlock({ ...thread, diffHunk: null })).toBeNull()
-    expect(suggestionBlock({ ...thread, lineRange: null })).toBeNull()
-    expect(suggestionBlock({ ...thread, lineRange: { start: 90, end: 91 } })).toBeNull()
+    expect(suggestionBlock(['const a = ```x```'])).toBe('````suggestion\nconst a = ```x```\n````\n')
   })
 })

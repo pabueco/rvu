@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
-import { editorContextOf } from '@core/compose/editing'
 import type { ThreadView } from '@core/domain/threadView'
 import { editKey, isEdit, isEditStale, type EditTarget } from '@core/drafts/drafts'
+import { threadEditorContext } from './threadEditorContext'
 
 /**
  * Edits a message on GitHub, or writes a description the PR doesn't have yet. What's typed is
@@ -60,7 +60,7 @@ defineExpose({ focusEnd: () => editor.value?.focusEnd() })
     <EditorReplyEditor
       ref="editor"
       v-model="text"
-      :context="editorContextOf(view)"
+      :context="threadEditorContext(view)"
       :read-only="sending"
       :preview-variant="previewVariant"
       :replace-detached="(placeholder, insert) => replaceInDraft(key, placeholder, insert)"

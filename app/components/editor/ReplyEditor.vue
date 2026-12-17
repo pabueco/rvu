@@ -94,9 +94,19 @@ function inEditor(action: () => void) {
   void nextTick(action)
 }
 
-function insertSuggestion() {
-  const suggestion = pr.value?.suggestion
-  if (suggestion) inEditor(() => editor.value?.insertBlock(suggestion))
+const attempt = useAttempt()
+const readingSuggestion = ref(false)
+
+async function insertSuggestion() {
+  const read = pr.value?.suggestion
+  if (!read) return
+
+  readingSuggestion.value = true
+  await attempt(async () => {
+    const suggestion = await read()
+    inEditor(() => editor.value?.insertBlock(suggestion))
+  })
+  readingSuggestion.value = false
 }
 
 const { attach, handoffOpen, handoffReason } = useAttachmentUpload({
@@ -148,6 +158,7 @@ defineExpose({
           variant="ghost"
           color="neutral"
           size="sm"
+          :loading="readingSuggestion"
           @click="insertSuggestion"
         />
       </AppTooltip>

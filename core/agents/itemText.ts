@@ -1,6 +1,6 @@
 // An item as text for an agent and for GitHub, and where a comment made from it goes.
-import { fileLines, fileName, pathWithLines } from '../domain/codeLocation'
-import { fenced } from '../domain/threadForAgent'
+import { fenced } from '../domain/codeFence'
+import { fileName, linesIn, pathWithLines } from '../domain/codeLocation'
 import { shortSha } from '../domain/words'
 import { answerForGitHub, type GitHubNames } from './answer'
 import {
@@ -13,15 +13,10 @@ import {
 } from './references'
 import { noteOf, type Item } from './reports'
 
-function fencedCode(code: LinesCode, { start, end }: CodeLines): string {
+function fencedCode(code: LinesCode, lines: CodeLines): string {
   if (code.kind === 'diff') return fenced(code.hunk, 'diff')
 
-  return fenced(
-    fileLines(code.text)
-      .slice(start - 1, end)
-      .join('\n'),
-    '',
-  )
+  return fenced(linesIn(code.text, lines).join('\n'), '')
 }
 
 function referenceForAgent(reference: Reference, codeOf: (lines: CodeLines) => LinesCode | null): string {

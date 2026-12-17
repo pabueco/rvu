@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ThreadView } from '@core/domain/threadView'
 import { hasUploadPlaceholder, UPLOAD_PENDING_MESSAGE } from '@core/compose/attachments'
-import { editorContextOf, quoteBlock } from '@core/compose/editing'
+import { quoteBlock } from '@core/compose/editing'
 import { canReplyIn, canResolve } from '@core/domain/types'
 import { canBeEmpty } from '@core/drafts/drafts'
 import { pendingFileComments } from '@core/views/fileComments'
+import { threadEditorContext } from './threadEditorContext'
 import { useReplyActions } from './useReplyActions'
 
 const props = defineProps<{
@@ -33,7 +34,7 @@ const sending = computed(() => draft.value?.status === 'sending')
 const body = ref(sending.value ? '' : (draft.value?.body ?? ''))
 const editor = ref<{ focus(): void; appendBlock(text: string): void } | null>(null)
 
-const editorContext = computed(() => editorContextOf(props.view))
+const editorContext = computed(() => threadEditorContext(props.view))
 const canReply = computed(() => canReplyIn(props.view.thread))
 const hasText = computed(() => body.value.trim().length > 0)
 const uploading = computed(() => hasUploadPlaceholder(body.value))
@@ -121,7 +122,7 @@ const canMove = computed(() => panelOfThread(key.value) === null)
 
 /** In the diff, the editor shows while it's used or holds a draft, and is one line otherwise. */
 const box = ref<HTMLElement | null>(null)
-const { composing, onFocusOut, onEscape } = useComposing(box)
+const { composing, onFocusIn, onFocusOut, onEscape } = useComposing(box)
 const editorShown = computed(() => !props.inDiff || composing.value || hasText.value || draft.value !== null)
 
 async function startComposing() {
@@ -156,6 +157,7 @@ watch(appendRequest, async request => {
     class="flex flex-col gap-2 border-default p-3"
     :class="side ? 'h-full border-l' : 'border-t'"
     :data-composer="inDiff || undefined"
+    @focusin="inDiff && onFocusIn()"
     @focusout="inDiff && onFocusOut($event)"
     @keydown.esc="inDiff && onEscape()"
   >
