@@ -10,6 +10,7 @@ import {
   mayChange,
   nextKey,
   reportOfRun,
+  runsOfReport,
   runsWithNews,
   toggleAnswer,
   withDraft,
@@ -191,6 +192,18 @@ describe('reportOfRun', () => {
 
     expect(reportOfRun('run-2', reports, items)).toEqual(report({ key: 'r2' }))
     expect(reportOfRun('run-3', reports, items)).toBeNull()
+  })
+})
+
+describe('runsOfReport', () => {
+  it('is the one that started it, and those its session went on in', () => {
+    const items = [
+      item({ runId: 'run-2' }),
+      item({ key: 'i2', reportKey: 'r2', runId: 'run-3' }),
+      item({ prKey: 'o/r#2', runId: 'run-4' }),
+    ]
+
+    expect(runsOfReport(report(), items)).toEqual(new Set(['run-1', 'run-2']))
   })
 })
 

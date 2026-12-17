@@ -343,6 +343,9 @@ export interface App {
   /** "Clear finished" in the PR's run panel. */
   clearFinished(number: number): Promise<void>
   markRunRead(runId: string): Promise<void>
+  markRunUnread(runId: string): Promise<void>
+  /** Open report, on the run's card or header. False while neither offers it. */
+  openReportOf(runId: string): Promise<boolean>
   /** Whether the run panel is on screen for the PR on screen. */
   runPanelShown(): boolean
   /** The runs it lists for the PR on screen, newest first, and the one whose terminal it shows. */
@@ -660,6 +663,7 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type AgentTab = ReturnType<typeof import('~/composables/useAgentTab').useAgentTab>
+type OpenOnAgentTab = typeof import('~/composables/agentSelection').openOnAgentTab
 type ItemActions = ReturnType<typeof import('~/composables/useItemActions').useItemActions>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
 type AgentPanel = import('~/composables/useAgentQuestions').AgentPanel
@@ -844,6 +848,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let dialogs: AppDialogs
   let agentTab: AgentTab
   let itemActions: ItemActions
+  let openOnAgentTab: OpenOnAgentTab
   let onboarding: Onboarding
   let shortcutActions: ShortcutActions
   let onScreen: OnScreen
@@ -880,6 +885,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     agentTab = (await import('~/composables/useAgentTab')).useAgentTab()
+    openOnAgentTab = (await import('~/composables/agentSelection')).openOnAgentTab
     itemActions = (await import('~/composables/useItemActions')).useItemActions()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
     if (options.updates) updatesHost = await mountUpdates()
@@ -1473,6 +1479,16 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     async markRunRead(runId) {
       await actionRuns.markRead(runOf(runId))
       await settle()
+    },
+    async markRunUnread(runId) {
+      await actionRuns.markUnread(runOf(runId))
+      await settle()
+    },
+    async openReportOf(runId) {
+      const report = actionRuns.reportOf(runOf(runId))
+      if (report) openOnAgentTab(report.prKey, { kind: 'report', key: report.key })
+      await settle()
+      return report !== null
     },
     runPanelShown: () => actionRuns.panelVisible.value,
     runPanel() {

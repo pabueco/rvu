@@ -3,7 +3,7 @@ import { isRunning, type ActionRun } from '@core/actions/run'
 import { sessionOf } from '@core/actions/session'
 import { runCard, STATUS_LABELS } from '@core/views/runList'
 import type { ContextMenuItem } from '@nuxt/ui'
-import { CONTINUE_ICON, RUN_STATUS_BADGES } from '~/lib/badges'
+import { AGENT_ICON, CONTINUE_ICON, RUN_STATUS_BADGES } from '~/lib/badges'
 
 const props = defineProps<{
   run: ActionRun
@@ -17,7 +17,7 @@ const props = defineProps<{
 }>()
 defineEmits<{ select: [] }>()
 
-const { cancel, dismiss, markRead, markUnread, cancelling, states, hasNews } = useActionRuns()
+const { cancel, dismiss, markRead, markUnread, cancelling, states, hasNews, reportOf } = useActionRuns()
 const { runAgain, canRunAgain } = usePrActions()
 const { copySessionCommand, continueSession } = useSessionActions()
 const { agents } = usePreferences()
@@ -30,8 +30,13 @@ const nameClass = computed(() => (card.value.unread ? 'font-semibold text-highli
 const menu = computed((): ContextMenuItem[][] => {
   const { run, inFolder } = props
   const session = sessionOf(run, agents.value)
+  const report = reportOf(run)
 
   const goOn: ContextMenuItem[] = []
+  if (report) {
+    const entry = { kind: 'report', key: report.key } as const
+    goOn.push({ label: 'Open report', icon: AGENT_ICON, onSelect: () => openOnAgentTab(report.prKey, entry) })
+  }
   if (session) {
     goOn.push({ label: 'Continue', icon: CONTINUE_ICON, onSelect: () => void continueSession(session) })
   }

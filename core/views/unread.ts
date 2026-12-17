@@ -12,7 +12,7 @@ export interface UnreadMarks {
   prs: ReadonlySet<string>
 }
 
-/** `news` has the running sessions with news. Waiting and Drafts get no dot: nothing in them is news. */
+/** `news` has the runs with news besides their end. Waiting and Drafts get no dot: nothing in them is news. */
 export function unreadMarks(
   inbox: readonly { unread: boolean }[],
   runs: readonly ActionRun[],

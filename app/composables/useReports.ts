@@ -3,6 +3,7 @@ import { itemForAgent } from '@core/agents/itemText'
 import type { CodeLines, LinesCode } from '@core/agents/references'
 import {
   awaitsYou,
+  isIn,
   nextKey,
   toggleAnswer,
   withDraft,
@@ -97,11 +98,11 @@ async function markRead({ prKey, key }: Report) {
 /** With its items. Out of memory first, so an agent still at work can't add to it meanwhile. */
 async function remove(report: Report) {
   const { prKey, key } = report
-  const isItsItem = (item: Item) => item.prKey === prKey && item.reportKey === key
+  const itsItems = items.value.filter(item => isIn(item, report))
 
-  usedKeys = [...usedKeys, report, ...items.value.filter(isItsItem)].map(({ prKey, key }) => ({ prKey, key }))
+  usedKeys = [...usedKeys, report, ...itsItems].map(({ prKey, key }) => ({ prKey, key }))
   reports.value = reports.value.filter(other => !sameAs(report)(other))
-  items.value = items.value.filter(item => !isItsItem(item))
+  items.value = items.value.filter(item => !itsItems.includes(item))
   await services().store.deleteReport(prKey, key)
 }
 

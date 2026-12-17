@@ -2,11 +2,11 @@
 import { isRunning, type ActionRun } from '@core/actions/run'
 import { sessionOf } from '@core/actions/session'
 import { formatElapsed, runCard, sessionLine, STATUS_LABELS } from '@core/views/runList'
-import { CONTINUE_ICON } from '~/lib/badges'
+import { AGENT_ICON, CONTINUE_ICON } from '~/lib/badges'
 
 const props = defineProps<{ run: ActionRun; now: number }>()
 
-const { cancel, cancelling, states, hasNews } = useActionRuns()
+const { cancel, cancelling, states, hasNews, reportOf } = useActionRuns()
 const { runAgain, canRunAgain } = usePrActions()
 const { continueSession } = useSessionActions()
 const { agents } = usePreferences()
@@ -23,6 +23,7 @@ const statusText = computed(() => {
 })
 const sessionText = computed(() => sessionLine(props.run))
 const session = computed(() => sessionOf(props.run, agents.value))
+const report = computed(() => reportOf(props.run))
 const inOwnCopy = computed(() => isOwnCopy(props.run.folder))
 const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end.error : null))
 </script>
@@ -45,6 +46,15 @@ const error = computed(() => (props.run.end?.status === 'failed' ? props.run.end
           aria-label="Cancel"
           :loading="cancelling.has(run.id)"
           @click="cancel(run)"
+        />
+      </AppTooltip>
+      <AppTooltip v-if="report" text="Open report">
+        <UButton
+          :icon="AGENT_ICON"
+          variant="ghost"
+          color="neutral"
+          aria-label="Open report"
+          @click="openOnAgentTab(report.prKey, { kind: 'report', key: report.key })"
         />
       </AppTooltip>
       <AppTooltip v-if="session" text="Continue">

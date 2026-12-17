@@ -12,7 +12,7 @@ import {
   startRun,
   type ActionRun,
 } from './run'
-import { newRun } from '../testing/builders'
+import { newRun, report } from '../testing/builders'
 
 const input = newRun({ actionId: 'a', actionName: 'Run tests', prTitle: 'Fix it' })
 const T0 = '2026-11-09T10:00:00.000Z'
@@ -201,35 +201,44 @@ describe('runsToPrune', () => {
 
 describe('runNotification', () => {
   it('says it worked', () => {
-    expect(runNotification(endRun(running(), { status: 'succeeded', at: T1 }, false), 1234, 'always')).toEqual({
+    expect(runNotification(endRun(running(), { status: 'succeeded', at: T1 }, false), null, 1234, 'always')).toEqual({
       title: '✓ Run tests',
       body: '#1234 Fix it',
       target: { kind: 'run', runId: 'r1' },
     })
   })
 
+  it('opens what the run reported, if it did', () => {
+    const ended = endRun(backgroundPrompt({ reported: true }), { status: 'succeeded', at: T1 }, false)
+    expect(runNotification(ended, report({ key: 'r2' }), 1, 'always')!.target).toEqual({
+      kind: 'agent',
+      prKey: 'o/r#1',
+      entry: { kind: 'report', key: 'r2' },
+    })
+  })
+
   it('says how it failed', () => {
     const failed = endRun(running(), { status: 'failed', at: T1, exitCode: 1, error: null }, false)
-    expect(runNotification(failed, 1, 'always')!.title).toBe('✗ Run tests failed (exit 1)')
+    expect(runNotification(failed, null, 1, 'always')!.title).toBe('✗ Run tests failed (exit 1)')
     const killed = endRun(running(), { status: 'failed', at: T1, exitCode: null, error: null }, false)
-    expect(runNotification(killed, 1, 'always')!.title).toBe('✗ Run tests failed')
+    expect(runNotification(killed, null, 1, 'always')!.title).toBe('✗ Run tests failed')
   })
 
   it('says that a run ended without a report', () => {
     const ended = endRun(backgroundPrompt(), { status: 'failed', at: T1, exitCode: 0, error: null }, false)
-    expect(runNotification(ended, 1, 'failures')!.title).toBe('✗ Review ended without a report')
+    expect(runNotification(ended, null, 1, 'failures')!.title).toBe('✗ Review ended without a report')
   })
 
   it('keeps quiet as Settings asks', () => {
     const succeeded = endRun(running(), { status: 'succeeded', at: T1 }, false)
     const failed = endRun(running(), { status: 'failed', at: T1, exitCode: 1, error: null }, false)
-    expect(runNotification(succeeded, 1, 'failures')).toBeNull()
-    expect(runNotification(failed, 1, 'failures')).not.toBeNull()
-    expect(runNotification(failed, 1, 'never')).toBeNull()
+    expect(runNotification(succeeded, null, 1, 'failures')).toBeNull()
+    expect(runNotification(failed, null, 1, 'failures')).not.toBeNull()
+    expect(runNotification(failed, null, 1, 'never')).toBeNull()
   })
 
   it('says nothing about a run the viewer cancelled, or one still going', () => {
-    expect(runNotification(endRun(running(), { status: 'cancelled', at: T1 }, false), 1, 'always')).toBeNull()
-    expect(runNotification(running(), 1, 'always')).toBeNull()
+    expect(runNotification(endRun(running(), { status: 'cancelled', at: T1 }, false), null, 1, 'always')).toBeNull()
+    expect(runNotification(running(), null, 1, 'always')).toBeNull()
   })
 })

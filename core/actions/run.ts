@@ -1,5 +1,6 @@
 import type { RunAgent } from '../agents/agent'
 import type { CodeVersion } from '../agents/references'
+import type { Report } from '../agents/reports'
 import type { NotificationContent, NotificationSettings } from '../domain/notifications'
 import type { ActionMode } from './action'
 import type { ItemRef } from './items'
@@ -117,10 +118,11 @@ function endTitle(name: string, end: Extract<RunEnd, { status: 'succeeded' | 'fa
 /**
  * What to say when a run ends, or null when there's nothing to say: the viewer
  * cancelled it, it's still going, or Settings asks for quiet. Each gets its own,
- * because each answers something the viewer started.
+ * because each answers something the viewer started. It opens the run's report if it has one.
  */
 export function runNotification(
   run: ActionRun,
+  report: Report | null,
   prNumber: number,
   runs: NotificationSettings['runs'],
 ): NotificationContent | null {
@@ -131,7 +133,9 @@ export function runNotification(
   return {
     title: endTitle(run.actionName, end),
     body: `#${prNumber} ${run.prTitle}`,
-    target: { kind: 'run', runId: run.id },
+    target: report
+      ? { kind: 'agent', prKey: report.prKey, entry: { kind: 'report', key: report.key } }
+      : { kind: 'run', runId: run.id },
   }
 }
 

@@ -17,7 +17,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import type { PrTab, Selection, StackTab } from '@core/views/selection'
 import { agentSelection } from '~/composables/agentSelection'
 import { overrides as collapsed } from '~/composables/collapsed/overrides'
-import { useActionRuns } from '~/composables/useActionRuns'
+import { reportOnScreen, useActionRuns } from '~/composables/useActionRuns'
 import { useActivityPage } from '~/composables/useActivityPage'
 import { setQuestions, useAgentQuestions } from '~/composables/useAgentQuestions'
 import { useAppDialogs } from '~/composables/useAppDialogs'
@@ -62,7 +62,7 @@ export interface WorkspaceSeed {
   runs?: ActionRun[]
   /** What running runs last said about themselves, by run id. */
   runStates?: Record<string, RunState>
-  /** The ids of the running runs with news. */
+  /** The ids of the running sessions that need the viewer or finished their turn. Items that do come with `items`. */
   runNews?: string[]
   /** Questions to agents, with their messages. */
   questions?: Conversation[]
@@ -153,7 +153,8 @@ export function resetWorkspace() {
   const actionRuns = useActionRuns()
   actionRuns.runs.value = []
   actionRuns.states.value = new Map()
-  actionRuns.news.value = new Set()
+  actionRuns.sessionNews.value = new Set()
+  reportOnScreen.value = null
   actionRuns.openedFor.value = new Set()
   resetPrActions()
   setQuestions([])
@@ -250,7 +251,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
   if (seed.runs) useActionRuns().runs.value = seed.runs
   if (seed.runStates) useActionRuns().states.value = new Map(Object.entries(seed.runStates))
-  if (seed.runNews) useActionRuns().news.value = new Set(seed.runNews)
+  if (seed.runNews) useActionRuns().sessionNews.value = new Set(seed.runNews)
   if (seed.questions) setQuestions(seed.questions)
   if (seed.reports || seed.items) {
     const { reports, items } = useReports()

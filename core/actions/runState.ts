@@ -56,7 +56,7 @@ export const isBusy = (run: ActionRun, state: RunState | undefined): boolean => 
 export const isGoing = (run: ActionRun, state: RunState | undefined): boolean =>
   ['running', 'needs_you'].includes(runStatus(run, state))
 
-/** Whether the run has news after this state: it needs the viewer or finished its turn, until they look or it works again. */
+/** Whether the session has news after this state: it needs the viewer or finished its turn, until they look or it works again. */
 export function newsAfter(had: boolean, before: RunState | undefined, now: RunState, watched: boolean): boolean {
   if (watched || now.phase === 'working') return false
   // Resting, or saying the same again, changes nothing.
@@ -64,7 +64,7 @@ export function newsAfter(had: boolean, before: RunState | undefined, now: RunSt
   return true
 }
 
-/** It ended unseen, or is among the running sessions with news. */
+/** It ended unseen, or is among the runs with other news: a session's state, or an item that needs the viewer. */
 export const hasNews = (run: ActionRun, news: ReadonlySet<string>): boolean => isUnread(run) || news.has(run.id)
 
 /**

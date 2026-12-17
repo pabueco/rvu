@@ -147,8 +147,10 @@ export function markDone(
   return { ok: true, item: { ...item, answer: { kind: 'done', note: by.note, at: by.at, by: by.name } } }
 }
 
+export const isIn = (item: Item, { prKey, key }: Report): boolean => item.prKey === prKey && item.reportKey === key
+
 const reportOf = (item: Item, reports: readonly Report[]): Report | null =>
-  reports.find(({ prKey, key }) => prKey === item.prKey && key === item.reportKey) ?? null
+  reports.find(report => isIn(item, report)) ?? null
 
 /** The run's own report, else the one it last reported an item to. */
 export function reportOfRun(runId: string, reports: readonly Report[], items: readonly Item[]): Report | null {
@@ -158,6 +160,11 @@ export function reportOfRun(runId: string, reports: readonly Report[], items: re
   const reported = items.filter(item => item.runId === runId).sort((a, b) => a.at.localeCompare(b.at))
   const last = reported.at(-1)
   return last ? reportOf(last, reports) : null
+}
+
+/** The run that started it, and those that reported its items, as a session that went on has more than one. */
+export function runsOfReport(report: Report, items: readonly Item[]): ReadonlySet<string> {
+  return new Set([report.runId, ...items.filter(item => isIn(item, report)).map(({ runId }) => runId)])
 }
 
 /** The runs whose items need the user and came after they last looked at the report. */

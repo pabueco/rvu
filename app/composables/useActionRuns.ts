@@ -3,6 +3,7 @@ import {
   endRun,
   failedToStart,
   isRunning,
+  isUnread,
   outcomeOf,
   owesReport,
   reconcile,
@@ -25,6 +26,7 @@ import {
 } from '@core/actions/runState'
 import { refused } from '@core/agents/mcp'
 import type { CodeVersion } from '@core/agents/references'
+import { reportOfRun, runsOfReport, runsWithNews, type Report } from '@core/agents/reports'
 import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { repoOfPrKey, type PullRequest } from '@core/domain/types'
 import { matchesRole } from '@core/views/roleFilter'
@@ -80,12 +82,14 @@ const cancelling = shallowRef(new Set<string>())
 /** What the running programs last said about themselves, by run id. One that says nothing has none. */
 const states = shallowRef<ReadonlyMap<string, RunState>>(new Map())
 /** The running sessions that need the viewer or finished their turn, and weren't looked at since. */
-const news = shallowRef<ReadonlySet<string>>(new Set())
+const sessionNews = shallowRef<ReadonlySet<string>>(new Set())
 /** The PRs a run opened the panel for, whatever the setting says. */
 const openedFor = shallowRef<ReadonlySet<string>>(new Set())
+/** The report the Agent tab shows, also by one of its items. Null while the tab isn't on screen. Set by `useAgentTab`. */
+export const reportOnScreen = shallowRef<{ prKey: string; key: string } | null>(null)
 /** A new object each time, so asking twice for the same run still counts. */
 const focusRequest = shallowRef<{ runId: string } | null>(null)
-// Shared and cheap to start, and `watchedRunId` below needs it before any caller exists.
+// Shared and cheap to start, and what's watched below needs it before any caller exists.
 const windowFocused = useWindowFocus()
 
 function apply(changed: ActionRun[]) {
@@ -98,6 +102,21 @@ async function save(changed: ActionRun[]) {
   if (!changed.length) return
   apply(changed)
   await services().store.saveRuns(changed)
+}
+
+/** Runs with an item that needs the viewer, until they look at the run or at its report. */
+const itemNews = computed(() => {
+  const { reports, items } = useReports()
+  return runsWithNews(reports.value, items.value)
+})
+
+/** Every run with news besides its end. */
+const news = computed<ReadonlySet<string>>(() => new Set([...sessionNews.value, ...itemNews.value]))
+
+/** What Open report opens, if the run reported. */
+function reportOf(run: ActionRun): Report | null {
+  const { reports, items } = useReports()
+  return reportOfRun(run.id, reports.value, items.value)
 }
 
 const findRun = (id: string | null) => runs.value.find(run => run.id === id) ?? null
@@ -207,6 +226,12 @@ const shownRunId = computed(() => {
 /** The run in front of the viewer, if any. Its ending is no news to them. */
 const watchedRunId = computed(() => (windowFocused.value ? shownRunId.value : null))
 
+/** The report in front of the viewer, if any. What its runs do is no news to them either. */
+const watchedReport = computed(() => {
+  const shown = reportOnScreen.value
+  return windowFocused.value && shown ? useReports().reportOf(shown.prKey, shown.key) : null
+})
+
 /** Where unread dots show: the Inbox for threads, and Actions and PR rows for runs. */
 const unread = computed(() => unreadMarks(useWorkspace().inboxThreads.value, runs.value, news.value))
 
@@ -243,18 +268,40 @@ async function togglePanel() {
   await (panelVisible.value ? closePanel() : openPanel())
 }
 
-function setNews(runId: string, isNews: boolean) {
-  const next = new Set(news.value)
+function setSessionNews(runId: string, isNews: boolean) {
+  const next = new Set(sessionNews.value)
   if (isNews) next.add(runId)
   else next.delete(runId)
-  news.value = next
+  sessionNews.value = next
 }
 
-/** A running session's news isn't stored, so only an ended run is saved as read. */
-async function markRead(run: ActionRun) {
-  setNews(run.id, false)
-  if (!isRunning(run)) await save([{ ...run, readAt: nowIso() }])
+function saveRead(ended: ActionRun[]) {
+  const readAt = nowIso()
+  return save(ended.map(run => ({ ...run, readAt })))
 }
+
+/** The runs with news among this report's items. */
+const newsIn = (report: Report) => runsWithNews([report], useReports().items.value)
+
+/** Only the reports where this run has news: in others it may be another run's, which wasn't looked at. */
+async function readReportsOf(runId: string) {
+  const { reports, markRead } = useReports()
+  await Promise.all(reports.value.filter(report => newsIn(report).has(runId)).map(markRead))
+}
+
+/** A running session's news isn't stored, so only an ended run is saved as read. Its items' news is in their reports. */
+async function markRead(run: ActionRun) {
+  setSessionNews(run.id, false)
+  await Promise.all([saveRead(isRunning(run) ? [] : [run]), readReportsOf(run.id)])
+}
+
+/** Looking at a report is also seeing that its runs ended. */
+async function markReportRead(report: Report) {
+  const { items, markRead } = useReports()
+  const runIds = runsOfReport(report, items.value)
+  await Promise.all([markRead(report), saveRead(runs.value.filter(run => runIds.has(run.id) && isUnread(run)))])
+}
+
 const markUnread = (run: ActionRun) => save([{ ...run, readAt: null }])
 
 async function dismiss(run: ActionRun) {
@@ -280,9 +327,9 @@ function onState({ runId, code }: RunStateCode) {
   if (!run || !isRunning(run) || !state) return
 
   const before = states.value.get(runId)
-  const isNews = newsAfter(news.value.has(runId), before, state, watchedRunId.value === runId)
+  const isNews = newsAfter(sessionNews.value.has(runId), before, state, watchedRunId.value === runId)
   setState(runId, state)
-  setNews(runId, isNews)
+  setSessionNews(runId, isNews)
   // A session that rests may have checked the PR out, or committed.
   if (runStatus(run, state) === 'idle') void useWorktrees().refresh(repoOfPrKey(run.prKey))
   if (!isNews || before?.phase === state.phase) return
@@ -307,16 +354,17 @@ async function onEnded(ended: RunEnded) {
 }
 
 async function recordEnd(run: ActionRun, exit: RunEnded) {
-  const watched = watchedRunId.value === run.id
+  const report = reportOf(run)
+  const watched = watchedRunId.value === run.id || (report !== null && report === watchedReport.value)
   // Quitting a session that had nothing to do is no news, though a finished turn nobody saw still is.
   const rested = runStatus(run, states.value.get(run.id)) === 'idle'
-  const known = watched || (rested && !news.value.has(run.id))
+  const known = watched || (rested && !sessionNews.value.has(run.id))
   const ended = endRun(run, outcomeOf(run, exit, cancelling.value.has(run.id), nowIso()), known)
   forgetProgress(run.id)
   await save([ended])
 
   const notification =
-    watched || rested ? null : runNotification(ended, prNumberOf(run.prKey), notificationSettings.value.runs)
+    watched || rested ? null : runNotification(ended, report, prNumberOf(run.prKey), notificationSettings.value.runs)
   if (notification) notify(notification)
 
   // Actions often add worktrees, or commit in them.
@@ -326,7 +374,7 @@ async function recordEnd(run: ActionRun, exit: RunEnded) {
 /** Drops what only a running run has. */
 function forgetProgress(runId: string) {
   states.value = new Map([...states.value].filter(([id]) => id !== runId))
-  setNews(runId, false)
+  setSessionNews(runId, false)
   cancelling.value = new Set([...cancelling.value].filter(id => id !== runId))
 }
 
@@ -351,7 +399,7 @@ async function load() {
   runs.value = await store.listRuns()
   // Panels open with only what's news. Picked before reconciling, so a run that quitting cut off still shows once:
   // that's the way back to its session.
-  const stale = staleRuns(runs.value)
+  const stale = staleRuns(runs.value).filter(run => !hasNews(run, news.value))
   const live = await runsList()
   const reconciled = reconcile(runs.value, live, nowIso())
   apply(reconciled)
@@ -369,6 +417,7 @@ async function load() {
   await runsPrune(runs.value.map(run => run.id))
 
   watchSelection()
+  watchReading()
 }
 
 function watchSelection() {
@@ -382,11 +431,35 @@ function watchSelection() {
     },
     { immediate: true },
   )
-  // Coming into view is reading it.
+}
+
+/** Coming into view is reading it, and so is an item that becomes news in view. */
+function watchReading() {
   watch(watchedRunId, id => {
     const run = findRun(id)
     if (run && hasNews(run, news.value)) void markRead(run)
   })
+  watch(
+    () => windowFocused.value && reportOnScreen.value,
+    () => {
+      if (watchedReport.value) void markReportRead(watchedReport.value)
+    },
+    { immediate: true },
+  )
+
+  // By the items' news, not by whether the run is unread, or "Mark as unread" would undo itself.
+  watch(
+    () => watchedRunId.value !== null && itemNews.value.has(watchedRunId.value),
+    isNews => {
+      if (isNews && watchedRunId.value) void readReportsOf(watchedRunId.value)
+    },
+  )
+  watch(
+    () => watchedReport.value !== null && newsIn(watchedReport.value).size > 0,
+    isNews => {
+      if (isNews && watchedReport.value) void markReportRead(watchedReport.value)
+    },
+  )
 }
 
 /** From a notification: the Actions folder with that run selected, which works even once its PR has closed. */
@@ -500,7 +573,8 @@ export function useActionRuns() {
   return {
     runs,
     states,
-    news,
+    sessionNews,
+    reportOf,
     hasNews: (run: ActionRun) => hasNews(run, news.value),
     currentPrRuns,
     folderRunList,

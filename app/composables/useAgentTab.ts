@@ -12,6 +12,7 @@ import {
 import { collapseKeys } from '@core/views/collapseKeys'
 import { stepItem } from '@core/views/navigation'
 import { agentSelection, selectOnAgentTab } from './agentSelection'
+import { reportOnScreen } from './useActionRuns'
 import { useAgentQuestions } from './useAgentQuestions'
 import { useCollapsed } from './useCollapsed'
 import { useReports } from './useReports'
@@ -37,6 +38,12 @@ const entries = computed<AgentEntry[]>(() => {
 const selected = computed(() => {
   const selection = agentSelection.value
   return selection && selection.prKey === prOnTab.value ? shownEntry(entries.value, selection.entry) : null
+})
+
+/** The report that shows, or one of its items. */
+const shownReport = computed(() => {
+  const shown = selected.value
+  return shown && shown.kind !== 'question' ? shown.report : null
 })
 
 const collapseArgs = ({ report, items }: ReportEntry) =>
@@ -88,6 +95,14 @@ function init() {
         if (selected.value) return
         const first = firstToShow(entries.value, isCollapsed)
         if (first) select(first)
+      },
+      { immediate: true },
+    )
+    // By its key, so going from item to item in it, or a change of it, doesn't bring it on screen again.
+    watch(
+      [() => shownReport.value?.prKey, () => shownReport.value?.key],
+      ([prKey, key]) => {
+        reportOnScreen.value = prKey && key ? { prKey, key } : null
       },
       { immediate: true },
     )

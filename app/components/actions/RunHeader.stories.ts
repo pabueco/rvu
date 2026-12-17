@@ -1,3 +1,4 @@
+import type { ActionRun } from '@core/actions/run'
 import type { ItemRef } from '@core/actions/items'
 import preview from '../../../.storybook/preview'
 import {
@@ -7,6 +8,7 @@ import {
   checkouts,
   minutesAgo,
   prs,
+  reports,
   runs,
   session,
   snapshots,
@@ -19,6 +21,15 @@ import RunHeader from './RunHeader.vue'
 
 const items: ItemRef[] = ['T1', 'T2', 'T3'].map(key => ({ kind: 'comment', key }))
 const ended = { status: 'succeeded', at: minutesAgo(1) } as const
+
+const backgroundReview: ActionRun = {
+  ...session,
+  id: reports.review.runId,
+  actionName: 'Review',
+  mode: 'background',
+  reported: true,
+  end: ended,
+}
 
 const meta = preview.meta({
   component: RunHeader,
@@ -62,6 +73,23 @@ export const InRvusCopy = meta.story({
       },
     }),
   ],
+})
+
+/** A review that went through: its report is a click away. */
+export const WithReport = meta.story({
+  args: { run: backgroundReview },
+  decorators: [withWorkspace({ reports: [reports.review] })],
+})
+
+/** Nobody reads what a prompt in the background prints, so one that reported nothing failed, exit code 0 or not. */
+export const EndedWithoutReport = meta.story({
+  args: {
+    run: {
+      ...backgroundReview,
+      reported: false,
+      end: { status: 'failed', at: minutesAgo(1), exitCode: 0, error: null },
+    },
+  },
 })
 
 /** Ended, so it offers Continue beside Run again. */
