@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { item, report } from '../testing/builders'
-import type { Reference } from './references'
+import type { ItemReference, Reference } from './references'
 import {
   awaitsYou,
   changedItem,
   changedReport,
   isSettled,
+  isShownUnder,
   markDone,
   mayChange,
   nextKey,
@@ -230,5 +231,21 @@ describe('runsWithNews', () => {
     ['was there when the user looked', item()],
   ])('leaves out an item that %s', (_, left) => {
     expect(runsWithNews([report({ readAt })], [left])).toEqual(new Set())
+  })
+})
+
+describe('isShownUnder', () => {
+  const on = (threadKey: string, showHere?: true): ItemReference => ({
+    kind: 'comment',
+    threadKey,
+    ...(showHere && { showHere }),
+  })
+
+  it('shows under a comment only where that reference is marked', () => {
+    const marked = item({ references: [on('o/r#1:t:T1', true), on('o/r#1:t:T2'), { ...lines, showHere: true }] })
+
+    expect(isShownUnder(marked, 'o/r#1:t:T1')).toBe(true)
+    expect(isShownUnder(marked, 'o/r#1:t:T2')).toBe(false)
+    expect(isShownUnder(marked, 'o/r#1:t:T3')).toBe(false)
   })
 })

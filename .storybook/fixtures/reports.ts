@@ -153,6 +153,16 @@ export const items = {
     ],
     needsYou: true,
   }),
+  answeredComment: itemOf(
+    address,
+    'i9',
+    {
+      title: 'A test covers the 429 now',
+      text: 'It makes eleven exports, as asked in [1].',
+      references: [{ kind: 'comment', threadKey: threads.rateCode.key, showHere: true }],
+    },
+    { answer: { kind: 'agree', note: '', at: minutesAgo(1) } },
+  ),
   onItem: itemOf(address, 'i8', {
     title: 'The test for the limit is there',
     text: 'It makes eleven exports and expects the last one to wait, which settles [1].',

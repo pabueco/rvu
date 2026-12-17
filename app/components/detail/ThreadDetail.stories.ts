@@ -13,6 +13,7 @@ import {
   codeChangedByAPushHistory,
   drafts,
   fileTexts,
+  items,
   minutesAgo,
   onlyRestackedHistory,
   outdatedByARestack,
@@ -22,6 +23,7 @@ import {
   questionsHistory,
   rateLimitWithBotReview,
   rateLimitWithCode,
+  reports,
   reviewInProgress,
   reworkedWithoutAnswer,
   sam,
@@ -79,6 +81,18 @@ export const Reviewing = meta.story({
 export const CodeInAReply = meta.story({
   decorators: [
     withWorkspace({ snapshots: [...snapshots.filter(s => s.pr.key !== rateLimitWithCode.pr.key), rateLimitWithCode] }),
+    opened(prs.rateLimit.key, threads.rateCode.key),
+  ],
+})
+
+/** What agents reported on the comment, under it: one to decide, and the user's own question. */
+export const ItemsUnderAThread = meta.story({
+  decorators: [
+    withWorkspace({
+      reports: Object.values(reports),
+      items: [items.onComment, items.answeredComment],
+      questions: [questions.answeredOnThread],
+    }),
     opened(prs.rateLimit.key, threads.rateCode.key),
   ],
 })

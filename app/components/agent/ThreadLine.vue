@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Under a thread's messages: what the agent said about it, which only the viewer sees. The line opens it.
+ * Under a thread's messages: what an agent said about it, which only the viewer sees. The line opens it.
  */
 defineProps<{ icon: string; lead: string; text: string; button: string }>()
 const emit = defineEmits<{ open: []; button: [] }>()

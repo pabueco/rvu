@@ -104,6 +104,10 @@ export const awaitsYou = (item: Item): boolean => item.needsYou && item.answer =
 /** It's done or dismissed. */
 export const isSettled = ({ answer }: Item): boolean => answer?.kind === 'done' || answer?.kind === 'dismiss'
 
+/** Whether the agent marked it to show under this comment. */
+export const isShownUnder = ({ references }: Item, threadKey: string): boolean =>
+  references.some(reference => reference.kind === 'comment' && reference.threadKey === threadKey && reference.showHere)
+
 /** What the user wrote with the answer. */
 export const noteOf = ({ answer }: Item): string => answer?.note ?? ''
 

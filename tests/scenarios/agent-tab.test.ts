@@ -3,10 +3,11 @@ import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, type DefineComponent } from 'vue'
 import type ItemComponent from '~/components/agent/Item.vue'
 import type NoteFieldComponent from '~/components/agent/NoteField.vue'
 import type ReferencesComponent from '~/components/agent/References.vue'
+import type ThreadLinesComponent from '~/components/agent/ThreadLines.vue'
 import { CHECKOUT, claude } from './harness/commentedPr'
 import { SAVE_DELAY_MS, type App } from './harness/driver'
 import {
@@ -862,5 +863,57 @@ describe('references of an item', () => {
 
     expect(app.prTab()).toBe('agent')
     expect(app.agentSelection()).toBe('i2')
+  })
+})
+
+describe('the lines under a comment', () => {
+  async function mountLines(threadKey: string) {
+    const module = (await import('~/components/agent/ThreadLines.vue')) as { default: typeof ThreadLinesComponent }
+    const list = mount(module.default, { props: { threadKey }, shallow: true })
+    const lines = () =>
+      list.findAllComponents<DefineComponent<{ lead: string; text: string }>>({ name: 'AgentThreadLine' })
+    return { list, lines, texts: () => lines().map(line => [line.props('lead'), line.props('text')]) }
+  }
+
+  const itemOnComment = (threadKey: string, extra: Partial<Item> = {}) =>
+    itemOn({ references: [{ kind: 'comment', threadKey, showHere: true }], title: 'The limit holds', ...extra })
+
+  it('a thread has a line for each item marked on it, with the answer, and the question’s line stays', async () => {
+    const items = [
+      itemOnComment('o/r#1:t:T2'),
+      itemOnComment('o/r#1:t:T2', { key: 'i2', title: 'It is tested' }),
+      itemOnComment('o/r#1:t:T2', { key: 'i3', references: [{ kind: 'comment', threadKey: 'o/r#1:t:T2' }] }),
+    ]
+    const { app, waiting } = await openReportedApp([{ report: reportBy({ actionName: 'Review' }), items }])
+    expect(waiting.key).toBe('o/r#1:t:T2')
+    const { list, texts } = await mountLines(waiting.key)
+    expect(texts()).toEqual([
+      ['Review', 'The limit holds'],
+      ['Review', 'It is tested'],
+    ])
+
+    await app.askAgent(1, { threadKey: waiting.key }, 'Why rename it?')
+    await app.answerItem(1, 'i1', 'agree')
+
+    expect(texts()).toEqual([
+      ['You asked the agent', ''],
+      ['Review', 'The limit holds · Agreed'],
+      ['Review', 'It is tested'],
+    ])
+    list.unmount()
+  })
+
+  it('the line opens the item on its PR’s Agent tab', async () => {
+    const items = [itemOn({ key: 'i1' }), itemOnComment('o/r#1:t:T2', { key: 'i2' })]
+    const { app } = await openReportedApp([{ report: reportBy(), items }])
+    const { list, lines } = await mountLines('o/r#1:t:T2')
+
+    lines()[0]!.vm.$emit('open')
+    await app.settle()
+
+    expect(app.place()).toMatchObject({ kind: 'pr', prKey: 'o/r#1' })
+    expect(app.prTab()).toBe('agent')
+    expect(app.agentSelection()).toBe('i2')
+    list.unmount()
   })
 })
