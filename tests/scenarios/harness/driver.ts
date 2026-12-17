@@ -237,7 +237,7 @@ export interface App {
   commentMenu(): CommentMenu
   /** Picks an item of the Comments menu, or clears it with null. */
   setCommentFilter(filter: CommentFilter | null): Promise<void>
-  /** "Hide resolved threads" in the file list's view menu. */
+  /** "Hide resolved" in the file list's view menu. */
   setHideResolved(on: boolean): Promise<void>
   /** The keys of the threads the file's diff shows, in the version on screen. */
   fileThreads(path: string): string[]

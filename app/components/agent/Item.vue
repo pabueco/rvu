@@ -3,7 +3,6 @@ import type { QuestionSubject } from '@core/agents/conversation'
 import { awaitsYou, type Item } from '@core/agents/reports'
 import { agoText } from '@core/domain/preview'
 import { shortSha } from '@core/domain/words'
-import { ITEM_ANSWER_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** One item of a report: what the agent says, the code it points at, the chat about it, and the user's answer. */
@@ -27,18 +26,6 @@ const changedSince = computed(() => {
   if (!changed.value) return null
   const { by, head, at } = changed.value
   return `${by ?? 'Someone'} pushed ${shortSha(head)} ${agoText(at, now.value)}`
-})
-
-/** An agent's word that it's done. The user's own answer and note are under the Ask box. */
-const doneByAgent = computed(() => {
-  const { answer } = props.item
-  if (answer?.kind !== 'done' || answer.by === null) return null
-
-  return {
-    title: `Done by ${answer.by.name}`,
-    noteHtml: answer.by.note ? renderLocally(answer.by.note) : null,
-    badge: ITEM_ANSWER_BADGES.done,
-  }
 })
 
 const menu = [
@@ -87,15 +74,7 @@ const menu = [
         :code="item.code"
       />
 
-      <div v-if="doneByAgent" class="space-y-1.5">
-        <p class="flex items-center gap-1.5 text-sm text-toned">
-          <UIcon :name="doneByAgent.badge.icon" class="size-4 shrink-0" :class="doneByAgent.badge.text" />
-          <span>{{ doneByAgent.title }}</span>
-        </p>
-        <div v-if="doneByAgent.noteHtml" class="ps-5.5">
-          <MarkdownBody :html="doneByAgent.noteHtml" variant="comment" />
-        </div>
-      </div>
+      <AgentDoneByAgent :item="item" />
 
       <div v-if="chat" class="flex items-center gap-2 text-sm text-muted">
         <UIcon name="i-lucide-lock" class="size-3.5 shrink-0" />

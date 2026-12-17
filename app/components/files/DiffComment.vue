@@ -47,8 +47,14 @@ function onFocusOut(event: FocusEvent) {
       :has-draft="hasDraft"
       @toggle="emit('toggle')"
     />
+    <FilesDiffItemCard
+      v-else-if="item.kind === 'agent'"
+      :item="item.placed.item"
+      :collapsed="collapsed"
+      @toggle="emit('toggle')"
+    />
     <FilesNewCommentBox
-      v-else-if="item.kind === 'draft' && pr"
+      v-else-if="pr"
       :draft="item.draft"
       :pr="pr"
       :hunks="hunks"

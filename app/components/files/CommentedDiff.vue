@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { awaitsYou } from '@core/agents/reports'
 import type { FileChange } from '@core/domain/prFiles'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
 import type { SideLines } from '@core/domain/codeLocation'
@@ -7,7 +8,7 @@ import { commentItems, drawnComments, type CommentItem } from '@core/views/diffC
 import { COMMENT_COLUMN, COMMENT_GAP, commentLayoutFor, MIN_CODE_WIDTH_BESIDE } from '~/lib/codeDisplay'
 import type { LineMark } from '~/lib/diffMarks'
 
-/** A file's diff with its threads and new comments, at their lines or beside them. */
+/** A file's diff with its threads, new comments and agents' items, at their lines or beside them. */
 const props = defineProps<{
   /** Null for a stack's diff, which is no one PR's, so it takes no new comments. */
   pr: PullRequest | null
@@ -38,7 +39,11 @@ const drafts = computed(() => {
 })
 const items = computed(() =>
   commentItems(
-    { threads: files.threadsShownFor(props.file.path), items: [], drafts: drafts.value },
+    {
+      threads: files.threadsShownFor(props.file.path),
+      items: files.itemsShownFor(props.file.path),
+      drafts: drafts.value,
+    },
     // Only drafts are placed by the head, and there are none without a PR.
     { headOid: props.pr?.headOid ?? '', newSideOnly: props.newSideOnly },
   ),
@@ -111,10 +116,23 @@ const marginCards = computed(() => [
   ...atLines.value.map(({ key }) => ({ key, anchor: anchors.value.get(key) ?? null })),
 ])
 
+/** Whether what's on the lines needs the viewer. Null for a new comment, whose lines get no bar. */
+function needsYou(item: CommentItem): boolean | null {
+  switch (item.kind) {
+    case 'thread':
+      return item.thread.needsYou
+    case 'agent':
+      return awaitsYou(item.placed.item)
+    case 'draft':
+      return null
+  }
+}
+
 const marks = computed(() =>
-  atLines.value.flatMap((item): LineMark[] =>
-    item.kind === 'thread' ? [{ ...item.lines, tone: item.thread.needsYou ? 'attention' : 'neutral' }] : [],
-  ),
+  atLines.value.flatMap((item): LineMark[] => {
+    const needs = needsYou(item)
+    return needs === null ? [] : [{ ...item.lines, tone: needs ? 'attention' : 'neutral' }]
+  }),
 )
 
 const hovered = ref<string | null>(null)

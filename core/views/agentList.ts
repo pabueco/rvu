@@ -106,7 +106,7 @@ export function reportHeading(items: readonly Item[], collapsed: boolean): { nee
   }
 }
 
-function answerText(answer: ItemAnswer): string {
+export function answerText(answer: ItemAnswer): string {
   switch (answer.kind) {
     case 'agree':
       return 'Agreed'

@@ -4,12 +4,14 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import {
   API,
   fileTexts,
+  items,
   onBase,
   prFiles,
   prFilesChangedSinceSeen,
   prFilesHistory,
   prFilesWithLocal,
   prs,
+  reports,
   reviewedThenPushed,
   snapshots,
   twoChangedSinceReview,
@@ -36,8 +38,11 @@ const meta = preview.meta({
       prFiles,
       files: fileTexts,
       history: prFilesHistory,
-      // The picked file outlives a story, so each one picks its own.
-      setup: () => useFiles().select('server/export.ts'),
+      // The picked file and filter outlive a story, so each one sets its own.
+      setup: () => {
+        useFiles().select('server/export.ts')
+        useFiles().commentFilter.value = null
+      },
     }),
   ],
   parameters: { layout: 'fullscreen' },
@@ -134,6 +139,16 @@ export const ComparingSinceYourReview = meta.story({
       { since: SINCE_REVIEW },
     ),
   ],
+})
+
+const withItems = withWorkspace({ reports: Object.values(reports), items: Object.values(items) })
+
+/** A robot on the files agents reported items in, blue where one needs the user. */
+export const WithItems = meta.story({ decorators: [withItems] })
+
+/** Only the files with items. */
+export const LocalAgentPicked = meta.story({
+  decorators: [withItems, withWorkspace({ setup: () => void (useFiles().commentFilter.value = { kind: 'agent' }) })],
 })
 
 /** The local branch is two commits ahead, which the Local option marks. */

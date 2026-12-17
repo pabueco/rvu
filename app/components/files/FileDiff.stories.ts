@@ -4,6 +4,7 @@ import {
   API,
   agents,
   exportMerge,
+  items,
   fileTexts,
   parentPushMissing,
   prFiles,
@@ -11,6 +12,7 @@ import {
   prs,
   questions,
   questionsHistory,
+  reports,
   reviewedFiles,
   reviewedThenPushed,
   sendingComment,
@@ -118,6 +120,19 @@ export const AgentPanelOnLines = meta.story({
     picked('server/export.ts'),
   ],
 })
+
+/** What agents reported at the file's lines, with jonas's thread among it: at their lines or beside the code. */
+const withItems = (comments: 'inline' | 'beside') => [
+  withWorkspace({
+    reports: Object.values(reports),
+    items: Object.values(items),
+    setup: () => void codeDisplayPreference.set({ ...DEFAULT_CODE_DISPLAY, comments }),
+  }),
+  picked('server/export.ts'),
+]
+
+export const ItemsBetweenLines = meta.story({ decorators: withItems('inline') })
+export const ItemsBeside = meta.story({ decorators: withItems('beside') })
 
 /** The PR sam reviewed on s1, which jonas pushed to since, on its Files tab with `path` picked. */
 const sinceReview = ({ snapshot, history, seenHeads }: SummaryFixture, path: string) => [

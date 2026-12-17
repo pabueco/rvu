@@ -7,7 +7,7 @@ import {
   type Report,
   type ReportFields,
 } from '@core/agents/reports'
-import type { CodeVersion, Reference } from '@core/agents/references'
+import type { CodeVersion, ItemReference, Reference } from '@core/agents/references'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import { agents } from './agents'
 import { prs, threads } from './prs'
@@ -22,7 +22,14 @@ const [claude] = agents
 
 const code: CodeVersion = { base: baseOid, head: headOid, snapshot: false }
 
-const lines = (path: string, start: number, end: number): Reference => ({ kind: 'lines', path, at: 'head', start, end })
+const lines = (path: string, start: number, end: number) =>
+  ({ kind: 'lines', path, at: 'head', start, end }) satisfies Reference
+
+/** Lines the item also shows at, in the diff. */
+const linesShown = (path: string, start: number, end: number): ItemReference => ({
+  ...lines(path, start, end),
+  showHere: true,
+})
 
 const reportBy = (key: string, actionName: string, minutes: number, fields: ReportFields): Report =>
   newReport(fields, {
@@ -83,7 +90,7 @@ export const items = {
   cutOff: itemOf(review, 'i2', {
     title: 'A failure halfway saves a cut-off file',
     text: '**Before:** a failing query returned 500, and the app showed an error.\n\n**Now:** rows go out with 200 before the query ends [1]. If it fails halfway, the app saves a cut-off file as if it were complete.',
-    references: [lines('server/export.ts', 16, 19), { kind: 'file', path: 'server/export.test.ts' }],
+    references: [linesShown('server/export.ts', 16, 19), { kind: 'file', path: 'server/export.test.ts' }],
     labels: ['Bug', 'Export'],
     needsYou: true,
     important: true,
@@ -91,7 +98,7 @@ export const items = {
   anonymous: itemOf(review, 'i3', {
     title: 'Requests without a token share one bucket',
     text: 'One busy script can lock out every other anonymous caller [1].',
-    references: [lines('server/rateLimit.ts', 10, 10)],
+    references: [linesShown('server/rateLimit.ts', 10, 10)],
     labels: ['Behavior'],
     needsYou: true,
   }),
@@ -112,7 +119,7 @@ export const items = {
     {
       title: 'rateLimit could be called createLimiter',
       text: 'It returns a limiter, it doesn’t limit anything itself [1].',
-      references: [lines('server/rateLimit.ts', 2, 2)],
+      references: [linesShown('server/rateLimit.ts', 2, 2)],
       labels: ['Naming'],
     },
     { answer: { kind: 'dismiss', note: 'Same as the other helpers.', at: minutesAgo(8) } },
@@ -123,7 +130,7 @@ export const items = {
     {
       title: 'No test goes over the limit',
       text: 'The tests make a single export, so the 429 is never reached [1].',
-      references: [lines('server/export.ts', 10, 15)],
+      references: [linesShown('server/export.ts', 10, 15)],
       labels: ['Tests'],
       needsYou: true,
     },
@@ -140,7 +147,10 @@ export const items = {
   onComment: itemOf(address, 'i7', {
     title: 'A request over the limit doesn’t use up a slot',
     text: 'sam asked what happens over the limit [1]. It answers 429 with `Retry-After` [2], and takes nothing from the bucket. Should that be in a comment in the code?',
-    references: [{ kind: 'comment', threadKey: threads.rateCode.key }, lines('server/export.ts', 10, 15)],
+    references: [
+      { kind: 'comment', threadKey: threads.rateCode.key, showHere: true },
+      lines('server/export.ts', 10, 15),
+    ],
     needsYou: true,
   }),
   onItem: itemOf(address, 'i8', {

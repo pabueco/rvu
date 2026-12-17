@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import type ItemComponent from '~/components/agent/Item.vue'
-import type ItemAnswersComponent from '~/components/agent/ItemAnswers.vue'
+import type NoteFieldComponent from '~/components/agent/NoteField.vue'
 import type ReferencesComponent from '~/components/agent/References.vue'
 import { CHECKOUT, claude } from './harness/commentedPr'
 import { SAVE_DELAY_MS, type App } from './harness/driver'
@@ -751,8 +751,8 @@ describe('the note', () => {
         }),
   })
 
-  async function mountAnswers(app: App) {
-    const module = (await import('~/components/agent/ItemAnswers.vue')) as { default: typeof ItemAnswersComponent }
+  async function mountNote(app: App) {
+    const module = (await import('~/components/agent/NoteField.vue')) as { default: typeof NoteFieldComponent }
     return mount(module.default, {
       props: { item: item1(app) },
       shallow: true,
@@ -763,13 +763,13 @@ describe('the note', () => {
   it('goes on being typed when an agent marks the item done meanwhile', async () => {
     const noted = { ...agreed, note: 'Only the last page' }
     const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: noted })] }])
-    const answers = await mountAnswers(app)
-    await answers.get('textarea').setValue('Only the last page, with a test')
+    const note = await mountNote(app)
+    await note.get('textarea').setValue('Only the last page, with a test')
     await app.runAction('address', 1, { fresh: true })
 
     await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
-    await answers.setProps({ item: item1(app) })
-    await answers.get('textarea').trigger('blur')
+    await note.setProps({ item: item1(app) })
+    await note.get('textarea').trigger('blur')
     await app.settle()
 
     expect(item1(app).answer).toMatchObject({
@@ -777,7 +777,7 @@ describe('the note', () => {
       note: 'Only the last page, with a test',
       by: { note: 'Fixed.' },
     })
-    answers.unmount()
+    note.unmount()
   })
 
   it('is saved on its own item as the viewer goes to another one, or leaves', async () => {
@@ -787,7 +787,9 @@ describe('the note', () => {
     const pane = mount(module.default, {
       props: { item: item1(app) },
       shallow: true,
-      global: { stubs: { AgentConversation: Slots, AgentItemAnswers: false, UTextarea: Textarea } },
+      global: {
+        stubs: { AgentConversation: Slots, AgentItemAnswers: false, AgentNoteField: false, UTextarea: Textarea },
+      },
     })
 
     await pane.get('textarea').setValue('Only the last page')

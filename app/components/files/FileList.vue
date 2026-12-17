@@ -6,6 +6,7 @@ import type { CommentFilter } from '@core/views/diffComments'
 import type { FileTreeNode } from '@core/views/fileTree'
 import { unchangedLabel } from '@core/views/filesSince'
 import { plural } from '@core/domain/words'
+import { AGENT_ICON } from '~/lib/badges'
 
 const { viewer, currentSubject } = useWorkspace()
 const files = useFiles()
@@ -91,6 +92,7 @@ const commentMenu = computed(() => {
     [
       option('People', { kind: 'people' }, plural(menu.peopleTotal, 'comment'), { icon: 'i-lucide-users' }),
       option('Agents & bots', { kind: 'bots' }, plural(menu.botsTotal, 'comment'), { icon: 'i-lucide-bot' }),
+      option('Local agent', { kind: 'agent' }, plural(menu.items, 'item'), { icon: AGENT_ICON }),
     ],
   ]
 })
@@ -111,7 +113,7 @@ const viewMenu = computed(() => [
   [
     ...(onStack.value ? [] : [hideSeenItem.value]),
     {
-      label: 'Hide resolved threads',
+      label: 'Hide resolved',
       type: 'checkbox' as const,
       checked: files.hideResolved.value,
       onUpdateChecked: (on: boolean) => {
@@ -242,6 +244,7 @@ async function toggleSeen(file: FileChange) {
           :seen="files.seenOf(node.file)"
           :differs="files.source.value !== 'difference' && files.differing.value.has(node.file.path)"
           :threads="files.canComment.value ? (files.threadCounts.value.get(node.file.path) ?? null) : null"
+          :items="files.canComment.value ? (files.itemCounts.value.get(node.file.path) ?? null) : null"
           :selected="node.file.path === files.selectedFile.value?.path"
           :places="files.placesOf(node.file.path)"
           @select="files.select(node.file.path)"
