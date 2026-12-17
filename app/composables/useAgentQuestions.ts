@@ -1,3 +1,4 @@
+import { BACKGROUND_ENV } from '@core/actions/env'
 import { isRunning } from '@core/actions/run'
 import { continuedBy, type TerminalSession } from '@core/actions/session'
 import { defaultAgent } from '@core/agents/agent'
@@ -37,7 +38,7 @@ import type { NewCommentAnchor, PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
 import { nowIso } from '~/lib/time'
 import { answerReading } from './reportCalls'
-import { needsCheckout, useAgentRuns, type AgentLaunch, type RunSetup } from './useAgentRuns'
+import { needsCheckout, useAgentRuns, type FolderSetup } from './useAgentRuns'
 import type { RunPlace } from './useAppDialogs'
 import { useDrafts } from './useDrafts'
 import { notify } from './useNotifications'
@@ -47,6 +48,7 @@ import { useRunPlace } from './useRunPlace'
 import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
+import { startProcess, stopProcess } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 /** What the side panel is about: the thread, the lines or the item it's beside. */
@@ -230,42 +232,50 @@ async function startRun(conversation: Conversation, turn: Turn) {
     return
   }
 
-  const launchOf = async (setup: RunSetup): Promise<AgentLaunch> => {
+  await runs.startRun(pr, place.folder, async (setup, letGo) => {
     const here = { folder: setup.folder, newSessionId: crypto.randomUUID() }
     const plan = planRun(conversation, turn.id, agent, here, origin)
     // Run twice at once, a session fails or splits in two, depending on the agent. Forking one that's open is fine.
     if (plan.kind === 'continue' && (await isOpenInTerminal(plan.sessionId))) throw new Error(SESSION_OPEN)
+    const prompt = await promptFor(conversation, turn.question, plan, setup)
 
-    const run = {
+    // From here on nothing is awaited until the process is known, so one that's stopped or deleted can't be missed.
+    const runId = crypto.randomUUID()
+    const { folder, code } = setup
+    const isStarted = markStarted(conversation.id, turn.id, {
       agentId: agent.id,
-      runId: setup.runId,
+      runId,
       sessionId: plan.sessionId,
-      worktree: setup.folder,
-      base: setup.code.base,
-      head: setup.code.head,
-    }
+      worktree: folder,
+      base: code.base,
+      head: code.head,
+      at: nowIso(),
+    })
+    if (!isStarted) return false
 
-    return {
+    await startProcess({
+      runId,
+      // The head it reads, which may not be the PR's newest.
+      pr: { ...pr, headOid: code.head },
       command: plan.command,
+      folder,
       sessionId: plan.sessionId,
-      prompt: await promptFor(conversation, turn.question, plan, setup),
-      env: plan.kind === 'fork' ? forkEnv(plan.forkedFrom) : {},
       tools: [ANSWER_TOOL, ...READING_TOOLS],
-      answers: {
+      env: { ...BACKGROUND_ENV, ...(plan.kind === 'fork' ? forkEnv(plan.forkedFrom) : {}) },
+      input: { kind: 'stdin', text: prompt },
+      owner: {
         onCall: async call => answerReading(pr.key, call) ?? (await answerCall(conversation.id, turn.id, call)),
         onSession: async sessionId => {
           await changeTurn(conversation.id, turn.id, running => reportSession(running, sessionId))
         },
+        onEnd: async ({ exitCode }, stopped) => {
+          letGo()
+          await finishTurn(conversation.id, turn.id, { exitCode, stopped })
+        },
       },
-      onStart: () => markStarted(conversation.id, turn.id, { ...run, at: nowIso() }),
-      onEnd: end =>
-        void finishTurn(conversation.id, turn.id, end).catch((e: unknown) =>
-          console.error('Couldn’t save how an answer ended', e),
-        ),
-    }
-  }
-
-  await runs.startRun(pr, launchOf, place.folder)
+    })
+    return true
+  })
 }
 
 /** Starts the turn unless it was stopped or deleted while its run was being prepared. */
@@ -283,7 +293,7 @@ async function promptFor(
   { subject, prKey }: Conversation,
   question: string,
   plan: RunPlan,
-  setup: RunSetup,
+  setup: FolderSetup,
 ): Promise<string> {
   const { pr, code, inCopy, description } = setup
   if (plan.kind === 'continue') return followUpPrompt({ question, code })
@@ -300,7 +310,7 @@ async function promptFor(
   })
 }
 
-async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetup): Promise<SubjectContext> {
+async function contextOf(prKey: string, subject: QuestionSubject, setup: FolderSetup): Promise<SubjectContext> {
   const nothing: SubjectContext = { thread: null, lines: null, item: null }
 
   switch (subject.kind) {
@@ -314,13 +324,13 @@ async function contextOf(prKey: string, subject: QuestionSubject, setup: RunSetu
 }
 
 /** The item as the prompt gives it, with its code as its agent read it, which the folder may not hold any more. */
-async function itemTextOf(prKey: string, itemKey: string, { pr }: RunSetup): Promise<string | null> {
+async function itemTextOf(prKey: string, itemKey: string, { pr }: FolderSetup): Promise<string | null> {
   const { itemOf, textForAgent } = useReports()
   const item = itemOf(prKey, itemKey)
   return item && textForAgent(item, pr)
 }
 
-async function linesOf({ path, place }: NewCommentAnchor, setup: RunSetup): Promise<string | null> {
+async function linesOf({ path, place }: NewCommentAnchor, setup: FolderSetup): Promise<string | null> {
   if (place.subject !== 'lines') return null
 
   const text = await runs.fileAt(setup, path, place.side === 'old' ? 'base' : 'head')
@@ -397,7 +407,7 @@ function isWorkingIn(sessionId: string): boolean {
 /** A message whose run hasn't started ends as stopped, and its run never starts. */
 async function stop(conversationId: string, turnId: string) {
   const turn = turnOf(conversationId, turnId)
-  if (turn?.status === 'running' && turn.runId) await runs.stopRun(turn.runId)
+  if (turn?.status === 'running' && turn.runId) await stopProcess(turn.runId)
 }
 
 async function remove(conversationId: string) {
@@ -407,7 +417,7 @@ async function remove(conversationId: string) {
   // Out of the list before its run stops, so the run's end can't save it again.
   conversations.value = conversations.value.filter(c => c.id !== conversationId)
   const running = conversation.turns.find(turn => turn.status === 'running')
-  if (running?.runId) await runs.stopRun(running.runId)
+  if (running?.runId) await stopProcess(running.runId)
   await services().store.deleteConversation(conversationId)
 }
 
@@ -473,7 +483,7 @@ async function load() {
   // Not awaited: each process gets a few seconds to stop, which would hold up every later feature's start.
   const running = unsettled.flatMap(conversation => conversation.turns).filter(turn => turn.status === 'running')
   for (const runId of runIdsOf(running)) {
-    runs.stopRun(runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
+    stopProcess(runId).catch((e: unknown) => console.error('Couldn’t stop an agent run', e))
   }
 
   // Coming into view is reading it.

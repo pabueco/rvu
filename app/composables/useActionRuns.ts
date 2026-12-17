@@ -34,15 +34,7 @@ import { groupByStackAndPr } from '@core/views/threadGroups'
 import { unreadMarks } from '@core/views/unread'
 import { disposeTerminal, lastTerminalSize } from '~/platform/terminals'
 import { errorText } from '~/lib/errorText'
-import {
-  onRunEnded,
-  onRunState,
-  runCancel,
-  runsList,
-  runsPrune,
-  type RunEnded,
-  type RunStateCode,
-} from '~/platform/runs'
+import { onRunState, runsList, runsPrune, type RunEnded, type RunStateCode } from '~/platform/runs'
 import { nowIso } from '~/lib/time'
 import { actionsPreference, runPanelOpenPreference } from './preferences/settings'
 import { answerReporting } from './reportCalls'
@@ -55,12 +47,13 @@ import { useWindowFocus } from './useWindowFocus'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import {
-  answerCallsOf,
-  listenToCalls,
+  forgetProcess,
+  listenToProcesses,
   OUTSIDE_RUN,
-  processEnded,
+  resumeProcess,
   startProcess,
-  type CallAnswers,
+  stopProcess,
+  type ProcessOwner,
 } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
@@ -157,7 +150,7 @@ const codeInTime = (run: ActionRun): Promise<CodeVersion | null> =>
   Promise.race([codeOf(run), new Promise<null>(resolve => setTimeout(() => resolve(null), READ_CODE_FOR_MS))])
 
 /** From the run as it's kept, so a reload of the page changes nothing for its agent. */
-const answersOf = (runId: string): CallAnswers => ({
+const ownerOf = (runId: string): ProcessOwner => ({
   async onCall(call) {
     const run = findRun(runId)
     if (!run) return refused('This run is over.')
@@ -166,6 +159,10 @@ const answersOf = (runId: string): CallAnswers => ({
   },
   // A command has no agent of rvu's, so there's no session to continue.
   onSession: sessionId => changeRun(runId, run => ({ ...run, agent: run.agent && { ...run.agent, sessionId } })),
+  async onEnd(ended, stopped) {
+    const run = findRun(runId)
+    if (run && isRunning(run)) await recordEnd(run, ended, stopped)
+  },
 })
 
 /** The PR on screen's runs, for the panel. */
@@ -325,27 +322,15 @@ function onState({ runId, code }: RunStateCode) {
   if (notification) notify(notification)
 }
 
-async function onEnded(ended: RunEnded) {
-  try {
-    const run = findRun(ended.runId)
-    if (!run) await useAgentRuns().onEnded(ended)
-    else if (isRunning(run)) await recordEnd(run, ended)
-  } catch (e) {
-    console.error('Couldn’t save how a run ended', e)
-  }
-
-  await processEnded(ended.runId)
-}
-
 const isRunOfWatchedReport = ({ id }: ActionRun) =>
   watchedReport.value !== null && runsOfReport(watchedReport.value, useReports().items.value).has(id)
 
-async function recordEnd(run: ActionRun, exit: RunEnded) {
+async function recordEnd(run: ActionRun, exit: RunEnded, stopped: boolean) {
   const watched = watchedRunId.value === run.id || isRunOfWatchedReport(run)
   // Quitting a session that had nothing to do is no news, though a finished turn nobody saw still is.
   const rested = runStatus(run, states.value.get(run.id)) === 'idle'
   const known = watched || (rested && !sessionNews.value.has(run.id))
-  const ended = endRun(run, outcomeOf(exit, cancelling.value.has(run.id), nowIso()), known)
+  const ended = endRun(run, outcomeOf(exit, stopped, nowIso()), known)
   forgetProgress(run.id)
   await save([ended])
 
@@ -382,10 +367,16 @@ async function load() {
   await actionsPreference.load()
   await runPanelOpenPreference.load()
 
-  // Before listing, so an end or a state between the two isn't missed. One before it is in the list.
-  await onRunEnded(ended => void onEnded(ended))
-  await onRunState(onState)
   runs.value = await store.listRuns()
+  // Known before anything is heard, or an agent's call would be turned away. This is before anything is saved, as
+  // questions are heard through it too, whether or not saving works.
+  for (const { id, prKey, folder, agent } of runs.value.filter(isRunning)) {
+    resumeProcess({ runId: id, prKey, folder, sessionId: agent?.sessionId ?? null }, ownerOf(id))
+  }
+  // Before Rust is asked, so an end or a state between the two isn't missed. One before it is in Rust's list.
+  await listenToProcesses()
+  await onRunState(onState)
+
   // Panels open with only what's news. Picked before reconciling, so a run that quitting cut off still shows once:
   // that's the way back to its session.
   const stale = staleRuns(runs.value).filter(run => !hasNews(run, news.value))
@@ -393,10 +384,7 @@ async function load() {
   const reconciled = reconcile(runs.value, live, nowIso())
   apply(reconciled)
   adoptStates(live)
-
-  // Before anything is saved: questions get their answers through this too, whether or not saving works.
-  for (const { id, agent } of runs.value.filter(isRunning)) answerCallsOf(id, agent?.sessionId ?? null, answersOf(id))
-  await listenToCalls()
+  for (const { id } of reconciled) await forgetProcess(id)
 
   await save([...reconciled, ...stale.map(run => ({ ...run, dismissed: true }))])
 
@@ -561,7 +549,7 @@ export function useActionRuns() {
         folder: newRun.folder,
         sessionId,
         tools: REPORTING_TOOLS,
-        answers: answersOf(run.id),
+        owner: ownerOf(run.id),
         env: run.mode === 'background' ? { ...BACKGROUND_ENV, ...env } : env,
         input: prompt ? { kind: 'stdin', text: prompt } : { kind: 'terminal', ...lastTerminalSize() },
       })
@@ -577,7 +565,7 @@ export function useActionRuns() {
     if (!isRunning(run)) return
     cancelling.value = new Set([...cancelling.value, run.id])
     await attempt(
-      () => runCancel(run.id),
+      () => stopProcess(run.id),
       message => `Couldn’t cancel ${run.actionName}: ${message}`,
     )
   }

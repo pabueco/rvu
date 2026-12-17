@@ -1,15 +1,11 @@
-import { BACKGROUND_ENV } from '@core/actions/env'
 import { isRunning } from '@core/actions/run'
-import type { McpTool } from '@core/agents/mcp'
 import type { CodeVersion, Version } from '@core/agents/references'
 import type { PullRequest } from '@core/domain/types'
 import { agentSnapshot, agentWorktreePrepare, agentWorktreeRemove, agentWorktreesList } from '~/platform/agents'
-import { runCancel, type RunEnded } from '~/platform/runs'
 import { usePreferences } from './usePreferences'
 import { useWorkspace } from './useWorkspace'
 import { useWorktrees } from './useWorktrees'
 import { historyOf } from './workspace/history'
-import { processEnded, startProcess, type CallAnswers } from './workspace/runProcess'
 import { services, whenReady } from './workspace/services'
 
 /** Where an agent runs, and the code it reads there. */
@@ -20,46 +16,17 @@ interface PreparedFolder {
   inCopy: boolean
 }
 
-/** What a run there works with, before it's known which run that is. */
+/** What a run there works with. */
 export interface FolderSetup extends PreparedFolder {
   pr: PullRequest
   /** The PR's description as rvu has it, for the prompt. */
   description: string | null
 }
 
-export interface RunSetup extends FolderSetup {
-  runId: string
-}
-
-export interface AgentLaunch {
-  command: string
-  sessionId: string
-  prompt: string
-  /** Variables of its own, over what every run gets. */
-  env: Record<string, string>
-  tools: McpTool[]
-  /**
-   * Just before the process starts, with nothing awaited between: false when the run is no longer
-   * wanted (stopped or deleted while it was being prepared), and it doesn't start.
-   */
-  onStart: () => boolean
-  answers: CallAnswers
-  onEnd: (end: { exitCode: number | null; stopped: boolean }) => void
-}
-
-/** A run this page started that hasn't ended. */
-interface LiveRun {
-  prKey: string
-  /** It reserved the PR's worktree, which is let go when it ends. */
-  holdsWorktree: boolean
-  onEnd: AgentLaunch['onEnd']
-  /** Asked to stop, so its end isn't the agent's own doing. */
-  stopping: boolean
-}
+/** Starts a run in the folder, and has `letGo` called once it ends. False when it didn't start one. */
+type StartIn = (setup: FolderSetup, letGo: () => void) => Promise<boolean>
 
 const { checkouts } = usePreferences()
-
-const live = new Map<string, LiveRun>()
 
 /** Each PR's runs from the start of their prepare until they end or don't start, so its worktree stays still. */
 const reservations = new Map<string, number>()
@@ -101,39 +68,36 @@ async function hasSessionInCopy(prKey: string): Promise<boolean> {
 
 export const needsCheckout = (repo: string) => `Needs a local checkout of ${repo}`
 
-type Build = (setup: RunSetup) => AgentLaunch | Promise<AgentLaunch>
-
 /** Whether rvu's copy of the PR stays at the commit it has, as something works there. */
 const isCopyInUse = async (prKey: string): Promise<boolean> => runningOn(prKey) || hasSessionInCopy(prKey)
 
 /**
- * Has `build` say what to run in the folder, and starts it. Without a folder of the viewer's, or if it can't be read
- * any more, it runs in rvu's worktree of the PR. Throws an Error whose message is for the user, e.g. "Needs a local
- * checkout of o/r".
+ * Has `start` start a run in the folder. Without a folder of the viewer's, or if it can't be read any more, it runs in
+ * rvu's worktree of the PR. Throws an Error whose message is for the user, e.g. "Needs a local checkout of o/r".
  */
-async function startRun(pr: PullRequest, build: Build, folder: string | null): Promise<void> {
+async function startRun(pr: PullRequest, folder: string | null, start: StartIn): Promise<void> {
   const isViewers = folder !== null && !useWorktrees().isOwnCopy(folder)
   const prepared = isViewers ? await viewersFolder(pr, folder).catch(() => null) : null
   if (prepared) {
     // Nothing of rvu's worktree is used, so it isn't held.
-    await launchIn(setupIn(pr, prepared), build, false)
+    await start(setupIn(pr, prepared), () => {})
     return
   }
 
   // Decided now, not once its worktree call's turn comes: later asks may have reserved by then.
   // A run that's going works where the worktree is, so only a run that finds none moves it to the PR's head.
   const moveToHead = reserve(pr.key)
+  function letGo() {
+    release(pr.key)
+    cleanUpWorktrees()
+  }
+
   let started = false
   try {
-    started = await launchIn(await prepareCopy(pr, moveToHead), build, true)
+    started = await start(await prepareCopy(pr, moveToHead), letGo)
   } finally {
     if (!started) release(pr.key)
   }
-}
-
-async function launchIn(folderSetup: FolderSetup, build: Build, holdsWorktree: boolean): Promise<boolean> {
-  const setup = { ...folderSetup, runId: crypto.randomUUID() }
-  return launchRun(setup, await build(setup), holdsWorktree)
 }
 
 /**
@@ -217,58 +181,8 @@ async function ownCopy(pr: PullRequest, checkout: string, moveToHead: boolean): 
   return { folder: path, code: { base: await mergeBaseOf(pr, head), head, snapshot: false }, inCopy: true }
 }
 
-/** True once the process started; false when the run was no longer wanted. */
-async function launchRun(setup: RunSetup, launch: AgentLaunch, holdsWorktree: boolean): Promise<boolean> {
-  const { runId, pr } = setup
-
-  function onStart(): boolean {
-    if (!launch.onStart()) return false
-
-    // Before it starts, so a quick end can't come too early.
-    live.set(runId, { prKey: pr.key, holdsWorktree, onEnd: launch.onEnd, stopping: false })
-    return true
-  }
-
-  try {
-    return await startProcess({
-      runId,
-      // The head it reads, which may not be the PR's newest.
-      pr: { ...pr, headOid: setup.code.head },
-      command: launch.command,
-      folder: setup.folder,
-      sessionId: launch.sessionId,
-      tools: launch.tools,
-      answers: launch.answers,
-      env: { ...BACKGROUND_ENV, ...launch.env },
-      input: { kind: 'stdin', text: launch.prompt },
-      onStart,
-    })
-  } catch (e) {
-    live.delete(runId)
-    throw e
-  }
-}
-
-async function stopRun(runId: string): Promise<void> {
-  const run = live.get(runId)
-  if (run) run.stopping = true
-  await runCancel(runId)
-}
-
-async function fileAt({ pr, code }: RunSetup, path: string, at: Version): Promise<string | null> {
+async function fileAt({ pr, code }: FolderSetup, path: string, at: Version): Promise<string | null> {
   return historyOf(pr.repo).fileText(code[at], path)
-}
-
-/** For an end that's no action run's. */
-async function onEnded({ runId, exitCode }: RunEnded) {
-  const run = live.get(runId)
-  if (!run) return
-
-  live.delete(runId)
-  if (run.holdsWorktree) release(run.prKey)
-  await processEnded(runId)
-  run.onEnd({ exitCode, stopped: run.stopping })
-  cleanUpWorktrees()
 }
 
 /** rvu's worktrees of PRs that closed or are gone, unless a run or a session is still going there. */
@@ -316,17 +230,15 @@ function init() {
   whenReady(watchWorktrees)
 }
 
-/** How an agent's run happens: the worktree, what its run folder says and its end. */
+/** Where an agent's run happens, and the code it reads there. */
 export function useAgentRuns() {
   init()
   return {
     startRun,
     withSetup,
     isCopyInUse,
-    stopRun,
     cleanUpWorktrees,
     codeIn,
-    onEnded,
     fileAt,
   }
 }

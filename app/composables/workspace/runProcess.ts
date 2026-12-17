@@ -4,13 +4,16 @@ import { agentEnv, type AgentRunValues } from '@core/agents/variables'
 import type { PullRequest } from '@core/domain/types'
 import { errorText } from '~/lib/errorText'
 import { mcpClose, mcpOpen, mcpPort, mcpReply, onMcpCall } from '~/platform/agents'
-import { runDirWrite, runStart, runStartPiped } from '~/platform/runs'
+import { onRunEnded, runCancel, runDirWrite, runStart, runStartPiped, type RunEnded } from '~/platform/runs'
 
-/** What a run does with its agent's calls of rvu's tools. */
-export interface CallAnswers {
+/** What a process means to whoever started it. */
+export interface ProcessOwner {
+  /** Its agent calls one of rvu's tools. */
   onCall: (call: ToolCall) => Promise<ToolReply>
   /** The agent named a session of its own, which is the one to continue. At most once a run. */
   onSession: (sessionId: string) => Promise<void>
+  /** Once it's no longer among the running ones and its address is closed. `stopped`: `stopProcess` was asked to. */
+  onEnd: (ended: RunEnded, stopped: boolean) => Promise<void>
 }
 
 export interface ProcessStart {
@@ -20,24 +23,34 @@ export interface ProcessStart {
   folder: string
   sessionId: string
   tools: readonly McpTool[]
-  answers: CallAnswers
   /** Over the PR's and the run's own variables. */
   env: Record<string, string>
   /** A terminal of this size, or a prompt on stdin. */
   input: { kind: 'terminal'; cols: number; rows: number } | { kind: 'stdin'; text: string }
-  /** Just before it starts, with nothing awaited between. False when it's no longer wanted. */
-  onStart?: () => boolean
+  owner: ProcessOwner
 }
 
-/** A run whose calls are answered, until it ends. */
-interface AnsweredRun extends CallAnswers {
+interface RunningProcess {
+  runId: string
+  prKey: string
+  folder: string | null
+  owner: ProcessOwner
   /** The session rvu knows it by, if any. */
   sessionId: string | null
   /** The agent named its session, which it does on every call. */
   sessionHeard: boolean
+  /** Until then, Rust has nothing to stop. */
+  isSpawned: boolean
+  /** Asked to stop, so its end isn't its own doing. */
+  stopped: boolean
 }
 
-const answeredRuns = new Map<string, AnsweredRun>()
+/** Every process that's going, by its run's id, also while it's being spawned. */
+const running = new Map<string, RunningProcess>()
+
+export const runningProcesses = (): readonly Pick<RunningProcess, 'runId' | 'prKey' | 'folder'>[] => [
+  ...running.values(),
+]
 
 /** 32 random bytes as hex: the run's MCP URL is all an agent needs to call rvu's tools. */
 function newToken(): string {
@@ -64,26 +77,32 @@ export async function outsideValues(sessionId: string): Promise<AgentRunValues> 
   return values
 }
 
-/** Opens the run's address for rvu's tools, writes its folder and starts it. False when it wasn't wanted any more. */
-export async function startProcess(start: ProcessStart): Promise<boolean> {
-  const { runId } = start
-  const { token, values } = await writeRunDir(runId, start.sessionId)
-  await mcpOpen(token, runId, [...start.tools])
-
-  if (start.onStart && !start.onStart()) {
-    await processEnded(runId)
-    return false
+/** Opens the run's address for rvu's tools, writes its folder and spawns it. Running from the moment it's called. */
+export async function startProcess(start: ProcessStart): Promise<void> {
+  const { runId, pr, folder, sessionId, owner } = start
+  const process = {
+    runId,
+    prKey: pr.key,
+    folder,
+    owner,
+    sessionId,
+    sessionHeard: false,
+    isSpawned: false,
+    stopped: false,
   }
+  running.set(runId, process)
 
-  // Before it starts, so its first call can't come too early.
-  answerCallsOf(runId, start.sessionId, start.answers)
   try {
+    const { token, values } = await writeRunDir(runId, sessionId)
+    await mcpOpen(token, runId, [...start.tools])
     await spawn(start, values)
   } catch (e) {
-    await processEnded(runId)
+    await forgetProcess(runId)
     throw e
   }
-  return true
+
+  process.isSpawned = true
+  if (process.stopped) await runCancel(runId)
 }
 
 function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
@@ -104,46 +123,66 @@ function spawn(start: ProcessStart, values: AgentRunValues): Promise<void> {
 }
 
 /** For a run that outlived the page that started it. */
-export function answerCallsOf(runId: string, sessionId: string | null, answers: CallAnswers) {
-  answeredRuns.set(runId, { ...answers, sessionId, sessionHeard: false })
+export function resumeProcess(
+  run: Pick<RunningProcess, 'runId' | 'prKey' | 'folder' | 'sessionId'>,
+  owner: ProcessOwner,
+) {
+  running.set(run.runId, { ...run, owner, sessionHeard: false, isSpawned: true, stopped: false })
 }
 
-/** Once the runs that are still going are known: a call of any other is turned away. */
-export async function listenToCalls() {
+/** One that's still being spawned is stopped as soon as it's there. */
+export async function stopProcess(runId: string): Promise<void> {
+  const process = running.get(runId)
+  if (process) process.stopped = true
+
+  // One the page doesn't know can be left from before a reload.
+  if (!process || process.isSpawned) await runCancel(runId)
+}
+
+/** Closes its address for rvu's tools. For one that never started, or ended while the page wasn't there. */
+export async function forgetProcess(runId: string): Promise<void> {
+  running.delete(runId)
+  await mcpClose(runId)
+}
+
+/** Once the runs that are still going are resumed: a call of any other is turned away. */
+export async function listenToProcesses() {
   await onMcpCall(call => void answerCall(call))
+  await onRunEnded(ended => void endProcess(ended))
+}
+
+async function endProcess(ended: RunEnded) {
+  const process = running.get(ended.runId)
+
+  try {
+    await forgetProcess(ended.runId)
+    await process?.owner.onEnd(ended, process.stopped)
+  } catch (e) {
+    console.error('Couldn’t save how a run ended', e)
+  }
 }
 
 async function answerCall(call: ToolCall) {
-  const run = answeredRuns.get(call.runId)
-  if (!run) {
-    await mcpReply(call.callId, refused('This run is over.'))
-    return
-  }
-
-  await mcpReply(call.callId, await replyOf(run, call))
+  const process = running.get(call.runId)
+  const reply = process ? await replyOf(process, call) : refused('This run is over.')
+  await mcpReply(call.callId, reply)
 }
 
 /** A failure goes back as an error the agent can read, so it isn't left waiting. */
-async function replyOf(run: AnsweredRun, call: ToolCall): Promise<ToolReply> {
+async function replyOf(process: RunningProcess, call: ToolCall): Promise<ToolReply> {
   try {
-    await heardSession(run, call)
-    return await run.onCall(call)
+    await heardSession(process, call)
+    return await process.owner.onCall(call)
   } catch (e) {
     return refused(errorText(e))
   }
 }
 
 /** Whatever the call's outcome: a session the agent names is the one to continue. Only Codex names one. */
-async function heardSession(run: AnsweredRun, call: ToolCall) {
+async function heardSession(process: RunningProcess, call: ToolCall) {
   const reported = reportedSession(call.meta)
-  if (!reported || run.sessionHeard) return
+  if (!reported || process.sessionHeard) return
 
-  run.sessionHeard = true
-  if (reported !== run.sessionId) await run.onSession(reported)
-}
-
-/** Closes the run's address for rvu's tools. For every run that ended, however it was started. */
-export async function processEnded(runId: string) {
-  answeredRuns.delete(runId)
-  await mcpClose(runId)
+  process.sessionHeard = true
+  if (reported !== process.sessionId) await process.owner.onSession(reported)
 }
