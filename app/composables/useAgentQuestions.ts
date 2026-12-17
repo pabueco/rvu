@@ -217,7 +217,9 @@ async function choosePlaceFor({ turns }: Conversation, pr: PullRequest): Promise
 
 /** rvu's copy takes the place of a folder that's gone. */
 async function placeOfSession(folder: string, pr: PullRequest): Promise<RunPlace> {
-  const { refresh, isGone } = useWorktrees()
+  const { refresh, isGone, isOwnCopy } = useWorktrees()
+  if (isOwnCopy(folder)) return { folder }
+
   await refresh(pr.repo)
   return { folder: isGone(folder, pr.repo) ? null : folder }
 }
@@ -248,7 +250,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
     if (plan.kind === 'continue' && (await isOpenInTerminal(plan.sessionId))) throw new Error(SESSION_OPEN)
     const prompt = await promptFor(conversation, turn.question, plan, pr, at)
 
-    // From here on nothing is awaited until the process is known, so one that's stopped or deleted can't be missed.
+    // From here on nothing is awaited until the process is known, so one that's deleted can't be missed.
     const runId = crypto.randomUUID()
     const isStarted = markStarted(conversation.id, turn.id, {
       agentId: agent.id,
@@ -285,7 +287,7 @@ async function startRun(conversation: Conversation, turn: Turn) {
   })
 }
 
-/** Starts the turn unless it was stopped or deleted while its run was being prepared. */
+/** Starts the turn unless it was deleted while its run was being prepared. */
 function markStarted(conversationId: string, turnId: string, run: TurnRun): boolean {
   if (turnOf(conversationId, turnId)?.status !== 'queued') return false
 
@@ -411,7 +413,6 @@ function isWorkingIn(sessionId: string): boolean {
   )
 }
 
-/** A message whose run hasn't started ends as stopped, and its run never starts. */
 async function stop(conversationId: string, turnId: string) {
   const turn = turnOf(conversationId, turnId)
   if (turn?.status === 'running' && turn.runId) await stopProcess(turn.runId)

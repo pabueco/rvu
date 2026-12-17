@@ -543,6 +543,8 @@ export function useActionRuns() {
         input: prompt ? { kind: 'stdin', text: prompt } : { kind: 'terminal', ...lastTerminalSize() },
       })
     } catch (e) {
+      // It can have been cancelled while it was being spawned.
+      forgetProgress(run.id)
       await save([failedToStart(run, errorText(e), nowIso(), watchedRunId.value === run.id)])
     } finally {
       starting.value = new Set([...starting.value].filter(id => id !== run.id))
