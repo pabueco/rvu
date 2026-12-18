@@ -240,7 +240,13 @@ function follow(link: DocumentLink) {
         :scroller="scroller"
         class="w-1/4 max-w-fit shrink-0 overflow-x-hidden overflow-y-auto px-4 pt-8 pb-12"
       />
-      <div ref="scroller" class="flex-1 min-w-0 overflow-y-auto px-7 pt-8 pb-12" :style="readingStyle">
+      <div
+        ref="scroller"
+        tabindex="-1"
+        data-arrow-scroll
+        class="flex-1 min-w-0 overflow-y-auto px-7 pt-8 pb-12 outline-none"
+        :style="readingStyle"
+      >
         <DocumentsCommentedText
           v-if="rendered"
           :document-id="documentId"

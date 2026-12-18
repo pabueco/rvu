@@ -7,6 +7,8 @@ export type ShortcutId =
   | 'goBack'
   | 'goForward'
   | 'openHighlighted'
+  | 'focusContent'
+  | 'leaveContent'
   | 'goInbox'
   | 'goWaiting'
   | 'goActivity'
@@ -72,6 +74,8 @@ export type ShortcutId =
 
 export type ShortcutKeys = string | string[]
 
+export type SideKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Escape'
+
 interface Shortcut {
   id: ShortcutId
   /** A chord, or an array for a sequence pressed one key after another. */
@@ -80,8 +84,11 @@ interface Shortcut {
   aliases?: RegisterableHotkey[]
   /** Leave it to a focused editor or terminal, where the key already means something. */
   ignoreInputs?: boolean
-  /** An arrow key that does it too, except in a pane the user clicked into to scroll it. */
-  arrowKey?: 'ArrowUp' | 'ArrowDown'
+  /**
+   * Keys that do it too, but only on one side: the list's, or in the content pane beside
+   * it that the user went into. Taken only then, so elsewhere they work as usual.
+   */
+  sideKeys?: { side: 'list' | 'content'; keys: SideKey[] }
   label: string
   group: string
 }
@@ -92,8 +99,20 @@ interface Shortcut {
  * sequence can't have one (`shortcuts.test.ts` holds this).
  */
 export const SHORTCUTS: Shortcut[] = [
-  { id: 'nextThread', keys: 'J', arrowKey: 'ArrowDown', label: 'Next item in the list', group: 'Move' },
-  { id: 'previousThread', keys: 'K', arrowKey: 'ArrowUp', label: 'Previous item in the list', group: 'Move' },
+  {
+    id: 'nextThread',
+    keys: 'J',
+    sideKeys: { side: 'list', keys: ['ArrowDown'] },
+    label: 'Next item in the list',
+    group: 'Move',
+  },
+  {
+    id: 'previousThread',
+    keys: 'K',
+    sideKeys: { side: 'list', keys: ['ArrowUp'] },
+    label: 'Previous item in the list',
+    group: 'Move',
+  },
   {
     id: 'nextNeedingYou',
     keys: 'N',
@@ -103,7 +122,21 @@ export const SHORTCUTS: Shortcut[] = [
   {
     id: 'openHighlighted',
     keys: 'Enter',
-    label: 'Open the highlighted row on the Overview or Worktrees, or the document in full view',
+    label: 'Open the highlighted row, the document in full view, or go into the content beside the list',
+    group: 'Move',
+  },
+  {
+    id: 'focusContent',
+    keys: 'L',
+    sideKeys: { side: 'list', keys: ['ArrowRight'] },
+    label: 'Go into the thread, diff or document beside the list, where the arrows scroll it',
+    group: 'Move',
+  },
+  {
+    id: 'leaveContent',
+    keys: 'H',
+    sideKeys: { side: 'content', keys: ['ArrowLeft', 'Escape'] },
+    label: 'Back to the list',
     group: 'Move',
   },
   // As in a browser. Cmd+← and Cmd+[ also move the cursor and outdent in the editor.

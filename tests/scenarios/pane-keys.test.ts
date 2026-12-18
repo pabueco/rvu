@@ -1,0 +1,126 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { defineComponent } from 'vue'
+import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
+import { boot, type App } from './harness/driver'
+import { addRepoToDb, createWorld } from './harness/world'
+
+/** The inbox with two threads, the app's keys on, and a content pane with a text field in it. */
+async function inboxWithPane(): Promise<{ app: App; pane: HTMLElement; field: HTMLTextAreaElement }> {
+  const world = createWorld()
+  for (const number of [1, 2]) {
+    const pullRequest = pr(number, { title: `PR ${number}`, author: me })
+    const thread = codeThread(pullRequest, `T${number}`)
+    world.github.seed(
+      snapshot(pullRequest, {
+        threads: [thread],
+        events: [comment(thread.key, pullRequest.key, anna, `2025-12-31T1${number}:00:00Z`)],
+      }),
+    )
+  }
+  await addRepoToDb(world, 'o/r')
+  const app = await boot(world)
+  await app.select('inbox')
+
+  const { useKeyboardShortcuts } = await import('~/composables/useKeyboardShortcuts')
+  const keys = mount(
+    defineComponent({
+      setup() {
+        useKeyboardShortcuts()
+        return () => null
+      },
+    }),
+    { attachTo: document.body },
+  )
+  const pane = document.createElement('div')
+  pane.tabIndex = -1
+  pane.dataset.arrowScroll = ''
+  const field = document.createElement('textarea')
+  pane.append(field)
+  document.body.append(pane)
+  onTestFinished(() => {
+    keys.unmount()
+    pane.remove()
+  })
+  return { app, pane, field }
+}
+
+/** Presses a key where focus is, and says whether the app took it from the browser. */
+function press(key: string): boolean {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  ;(document.activeElement ?? document.body).dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+describe('moving between the list and the content', () => {
+  it('goes into the content with l or →, and back with h, ← or Esc', async () => {
+    const { pane } = await inboxWithPane()
+
+    for (const [into, back] of [
+      ['l', 'h'],
+      ['ArrowRight', 'ArrowLeft'],
+      ['ArrowRight', 'Escape'],
+    ] as const) {
+      press(into)
+      expect(document.activeElement, into).toBe(pane)
+      press(back)
+      expect(document.activeElement, back).toBe(document.body)
+    }
+  })
+
+  it('leaves → to the content once in it, and ← to the page outside it', async () => {
+    await inboxWithPane()
+    expect(press('ArrowLeft')).toBe(false)
+
+    press('l')
+    expect(press('ArrowRight')).toBe(false)
+  })
+
+  it('moves the list with ↓ outside the content, and leaves ↓ to the content in it', async () => {
+    const { app } = await inboxWithPane()
+    await app.stepThread('previous')
+    const first = app.place().threadKey
+
+    expect(press('ArrowDown')).toBe(true)
+    await app.passTime(10)
+    const second = app.place().threadKey
+    expect(second).not.toBe(first)
+
+    press('l')
+    expect(press('ArrowDown')).toBe(false)
+    await app.passTime(10)
+    expect(app.place().threadKey).toBe(second)
+  })
+
+  it('keeps focus in the content while j moves the list', async () => {
+    const { app, pane } = await inboxWithPane()
+    await app.stepThread('previous')
+    const first = app.place().threadKey
+
+    press('l')
+    press('j')
+    await app.passTime(10)
+
+    expect(app.place().threadKey).not.toBe(first)
+    expect(document.activeElement).toBe(pane)
+  })
+
+  it('leaves Esc to a text field in the content', async () => {
+    const { field } = await inboxWithPane()
+    field.focus()
+    press('Escape')
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('leaves Esc to an open menu', async () => {
+    const { pane } = await inboxWithPane()
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    document.body.append(menu)
+    onTestFinished(() => menu.remove())
+
+    pane.focus()
+    press('Escape')
+    expect(document.activeElement).toBe(pane)
+  })
+})

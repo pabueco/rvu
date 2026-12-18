@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { EDITOR_SHORTCUTS, SHORTCUTS, type ShortcutKeys as Keys } from '~/lib/shortcuts'
+import { EDITOR_SHORTCUTS, SHORTCUTS, type ShortcutKeys as Keys, type SideKey } from '~/lib/shortcuts'
 
 const open = defineModel<boolean>('open', { required: true })
 
 const groups = computed(() => {
-  const byGroup = new Map<string, { label: string; keys: Keys; arrowKey?: Keys }[]>()
-  for (const { group, label, keys, arrowKey } of SHORTCUTS) {
-    const row = { label, keys: keys as Keys, arrowKey }
+  const byGroup = new Map<string, { label: string; keys: Keys; alsoKeys?: SideKey[] }[]>()
+  for (const { group, label, keys, sideKeys } of SHORTCUTS) {
+    const row = { label, keys: keys as Keys, alsoKeys: sideKeys?.keys }
     const rows = byGroup.get(group)
     if (rows) rows.push(row)
     else byGroup.set(group, [row])
@@ -20,7 +20,7 @@ const groups = computed(() => {
   <UModal
     v-model:open="open"
     title="Keyboard shortcuts"
-    description="For keys with “then”, press them one after the other. Single keys are off while you’re typing, and in a terminal every key goes to the program. In a thread or diff you’ve clicked into, the arrow keys scroll it."
+    description="For keys with “then”, press them one after the other. Single keys are off while you’re typing, and in a terminal every key goes to the program. The arrow keys act on the side you’re on: → goes into a thread, diff or document, where they scroll it, and ← comes back to the list."
     :ui="{ content: 'sm:max-w-3xl' }"
   >
     <template #body>
@@ -37,7 +37,7 @@ const groups = computed(() => {
             <span>{{ row.label }}</span>
             <span class="shrink-0 inline-flex items-center gap-1 text-xs text-dimmed">
               <ShortcutKeys :keys="row.keys" />
-              <template v-if="row.arrowKey"> or <ShortcutKeys :keys="row.arrowKey" /> </template>
+              <template v-for="also in row.alsoKeys" :key="also"> or <ShortcutKeys :keys="also" /> </template>
             </span>
           </div>
         </section>
