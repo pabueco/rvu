@@ -42,6 +42,8 @@ const props = defineProps<{
   commenting?: boolean
   /** One column whatever the layout setting, for a few lines in a card, where a split would only repeat them. */
   unified?: boolean
+  /** A line to show, unfolding the unchanged lines around it if it's among them. Needs `loadContents` for those. */
+  reveal?: { side: DiffSide; line: number } | null
 }>()
 const emit = defineEmits<{
   comment: [range: LineRange]
@@ -49,6 +51,8 @@ const emit = defineEmits<{
   annotationsRendered: [targets: Map<string, HTMLElement>]
   /** The whole file is drawn, with its first changed row, to bring into view. */
   wholeFileShown: [firstChange: HTMLElement]
+  /** The line `reveal` asked for is drawn, to bring into view. */
+  revealed: [line: HTMLElement]
 }>()
 defineSlots<{
   /** Above the code. */
@@ -216,9 +220,34 @@ function putHeldLineBack() {
   if (!fileDiff.value?.isPartial) held = null
 }
 
+/** The line asked for, until a render has drawn it. */
+let revealing: { side: DiffSide; line: number } | null = null
+
+/**
+ * Unfolds the gap holding the line asked for. Pierre unfolds nothing in a diff whose files
+ * aren't loaded yet, so a partial diff waits for them: loading them asks again.
+ */
+function revealTarget() {
+  const target = props.reveal
+  revealing = target ?? null
+  if (!target || !instance || (fileDiff.value?.isPartial && props.loadContents)) return
+
+  instance.revealLine(target.line, pierreSide(target.side))
+  emitRevealed()
+}
+
+function emitRevealed() {
+  const root = drawnDiff()
+  const row = revealing && root && findLine(root, revealing)
+  if (!row) return
+  revealing = null
+  emit('revealed', row)
+}
+
 function afterRender() {
   readTargets()
   putHeldLineBack()
+  emitRevealed()
   if (!revealFirstChange || fileDiff.value?.isPartial) return
   revealFirstChange = false
   // Pierre marks each row with what changed on it.
@@ -292,6 +321,7 @@ function clearTintOnPlus(event: PointerEvent) {
 onMounted(() => {
   instance = new FileDiff(options.value)
   render()
+  revealTarget()
 })
 
 watch(options, next => {
@@ -299,10 +329,11 @@ watch(options, next => {
   rerender()
 })
 watch(fileDiff, render)
+watch(() => props.reveal, revealTarget, { flush: 'post' })
 watch(
-  [fileDiff, () => props.wholeFile],
+  [fileDiff, () => props.wholeFile, () => props.reveal],
   async ([diff]) => {
-    if (!diff || !props.loadContents || !(shouldLoadUpFront(diff) || props.wholeFile)) return
+    if (!diff || !props.loadContents || !(shouldLoadUpFront(diff) || props.wholeFile || props.reveal)) return
     let contents: Contents
     try {
       contents = await props.loadContents()
@@ -315,6 +346,7 @@ watch(
     if (fileDiff.value !== diff || !diff.isPartial) return
     hydratePartialDiff('merge', diff, loadedFiles(diff, contents))
     rerender({ rehighlight: true })
+    revealTarget()
   },
   { immediate: true },
 )

@@ -9,6 +9,7 @@ const commands = useStackCommands()
 // On every tab, so arriving counts as looking at the stack (spec §7).
 usePrSummary()
 const tabCounts = usePrTabCounts()
+const search = useSearch()
 
 // The highlight is shared with the list, and leaving the page mustn't carry it to the next stack.
 onUnmounted(() => {
@@ -58,6 +59,18 @@ const tabs = computed(() => [
     shortcut: 'goFiles' as const,
     count: tabCounts.files.value,
   },
+  // Only while there's a search, which its × ends.
+  ...(search.active.value
+    ? [
+        {
+          value: 'search',
+          label: 'Search',
+          tooltip: undefined,
+          shortcut: 'goSearch' as const,
+          count: String(search.matchCount.value ?? ''),
+        },
+      ]
+    : []),
 ])
 
 function showTab(value: string | number) {
@@ -99,6 +112,7 @@ function showTab(value: string | number) {
           </template>
           <template #trailing="{ item }">
             <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
+            <SearchCloseButton v-if="item.value === 'search'" />
           </template>
         </UTabs>
 
@@ -106,9 +120,10 @@ function showTab(value: string | number) {
              every tab and a button tall, so switching tabs doesn't move the page. -->
         <div class="ms-auto box-content flex h-8 shrink-0 items-center gap-1.5 pb-1.5">
           <StacksSelectButton v-if="stackTab === 'prs'" />
+          <!-- The search's results are about the stack as it is, which "since" doesn't narrow. -->
           <template v-else>
-            <DetailSincePill />
-            <DetailStartingPointMenu />
+            <DetailSincePill v-if="stackTab !== 'search'" />
+            <DetailStartingPointMenu :disabled="stackTab === 'search'" />
           </template>
         </div>
       </div>

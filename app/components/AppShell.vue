@@ -43,10 +43,10 @@ const lanesBasis = 'flex-[1_1_800px]'
 const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
 const list = computed(() => {
   if (selection.value.kind === 'folder') return folderById(selection.value.id).list
-  // Before the PR's tab, which stays as it was on the PR the page was opened from.
-  if (selection.value.kind === 'stack') return stackTab.value === 'files' ? 'files' : 'threads'
-  if (prTab.value === 'agent') return 'agent'
-  return prTab.value === 'files' ? 'files' : 'threads'
+  // A stack page goes by its own tab: the PR's stays as it was on the PR the page was opened from.
+  const tab = selection.value.kind === 'stack' ? stackTab.value : prTab.value
+  if (tab === 'search' || tab === 'files' || tab === 'agent') return tab
+  return 'threads'
 })
 </script>
 
@@ -98,11 +98,13 @@ const list = computed(() => {
             <DocumentsList v-else-if="list === 'documents'" />
             <FilesFileList v-else-if="list === 'files'" />
             <AgentListPane v-else-if="list === 'agent'" />
+            <SearchList v-else-if="list === 'search'" />
             <ThreadsThreadList v-else />
           </UDashboardPanel>
           <UDashboardPanel id="detail" :ui="{ root: [root, detailBasis] }">
             <ActionsRunDetail v-if="list === 'runs'" />
             <FilesFileDiff v-else-if="list === 'files'" />
+            <SearchDetail v-else-if="list === 'search'" />
             <template v-else-if="list === 'documents'">
               <!-- One per document, so each opens at its top. -->
               <DocumentsReader

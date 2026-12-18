@@ -27,7 +27,8 @@ const group = ref<SearchGroup>('conversation')
 const folded = shallowRef<ReadonlySet<string>>(new Set())
 const picked = shallowRef<SearchPick | null>(null)
 /** Goes up when the field should take focus. */
-const focusRequests = ref(0)
+/** Set by starting, until the field has taken the focus. The list may mount after it's set. */
+const focusPending = ref(false)
 /** A new search opens on a group with matches, once the files are read. */
 const fallbackPending = ref(false)
 let lastIndex = 0
@@ -101,6 +102,12 @@ const results = computed(() => {
 
 const rows = computed<SearchRow[]>(() => (results.value ? searchRows(results.value, group.value, folded.value) : []))
 
+/** All of its matches, as the tab counts them. None below two characters, where there's no search yet. */
+const matchCount = computed(() => {
+  const found = results.value
+  return found ? found.fileMatches + found.threadMatches + found.itemMatches : null
+})
+
 /** Reads the shown files' new versions, once per version. Removed files have none. */
 async function readTexts() {
   const run = ++readRuns
@@ -163,7 +170,7 @@ function start() {
 
   if (selection.value.kind === 'stack') stackTab.value = 'search'
   else prTab.value = 'search'
-  focusRequests.value++
+  focusPending.value = true
 }
 
 /** The first group with matches, in the switch's order. */
@@ -274,6 +281,7 @@ export function useSearch() {
     setSettings,
     results,
     rows,
+    matchCount,
     toggleFold,
     readingFiles,
     picked,
@@ -281,6 +289,6 @@ export function useSearch() {
     step,
     start,
     clear,
-    focusRequests,
+    focusPending,
   }
 }

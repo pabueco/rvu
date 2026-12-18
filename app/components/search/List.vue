@@ -7,10 +7,16 @@ const search = useSearch()
 const { term, group, groups, settings, setSettings, results, rows, readingFiles, picked } = search
 
 const field = useTemplateRef<{ inputRef: HTMLInputElement | null }>('field')
-watch(search.focusRequests, () => {
-  field.value?.inputRef?.focus()
-  field.value?.inputRef?.select()
-})
+/** Starting a search can come before the list is there, so the field looks on mounting too. */
+function takeFocus() {
+  const input = field.value?.inputRef
+  if (!search.focusPending.value || !input) return
+  input.focus()
+  input.select()
+  search.focusPending.value = false
+}
+onMounted(takeFocus)
+watch(search.focusPending, takeFocus, { flush: 'post' })
 
 const GROUP_LABELS: Record<SearchGroup, string> = { files: 'Files', conversation: 'Conversation', agent: 'Agent' }
 const groupItems = computed<Segment<SearchGroup>[]>(() =>

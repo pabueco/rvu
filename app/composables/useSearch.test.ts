@@ -112,6 +112,21 @@ describe('useSearch', () => {
     expect(search.term.value).toBe('')
   })
 
+  it('starts on the selected text, and asks for the field to take the focus', () => {
+    const { search } = start()
+    const text = document.createElement('p')
+    text.textContent = 'retry the export'
+    document.body.append(text)
+    document.getSelection()!.selectAllChildren(text)
+
+    search.start()
+
+    expect(search.term.value).toBe('retry the export')
+    expect(workspace.prTab.value).toBe('search')
+    expect(search.focusPending.value).toBe(true)
+    text.remove()
+  })
+
   it("leaves the search tab when there's no search", async () => {
     start()
 
