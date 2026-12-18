@@ -39,14 +39,13 @@ const marks = shallowRef<TermMarks | null>(null)
  * What's searched for and painted: the bar's query over the whole page while it's open, else the
  * marks. Only the bar's own search has a current match and scrolls to it.
  */
-const active = computed<(TermMarks & { own: boolean }) | null>(() => {
+const active = computed<TermMarks | null>(() => {
   if (open.value) {
     const term = query.value.trim()
-    return term ? { term, options: FIND_OPTIONS, root: document.body, own: true } : null
+    return term ? { term, options: FIND_OPTIONS, root: document.body } : null
   }
 
-  const shown = marks.value
-  return shown?.term.trim() ? { ...shown, own: false } : null
+  return marks.value?.term.trim() ? marks.value : null
 })
 
 /** The elements holding a match, marked so WebKit paints each highlight where its match is. */
@@ -95,7 +94,7 @@ function search() {
   if (!current) return
 
   const found = findRanges(current.root, current.term, current.options)
-  if (!current.own) {
+  if (!open.value) {
     show(found, -1)
     watchPage()
     return
@@ -120,7 +119,7 @@ function refresh() {
   const found = findRanges(current.root, current.term, current.options)
   const previous = currentRange.value ? { range: currentRange.value, index: currentIndex.value } : null
 
-  show(found, current.own ? followingIndex(found, previous) : -1)
+  show(found, open.value ? followingIndex(found, previous) : -1)
   watchPage()
 }
 

@@ -44,6 +44,12 @@ export function placeOf(
   return { subject: 'lines', side: 'new', startSide: 'new', ...span }
 }
 
+/** A line on one side of a diff. */
+export interface SideLine {
+  side: DiffSide
+  line: number
+}
+
 /** Lines on one side of a diff. */
 export interface SideLines extends LineSpan {
   side: DiffSide

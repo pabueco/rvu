@@ -4,7 +4,7 @@ import type { Segment } from '~/components/SegmentedControl.vue'
 
 /** The search's list pane: the field with its options, the group and scope switches, and the results of one group. */
 const search = useSearch()
-const { term, group, groups, settings, setSettings, results, rows, readingFiles, picked } = search
+const { term, group, groups, groupCounts, settings, setSettings, results, rows, readingFiles, picked } = search
 
 const field = useTemplateRef<{ inputRef: HTMLInputElement | null }>('field')
 /** Starting a search can come before the list is there, so the field looks on mounting too. */
@@ -23,13 +23,6 @@ const groupItems = computed<Segment<SearchGroup>[]>(() =>
   groups.value.map(value => ({ value, label: GROUP_LABELS[value] })),
 )
 
-/** Each group's matches. The files' only once they're read, as a count that's still growing would mislead. */
-const counts = computed<Record<SearchGroup, number | null>>(() => ({
-  files: readingFiles.value ? null : (results.value?.fileMatches ?? null),
-  conversation: results.value?.threadMatches ?? null,
-  agent: results.value?.itemMatches ?? null,
-}))
-
 const SCOPES: Segment<FileScope>[] = [
   { value: 'whole', label: 'Whole files', tooltip: 'Each changed file in full, and the lines the PR removed' },
   { value: 'changed', label: 'Changed lines', tooltip: 'Only the lines the PR added or removed' },
@@ -43,8 +36,9 @@ const toggles = computed(
     ] as const,
 )
 
-const NO_MATCHES: Record<SearchGroup, string> = {
-  files: '',
+const NO_MATCHES = {
+  whole: 'No matches in whole files',
+  changed: 'No matches in changed lines',
   conversation: 'No matches in the conversation',
   agent: 'No matches in agent items',
 }
@@ -54,8 +48,7 @@ const emptyText = computed(() => {
   if (!results.value) return null
   if (group.value === 'files' && readingFiles.value) return 'Reading files…'
   if (rows.value.length > 0) return null
-  if (group.value !== 'files') return NO_MATCHES[group.value]
-  return settings.value.scope === 'whole' ? 'No matches in whole files' : 'No matches in changed lines'
+  return NO_MATCHES[group.value === 'files' ? settings.value.scope : group.value]
 })
 
 const pickedKey = computed(() => (picked.value ? pickKey(picked.value) : null))
@@ -123,7 +116,7 @@ watch(pickedKey, () => {
 
       <SegmentedControl v-model="group" :items="groupItems" size="xs" full>
         <template #trailing="{ item }">
-          <span v-if="counts[item.value] !== null" class="text-dimmed">{{ counts[item.value] }}</span>
+          <span v-if="groupCounts[item.value] !== null" class="text-dimmed">{{ groupCounts[item.value] }}</span>
         </template>
       </SegmentedControl>
 

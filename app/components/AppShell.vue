@@ -7,7 +7,7 @@ useDisplaySize()
 // Changes are sent from everywhere, and a failure needs a toast wherever the person is by then.
 useChangeToasts()
 
-const { selection, currentPr, selectedStack, prTab, stackTab, reload, goBack, goForward } = useWorkspace()
+const { selection, currentPr, selectedStack, pageTab, reload, goBack, goForward } = useWorkspace()
 const { sidebarHidden, setSidebarHidden } = usePreferences()
 // Up here rather than in the sidebar, so they work while it's hidden.
 const { settingsOpen, helpOpen, shortcutsOpen, addRepoOpen } = useAppDialogs()
@@ -43,8 +43,7 @@ const lanesBasis = 'flex-[1_1_800px]'
 const headerSpansLanes = computed(() => selection.value.kind === 'pr' && currentPr.value !== null)
 const list = computed(() => {
   if (selection.value.kind === 'folder') return folderById(selection.value.id).list
-  // A stack page goes by its own tab: the PR's stays as it was on the PR the page was opened from.
-  const tab = selection.value.kind === 'stack' ? stackTab.value : prTab.value
+  const tab = pageTab.value
   if (tab === 'search' || tab === 'files' || tab === 'agent') return tab
   return 'threads'
 })

@@ -280,6 +280,7 @@ function stackVersions(): Versions {
   return { repo: subject.stack.repo, from: diff.base, to: diff.head }
 }
 
+/** The repo and the two commits the shown files are compared at. */
 async function versionsOnScreen(): Promise<Versions> {
   if (stackSubject.value) return stackVersions()
 
@@ -297,12 +298,6 @@ async function loadContents(file: FileChange): Promise<{ old: string; new: strin
   if (old === null) throw new Error(`${oldPath} isn’t at ${from.slice(0, 7)}.`)
   if (next === null) throw new Error(`${file.path} isn’t at ${to.slice(0, 7)}.`)
   return { old, new: next }
-}
-
-/** The repo and commit the shown files are at, which the files' new versions are read at. */
-async function shownVersion(): Promise<{ repo: string; head: string }> {
-  const { repo, to } = await versionsOnScreen()
-  return { repo, head: to }
 }
 
 /** Opens the PR's Files tab at `path`, with the files unchanged since the starting point opened if it's among them. */
@@ -373,7 +368,7 @@ export function useFiles() {
     sourceFiles,
     shownFiles,
     shownList,
-    shownVersion,
+    versionsOnScreen,
     filesLoading,
     localVersion,
     differing,

@@ -14,13 +14,21 @@ const stored = vi.hoisted(() => ({ items: [] as Item[], head: 'h1' }))
 const fileTexts = vi.hoisted(() => vi.fn<(head: string, paths: string[]) => Promise<Map<string, string | null>>>())
 
 const { workspace, files, searchSettings } = await vi.hoisted(async () => {
-  const { ref } = await import('vue')
+  const { computed, ref } = await import('vue')
+  const selection = ref<{ kind: 'pr' | 'stack'; prKey: string }>({ kind: 'pr', prKey: 'o/r#1' })
+  const prTab = ref('conversation')
+  const stackTab = ref('prs')
   return {
     searchSettings: ref<SearchSettings>({ scope: 'whole', wholeWord: false, matchCase: false }),
     workspace: {
-      selection: ref<{ kind: 'pr' | 'stack'; prKey: string }>({ kind: 'pr', prKey: 'o/r#1' }),
-      prTab: ref('conversation'),
-      stackTab: ref('prs'),
+      selection,
+      prTab,
+      stackTab,
+      pageTab: computed(() => (selection.value.kind === 'stack' ? stackTab.value : prTab.value)),
+      showPageTab: (tab: string) => {
+        if (selection.value.kind === 'stack') stackTab.value = tab
+        else prTab.value = tab
+      },
       currentSubject: ref<unknown>(null),
       subjectThreads: ref<ThreadView[]>([]),
       selectedThreadKey: ref<string | null>(null),
@@ -29,7 +37,7 @@ const { workspace, files, searchSettings } = await vi.hoisted(async () => {
     files: {
       shownList: ref<FileChange[]>([]),
       filesLoading: ref(false),
-      shownVersion: async () => ({ repo: 'o/r', head: stored.head }),
+      versionsOnScreen: async () => ({ repo: 'o/r', from: 'base', to: stored.head }),
       select: vi.fn(),
     },
   }
@@ -201,7 +209,7 @@ describe('useSearch', () => {
     await settle()
     expect(search.readingFiles.value).toBe(false)
     expect(search.group.value).toBe('files')
-    expect(search.matchCount.value).toBe(1)
+    expect(search.tab.value?.count).toBe('1')
   })
 
   it('counts only the conversation while the files are read', async () => {
@@ -215,11 +223,11 @@ describe('useSearch', () => {
     search.term.value = 'retry'
     await settle()
     expect(search.readingFiles.value).toBe(true)
-    expect(search.matchCount.value).toBe(1)
+    expect(search.tab.value?.count).toBe('1')
 
     read.resolve(new Map([['a.ts', 'retry once']]))
     await settle()
-    expect(search.matchCount.value).toBe(2)
+    expect(search.tab.value?.count).toBe('2')
   })
 
   it('falls back once the files are read', async () => {

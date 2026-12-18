@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { filePatch, isGenerated, type FileChange } from '@core/domain/prFiles'
-import type { DiffSide } from '@core/domain/types'
+import type { SideLine } from '@core/domain/codeLocation'
 import { plural } from '@core/domain/words'
 import { itemsSince, type DiffItem } from '@core/views/diffItems'
 import type { AgentPanel } from '~/composables/useAgentQuestions'
@@ -13,7 +13,7 @@ const props = defineProps<{
   /** The PR's whole change, whatever starting point is set, as a search's results are from it. */
   wholeChange?: boolean
   /** A line to bring into view and tint. */
-  target?: { side: DiffSide; line: number } | null
+  reveal?: SideLine | null
 }>()
 
 const files = useFiles()
@@ -86,7 +86,7 @@ const differenceNote = computed(() => {
 const shownGenerated = ref(new Set<string>())
 /** Not while a line of it is asked for. */
 const folded = computed(
-  () => !props.target && isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path),
+  () => !props.reveal && isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path),
 )
 
 const hiddenComments = computed(() => files.hiddenThreadCount(file.value.path))
@@ -339,7 +339,7 @@ async function toggleSeen() {
           :whole-file="whole"
           :new-side-only="newSideOnly"
           :scroller="scroller"
-          :target="target"
+          :reveal="reveal"
         />
       </div>
 

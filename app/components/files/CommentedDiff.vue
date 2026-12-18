@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { awaitsYou } from '@core/agents/reports'
 import type { FileChange } from '@core/domain/prFiles'
-import type { CommentPlace, DiffSide, PullRequest } from '@core/domain/types'
-import type { SideLines } from '@core/domain/codeLocation'
+import type { CommentPlace, PullRequest } from '@core/domain/types'
+import type { SideLine, SideLines } from '@core/domain/codeLocation'
 import { isCollapsed, settledOf } from '@core/views/commentCollapse'
 import { commentItems, drawnComments, type CommentItem } from '@core/views/diffComments'
 import type { DiffItem } from '@core/views/diffItems'
@@ -27,7 +27,7 @@ const props = defineProps<{
   /** What scrolls the diff, to bring lines into view. */
   scroller: HTMLElement | null
   /** A line to bring into view and tint, such as a search result's. */
-  target?: { side: DiffSide; line: number } | null
+  reveal?: SideLine | null
 }>()
 
 const files = useFiles()
@@ -149,8 +149,8 @@ const writing = ref<string | null>(null)
 const picked = ref<string | null>(null)
 const highlight = computed<SideLines | null>(() => {
   const key = hovered.value ?? focused.value ?? picked.value
-  const target = props.target && { side: props.target.side, start: props.target.line, end: props.target.line }
-  return (key && itemOf.value.get(key)?.lines) || target || null
+  const revealed = props.reveal && { side: props.reveal.side, start: props.reveal.line, end: props.reveal.line }
+  return (key && itemOf.value.get(key)?.lines) || revealed || null
 })
 
 /** Sets or clears `current`'s card, leaving another card's alone. */
@@ -251,7 +251,7 @@ defineExpose({ startComment })
       :annotations="annotations"
       :marks="marks"
       :highlight="highlight"
-      :reveal="target"
+      :reveal="reveal"
       :commenting="commenting"
       @comment="onComment"
       @annotations-rendered="onRendered"

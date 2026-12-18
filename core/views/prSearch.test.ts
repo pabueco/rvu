@@ -106,7 +106,12 @@ describe('searchPr', () => {
     const results = searchPr(input({ threads }))!
 
     expect(results.threads).toHaveLength(1)
-    expect(results.threads[0]).toMatchObject({ place: 'Description', count: 2, messageId: 'description' })
+    expect(results.threads[0]).toMatchObject({
+      kind: 'description',
+      place: 'Description',
+      count: 2,
+      messageId: 'description',
+    })
     expect(results.threadMatches).toBe(2)
   })
 

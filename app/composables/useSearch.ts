@@ -1,4 +1,4 @@
-import { computed, effectScope, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, effectScope, ref, shallowRef, watch } from 'vue'
 import { reporterName } from '@core/agents/reports'
 import { stepItem } from '@core/views/navigation'
 import {
@@ -32,13 +32,11 @@ const focusPending = ref(false)
 const fallbackPending = ref(false)
 let lastIndex = 0
 
-/** The texts read for the shown files, by the version they were read at. */
-const read = shallowRef<{ version: string; texts: Map<string, string | null> } | null>(null)
-/** The version the shown files are at, once known: `repo@head`. Texts read at any other aren't theirs. */
-const shownVersionKey = ref<string | null>(null)
+/** The shown files' new versions, by path, once read. History caches them, so reading again is cheap. */
+const texts = shallowRef<Map<string, string | null> | null>(null)
 let readRuns = 0
 
-const settings = computed<SearchSettings>(() => searchOptionsPreference.ref.value)
+const settings = searchOptionsPreference.ref
 
 async function setSettings(next: Partial<SearchSettings>) {
   await searchOptionsPreference.set({ ...settings.value, ...next })
@@ -46,15 +44,7 @@ async function setSettings(next: Partial<SearchSettings>) {
 
 const active = computed(() => pageKey.value !== null && pageKey.value === useWorkspace().currentSubject.value?.key)
 
-/** Which tab is on screen, on a PR or a stack page. Null elsewhere. */
-function tabOnScreen(): string | null {
-  const { selection, prTab, stackTab } = useWorkspace()
-  if (selection.value.kind === 'pr') return prTab.value
-  if (selection.value.kind === 'stack') return stackTab.value
-  return null
-}
-
-const shown = computed(() => active.value && tabOnScreen() === 'search')
+const shown = computed(() => active.value && useWorkspace().pageTab.value === 'search')
 
 /** The page's PRs: one on a PR page, every member on a stack page. */
 const pagePrs = computed(() => {
@@ -79,70 +69,71 @@ const groups = computed<SearchGroup[]>(() =>
 
 const readsTexts = computed(() => active.value && settings.value.scope === 'whole')
 
-const shownTexts = computed(() =>
-  read.value && read.value.version === shownVersionKey.value ? read.value.texts : null,
-)
-
 /** The files' list is still loading, or, for whole files, their texts are being read. */
 const readingFiles = computed(
-  () => active.value && (useFiles().filesLoading.value || (readsTexts.value && shownTexts.value === null)),
+  () => active.value && (useFiles().filesLoading.value || (readsTexts.value && texts.value === null)),
 )
 
 const results = computed(() => {
   if (!active.value) return null
 
-  const texts = shownTexts.value
+  const read = texts.value
   return searchPr({
     term: term.value,
     options: settings.value,
     scope: settings.value.scope,
     threads: useWorkspace().subjectThreads.value,
     items: pageItems.value,
-    files: useFiles().shownList.value.map(file => ({ file, text: texts?.get(file.path) ?? null })),
+    files: useFiles().shownList.value.map(file => ({ file, text: read?.get(file.path) ?? null })),
   })
 })
 
 const rows = computed<SearchRow[]>(() => (results.value ? searchRows(results.value, group.value, folded.value) : []))
 
 /**
- * All of its matches, as the tab counts them. None below two characters, where there's no search
- * yet. The files' only once they're read, as a count that's still growing would mislead.
+ * Each group's matches. None below two characters, where there's no search yet. The files' only
+ * once they're read, as a count that's still growing would mislead.
  */
-const matchCount = computed(() => {
+const groupCounts = computed<Record<SearchGroup, number | null>>(() => {
   const found = results.value
-  if (!found) return null
-  return (readingFiles.value ? 0 : found.fileMatches) + found.threadMatches + found.itemMatches
+  return {
+    files: found && !readingFiles.value ? found.fileMatches : null,
+    conversation: found?.threadMatches ?? null,
+    agent: found?.itemMatches ?? null,
+  }
 })
 
-/** Reads the shown files' new versions, once per version. Removed files have none. */
+/** The Search tab, as both page headers list it, while there's a search. */
+const tab = computed(() => {
+  if (!active.value) return null
+  const counts = groupCounts.value
+  const total = results.value ? (counts.files ?? 0) + (counts.conversation ?? 0) + (counts.agent ?? 0) : null
+  return { value: 'search', label: 'Search', shortcut: 'goSearch' as const, count: String(total ?? '') }
+})
+
+/**
+ * Reads the shown files' new versions. Removed files have none. Only the latest run's answer
+ * counts, so texts of a page or head left meanwhile never show.
+ */
 async function readTexts() {
   const run = ++readRuns
-  shownVersionKey.value = null
+  texts.value = null
   const files = useFiles()
   if (!readsTexts.value || files.filesLoading.value) return
 
   const paths = files.shownList.value.filter(file => file.status !== 'removed').map(file => file.path)
   try {
-    const { repo, head } = await files.shownVersion()
-    if (run !== readRuns) return
-    const version = `${repo}@${head}`
-    shownVersionKey.value = version
-    if (read.value?.version === version && paths.every(path => read.value!.texts.has(path))) return
-
-    const texts = await historyOf(repo).fileTexts(head, paths)
-    if (run === readRuns) read.value = { version, texts }
+    const { repo, to } = await files.versionsOnScreen()
+    const read = await historyOf(repo).fileTexts(to, paths)
+    if (run === readRuns) texts.value = read
   } catch {
     // No checkout, or git can't read the version: whole files falls back to the changed lines.
-    if (run !== readRuns) return
-    shownVersionKey.value = 'unreadable'
-    read.value = { version: 'unreadable', texts: new Map() }
+    if (run === readRuns) texts.value = new Map()
   }
 }
 
 function clear() {
   pageKey.value = null
-  // The texts stay in history's cache, so a new search reads them again from there.
-  read.value = null
   term.value = ''
   group.value = 'conversation'
   folded.value = new Set()
@@ -152,15 +143,15 @@ function clear() {
 
 /** The group of the tab a search starts from. */
 function groupFromTab(): SearchGroup {
-  const tab = tabOnScreen()
-  if (tab === 'files') return 'files'
-  if (tab === 'agent') return 'agent'
+  const pageTab = useWorkspace().pageTab.value
+  if (pageTab === 'files') return 'files'
+  if (pageTab === 'agent') return 'agent'
   return 'conversation'
 }
 
 /** ⌘⇧F: starts or keeps the page's search, on the selected text when there's some, and shows it. */
 function start() {
-  const { currentSubject, selection, prTab, stackTab } = useWorkspace()
+  const { currentSubject, showPageTab } = useWorkspace()
   const subject = currentSubject.value
   if (!subject) return
 
@@ -174,24 +165,18 @@ function start() {
   const selected = selectionToFind(document.getSelection(), openShadowRoots(document.body))
   if (selected) term.value = selected.text
 
-  if (selection.value.kind === 'stack') stackTab.value = 'search'
-  else prTab.value = 'search'
+  showPageTab('search')
   focusPending.value = true
 }
 
 /** The first group with matches, in the switch's order. */
 function fallBack() {
-  const found = results.value
-  if (!found) return
+  if (!results.value) return
   fallbackPending.value = false
 
-  const counts: Record<SearchGroup, number> = {
-    files: found.fileMatches,
-    conversation: found.threadMatches,
-    agent: found.itemMatches,
-  }
-  if (counts[group.value] > 0) return
-  group.value = groups.value.find(candidate => counts[candidate] > 0) ?? group.value
+  const hasMatches = (candidate: SearchGroup) => (groupCounts.value[candidate] ?? 0) > 0
+  if (hasMatches(group.value)) return
+  group.value = groups.value.find(hasMatches) ?? group.value
 }
 
 function toggleFold(path: string) {
@@ -203,27 +188,17 @@ function toggleFold(path: string) {
 function pick(next: SearchPick) {
   const { selection, selectedThreadKey, subjectThreads, stepToThread } = useWorkspace()
   picked.value = next
-  // On a stack page the open thread names the PR on screen, which a file or an item isn't on.
-  const leaveThread = () => {
-    if (selection.value.kind === 'stack') selectedThreadKey.value = null
-  }
 
-  if (next.kind === 'file') {
-    useFiles().select(next.path)
-    leaveThread()
-    return
-  }
-  if (next.kind === 'item') {
-    selectOnAgentTab(next.prKey, { kind: 'item', key: next.key })
-    leaveThread()
-    return
-  }
-
-  // After the thread view is mounted, so it sees where to open.
-  void nextTick(() => {
+  if (next.kind === 'thread') {
     const view = subjectThreads.value.find(candidate => candidate.thread.key === next.threadKey)
     if (view) stepToThread(view, next.messageId)
-  })
+    return
+  }
+
+  if (next.kind === 'file') useFiles().select(next.path)
+  else selectOnAgentTab(next.prKey, { kind: 'item', key: next.key })
+  // On a stack page the open thread names the PR on screen, which a file or an item isn't on.
+  if (selection.value.kind === 'stack') selectedThreadKey.value = null
 }
 
 function step(direction: 1 | -1) {
@@ -287,9 +262,10 @@ export function useSearch() {
     setSettings,
     results,
     rows,
-    matchCount,
     toggleFold,
     readingFiles,
+    groupCounts,
+    tab,
     picked,
     pick,
     step,

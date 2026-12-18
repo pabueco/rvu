@@ -27,17 +27,7 @@ const tabs = computed(() => [
     shortcut: 'goAgent' as const,
     count: counts.agent.value,
   },
-  // Only while there's a search, which its × ends.
-  ...(search.active.value
-    ? [
-        {
-          value: 'search',
-          label: 'Search',
-          shortcut: 'goSearch' as const,
-          count: String(search.matchCount.value ?? ''),
-        },
-      ]
-    : []),
+  ...(search.tab.value ? [search.tab.value] : []),
 ])
 
 // Local and Difference have no pushes to compare, so there the pill has nothing to offer.

@@ -504,37 +504,18 @@ pub fn git_show_files(
     if !is_commit_id(commit) {
         return None;
     }
-    // A newline would split its request in two and shift every answer after it, so such a path isn't asked.
-    let askable = |path: &String| !path.contains('\n');
-    let asked: Vec<&String> = paths.iter().filter(|path| askable(path)).collect();
-    if asked.is_empty() {
-        return Some(vec![None; paths.len()]);
-    }
-
-    let input: String = asked
+    // NUL-separated (`-z`, git 2.38), so a newline in a path doesn't split its request in two.
+    let input: String = paths
         .iter()
-        .map(|path| format!("{commit}:{path}\n"))
+        .map(|path| format!("{commit}:{path}\0"))
         .collect();
     let mut cmd = git_command(checkout);
-    cmd.args(["cat-file", "--batch", "--buffer"]);
+    cmd.args(["cat-file", "--batch", "--buffer", "-z"]);
     let out = output_fed(cmd, Some(input.into_bytes()), GIT_DIFF_TIMEOUT)?;
     if !out.status.success() {
         return None;
     }
-
-    let mut answers = read_batch(&out.stdout, asked.len())?.into_iter();
-    Some(
-        paths
-            .iter()
-            .map(|path| {
-                if askable(path) {
-                    answers.next().flatten()
-                } else {
-                    None
-                }
-            })
-            .collect(),
-    )
+    read_batch(&out.stdout, paths.len())
 }
 
 /// Splits `cat-file --batch` output into one text per object asked for. Each answer is
@@ -552,6 +533,7 @@ fn read_batch(mut out: &[u8], count: usize) -> Option<Vec<Option<String>>> {
             texts.push(None);
             continue;
         };
+        // `<name> missing` has three fields too when the name has a space in it.
         if !is_commit_id(oid) {
             texts.push(None);
             continue;
@@ -1004,6 +986,7 @@ mod tests {
     fn shows_many_files_at_a_commit() {
         let checkout = repo("show-many");
         fs::write(Path::new(&checkout).join("bin.dat"), [0u8, 1, 2]).unwrap();
+        fs::write(Path::new(&checkout).join("new\nline.txt"), "split\n").unwrap();
         let git = |args: &[&str]| {
             let ok = Command::new("git")
                 .args(["-C", &checkout, "-c", "user.name=t", "-c", "user.email=t@t"])
@@ -1014,7 +997,7 @@ mod tests {
                 .success();
             assert!(ok, "git {args:?}");
         };
-        git(&["add", "bin.dat"]);
+        git(&["add", "bin.dat", "new\nline.txt"]);
         git(&["commit", "-q", "--amend", "--no-edit"]);
         let (main, tip) = (rev(&checkout, "main"), rev(&checkout, "feature"));
 
@@ -1035,11 +1018,11 @@ mod tests {
         assert!(git_show_files(&checkout, "main", &["a.txt".into()]).is_none());
         assert_eq!(git_show_files(&checkout, &tip, &[]), Some(vec![]));
 
-        // A newline would split the request in two and shift every answer after it.
-        let split = ["a\n.txt", "a.txt"].map(String::from);
+        // A newline in a path doesn't split its request in two.
+        let split = ["new\nline.txt", "a.txt"].map(String::from);
         assert_eq!(
             git_show_files(&checkout, &tip, &split),
-            Some(vec![None, Some("two\n".into())])
+            Some(vec![Some("split\n".into()), Some("two\n".into())])
         );
     }
 

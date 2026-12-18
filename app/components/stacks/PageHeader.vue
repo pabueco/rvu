@@ -59,18 +59,7 @@ const tabs = computed(() => [
     shortcut: 'goFiles' as const,
     count: tabCounts.files.value,
   },
-  // Only while there's a search, which its × ends.
-  ...(search.active.value
-    ? [
-        {
-          value: 'search',
-          label: 'Search',
-          tooltip: undefined,
-          shortcut: 'goSearch' as const,
-          count: String(search.matchCount.value ?? ''),
-        },
-      ]
-    : []),
+  ...(search.tab.value ? [{ ...search.tab.value, tooltip: undefined }] : []),
 ])
 
 function showTab(value: string | number) {

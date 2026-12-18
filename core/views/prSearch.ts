@@ -1,9 +1,10 @@
 import { isSettled, type Item, type ItemAnswer } from '@core/agents/reports'
+import type { SideLine } from '@core/domain/codeLocation'
 import { parseDiffHunk, type DiffLine } from '@core/domain/diffHunk'
 import type { FileChange, FileStatus } from '@core/domain/prFiles'
 import { fileOf } from '@core/domain/threadActivity'
 import type { ThreadView } from '@core/domain/threadView'
-import type { DiffSide, ThreadRecord } from '@core/domain/types'
+import type { ThreadRecord } from '@core/domain/types'
 import { matchLines, matchSpans, textMatcher, type LineMatch, type MatchOptions, type Span } from './textMatch'
 
 /** Whole files searches each changed file's new version and its removed lines, changed lines only the patch's changes. */
@@ -20,10 +21,8 @@ export interface SearchInput {
   files: { file: FileChange; text: string | null }[]
 }
 
-export interface LineHit {
-  /** 'old' only for a removed line. */
-  side: DiffSide
-  line: number
+/** A matching line. Its side is 'old' only for a removed line. */
+export interface LineHit extends SideLine {
   text: string
   change: 'added' | 'removed' | null
   spans: Span[]
@@ -50,6 +49,7 @@ export interface ThreadResult {
   threadKey: string
   prKey: string
   prNumber: number
+  kind: ThreadRecord['kind']
   /** "Description", "Main thread", "Review" or `deliver.ts:41`. */
   place: string
   /** Who wrote in the thread, oldest first, without repeats. */
@@ -94,7 +94,7 @@ export type SearchRow =
 
 /** What picking a result shows: a line of a file, a thread at a comment, or an agent item. */
 export type SearchPick =
-  | { kind: 'file'; path: string; side: DiffSide; line: number }
+  | ({ kind: 'file'; path: string } & SideLine)
   | { kind: 'thread'; threadKey: string; messageId: string }
   | { kind: 'item'; prKey: string; key: string }
 
@@ -173,15 +173,12 @@ function wholeHits(text: string, patch: DiffLine[], matcher: RegExp): LineHit[] 
   }))
   const removed = changedHits(patch, matcher).filter(hit => hit.side === 'old')
 
+  // A removed line goes just before the new line it's placed at. The sort is stable, so removed
+  // lines at one place keep their order in the patch.
   const positions = removedPositions(patch)
-  const sortKey = (hit: LineHit): [number, number] =>
-    hit.side === 'old' ? [positions.get(hit.line) ?? Infinity, 0] : [hit.line, 1]
+  const at = (hit: LineHit) => (hit.side === 'old' ? (positions.get(hit.line) ?? Infinity) - 0.5 : hit.line)
 
-  return [...removed, ...newHits].sort((a, b) => {
-    const [aAt, aRank] = sortKey(a)
-    const [bAt, bRank] = sortKey(b)
-    return aAt - bAt || aRank - bRank
-  })
+  return [...removed, ...newHits].sort((a, b) => at(a) - at(b))
 }
 
 function searchFile(
@@ -233,6 +230,7 @@ function searchThread(view: ThreadView, matcher: RegExp): ThreadResult | null {
     threadKey: view.thread.key,
     prKey: view.pr.key,
     prNumber: view.pr.number,
+    kind: view.thread.kind,
     place: placeOf(view.thread),
     people: [...new Set(logins)],
     resolved: view.thread.isResolved,

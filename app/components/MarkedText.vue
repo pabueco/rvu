@@ -5,20 +5,20 @@ import type { Span } from '@core/views/textMatch'
 const props = withDefaults(defineProps<{ text: string; spans: readonly Span[]; offset?: number }>(), { offset: 0 })
 
 const pieces = computed(() => {
-  const end = props.offset + props.text.length
+  const { text, offset } = props
+  // The spans moved into the text's own offsets, and cut to it.
   const marked = props.spans
-    .map(span => ({ start: Math.max(span.start, props.offset), end: Math.min(span.end, end) }))
+    .map(span => ({ start: Math.max(span.start - offset, 0), end: Math.min(span.end - offset, text.length) }))
     .filter(span => span.start < span.end)
 
   const result: { text: string; marked: boolean }[] = []
-  let at = props.offset
-  for (const span of marked) {
-    if (span.start > at)
-      result.push({ text: props.text.slice(at - props.offset, span.start - props.offset), marked: false })
-    result.push({ text: props.text.slice(span.start - props.offset, span.end - props.offset), marked: true })
-    at = span.end
+  let at = 0
+  for (const { start, end } of marked) {
+    if (start > at) result.push({ text: text.slice(at, start), marked: false })
+    result.push({ text: text.slice(start, end), marked: true })
+    at = end
   }
-  if (at < end) result.push({ text: props.text.slice(at - props.offset), marked: false })
+  if (at < text.length) result.push({ text: text.slice(at), marked: false })
   return result
 })
 </script>

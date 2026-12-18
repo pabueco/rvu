@@ -9,7 +9,7 @@ const { currentSubject } = useWorkspace()
 
 const icon = computed(() => {
   if (props.thread.resolved) return THREAD_OUTCOME_BADGES.resolved.icon
-  return props.thread.place === 'Description' ? 'i-lucide-file-text' : 'i-lucide-message-square'
+  return props.thread.kind === 'description' ? 'i-lucide-file-text' : 'i-lucide-message-square'
 })
 
 /** "#124 · deliver.ts:41 · sam, mara · resolved", the number only on a stack page, which shows several PRs. */
