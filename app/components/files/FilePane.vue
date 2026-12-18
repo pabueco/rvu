@@ -4,6 +4,7 @@ import { plural } from '@core/domain/words'
 import { itemsSince, type DiffItem } from '@core/views/diffItems'
 import type { AgentPanel } from '~/composables/useAgentQuestions'
 import { AGENT_ICON, STARTING_POINT_BADGES } from '~/lib/badges'
+import { lineInMiddle } from '~/lib/diffRows'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 const props = defineProps<{ file: FileChange }>()
@@ -115,6 +116,14 @@ watch(
   () => file.value.path,
   () => scroller.value?.scrollTo({ top: 0 }),
 )
+
+// "Open in editor" opens the file where the viewer is in it.
+const { fileLineInView } = useThreadAndFileOnScreen()
+const lineInView = () => (scroller.value ? lineInMiddle(scroller.value) : null)
+fileLineInView.value = lineInView
+onBeforeUnmount(() => {
+  if (fileLineInView.value === lineInView) fileLineInView.value = null
+})
 
 /** Why there are no lines to show, or null when there are. */
 const noLines = computed(() => {

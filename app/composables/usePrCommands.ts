@@ -131,11 +131,14 @@ export function usePrCommands() {
     if (view?.thread.kind === 'code') void copy(threadForAgent(view), 'thread for an agent', { showText: false })
   }
 
+  /** A file opens at the line in the middle of its diff, so the editor shows the same part of it. */
   async function openInEditor() {
     const pr = currentPr.value
     const target = editorTarget.value
+    // Read before waiting, as the viewer may move on meanwhile.
+    const line = (onScreen.file.value && onScreen.fileLineInView.value?.()) ?? target?.line
     const folder = pr && target ? await useWorktrees().folderOf(pr) : null
-    if (folder && target) await editor.open({ folder, file: target.path, line: target.line })
+    if (folder && target) await editor.open({ folder, file: target.path, line })
   }
 
   /** Looks again, as it may have just been checked out, and says so rather than open nothing. */
