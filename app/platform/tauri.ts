@@ -247,11 +247,6 @@ export function gitDiff(checkout: string, from: string, to: string, paths: strin
   return invoke<string | null>('git_diff', { checkout, from, to, paths })
 }
 
-/** A file's content at a commit, or null when it isn't there or `git` can't read it. */
-export function gitShowFile(checkout: string, commit: string, path: string): Promise<string | null> {
-  return invoke<string | null>('git_show_file', { checkout, commit, path })
-}
-
 /** Many files' contents at a commit, read by one `git` process: one entry per path, null
  *  when it isn't there or is binary. Null for the whole call when `git` fails. */
 export function gitShowFiles(checkout: string, commit: string, paths: string[]): Promise<(string | null)[] | null> {

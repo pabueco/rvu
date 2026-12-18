@@ -116,8 +116,6 @@ export const gitDiff: typeof real.gitDiff = async (_checkout, from, to) => {
   if (files === undefined || files === 'failing') return null
   return gitDiffOutput(files)
 }
-export const gitShowFile: typeof real.gitShowFile = async (_checkout, commit, path) =>
-  storyGit.files.get(`${commit}:${path}`) ?? null
 export const gitShowFiles: typeof real.gitShowFiles = async (_checkout, commit, paths) =>
   paths.map(path => storyGit.files.get(`${commit}:${path}`) ?? null)
 export const gitWorktrees: typeof real.gitWorktrees = async checkout => storyGit.worktrees.get(checkout) ?? null

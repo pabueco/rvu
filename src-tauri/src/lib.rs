@@ -92,17 +92,6 @@ async fn git_diff(
 }
 
 #[tauri::command]
-async fn git_show_file(
-    checkout: String,
-    commit: String,
-    path: String,
-) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || tools::git_show_file(&checkout, &commit, &path))
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 async fn git_show_files(
     checkout: String,
     commit: String,
@@ -653,7 +642,6 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_merge_base,
         git_rev_list,
         git_merge_file,
-        git_show_file,
         git_show_files,
         git_worktrees,
         git_worktree_status,
@@ -718,7 +706,6 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_merge_base,
         git_rev_list,
         git_merge_file,
-        git_show_file,
         git_show_files,
         git_worktrees,
         git_worktree_status,

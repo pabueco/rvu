@@ -15,7 +15,7 @@ import {
   gitMissingCommits,
   gitRemotes,
   gitRevList,
-  gitShowFile,
+  gitShowFiles,
 } from '~/platform/tauri'
 import { usePreferences } from '../usePreferences'
 
@@ -27,7 +27,7 @@ const mergeBases = new Map<string, Promise<string>>()
 const commitLists = new Map<string, Promise<string[]>>()
 const diffs = new Map<string, Promise<FileChange[]>>()
 // Only files that were read: git says nothing for a file that isn't there and for one it couldn't read alike.
-const fileTexts = new Map<string, string>()
+const texts = new Map<string, string>()
 
 const short = (commit: string) => commit.slice(0, 7)
 
@@ -49,7 +49,9 @@ async function fetchMissing(checkout: string, repo: string, commits: string[]): 
 }
 
 type CheckoutHistory = History & {
-  /** A file's text at a commit, which is fetched first. Null when it isn't there or git couldn't read it. */
+  /** Files' texts at a commit, which is fetched first, read together. Null when one isn't there, is binary or git couldn't read it. */
+  fileTexts(commit: string, paths: string[]): Promise<Map<string, string | null>>
+  /** One file's text, as `fileTexts` reads it. */
   fileText(commit: string, path: string): Promise<string | null>
   mergeFile(ours: string, base: string, theirs: string): Promise<{ text: string; conflicts: number } | null>
 }
@@ -100,16 +102,25 @@ export function historyOf(repo: string): CheckoutHistory {
       )
     },
 
-    async fileText(commit, path) {
+    async fileTexts(commit, paths) {
       const at = checkout()
-      const key = `${at}:${commit}:${path}`
-      const known = fileTexts.get(key)
-      if (known !== undefined) return known
+      const keyOf = (path: string) => `${at}:${commit}:${path}`
 
-      await history.ensure([commit])
-      const text = await gitShowFile(at, commit, path)
-      if (text !== null) fileTexts.set(key, text)
-      return text
+      const unread = [...new Set(paths)].filter(path => !texts.has(keyOf(path)))
+      if (unread.length > 0) {
+        await history.ensure([commit])
+        const read = (await gitShowFiles(at, commit, unread)) ?? []
+        unread.forEach((path, i) => {
+          const text = read[i]
+          if (text != null) texts.set(keyOf(path), text)
+        })
+      }
+
+      return new Map(paths.map(path => [path, texts.get(keyOf(path)) ?? null]))
+    },
+
+    async fileText(commit, path) {
+      return (await history.fileTexts(commit, [path])).get(path) ?? null
     },
 
     async mergeFile(ours, base, theirs) {
@@ -195,5 +206,5 @@ export async function codeAt(repo: string, code: Commits, lines: CodeLines): Pro
 
 /** Forgets every read, so a story never answers from an earlier story's. */
 export function clearHistory() {
-  for (const cache of [available, mergeBases, commitLists, diffs, fileTexts]) cache.clear()
+  for (const cache of [available, mergeBases, commitLists, diffs, texts]) cache.clear()
 }

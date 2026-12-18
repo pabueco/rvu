@@ -492,20 +492,8 @@ pub fn git_worktrees(checkout: &str) -> Option<String> {
     )
 }
 
-/// A file's content at a commit, as stored: `cat-file` applies no textconv or filters.
-/// None when the file isn't there, or `git` can't read it.
-pub fn git_show_file(checkout: &str, commit: &str, path: &str) -> Option<String> {
-    if !is_commit_id(commit) {
-        return None;
-    }
-    git_in(
-        checkout,
-        &["cat-file", "blob", &format!("{commit}:{path}")],
-        GIT_DIFF_TIMEOUT,
-    )
-}
-
-/// Many files' contents at a commit, read by one `git cat-file --batch`. One entry per
+/// Many files' contents at a commit, as stored (`cat-file` applies no textconv or filters),
+/// read by one `git cat-file --batch`. One entry per
 /// path, in order: None when the file isn't there or is binary (a NUL in its first
 /// 8,000 bytes, git's own rule). None for the whole call if `git` fails.
 pub fn git_show_files(
@@ -994,22 +982,6 @@ mod tests {
         let star = git_diff(&checkout, &main, &tip, &["*.txt".to_owned()]).unwrap();
         assert!(star.contains("\t*.txt\n") && !star.contains("\ta.txt\n"));
         assert!(git_diff(&checkout, "--output=x", &tip, &[]).is_none());
-    }
-
-    #[test]
-    fn shows_a_file_at_a_commit() {
-        let checkout = repo("show");
-        let (main, tip) = (rev(&checkout, "main"), rev(&checkout, "feature"));
-        assert_eq!(
-            git_show_file(&checkout, &main, "a.txt").as_deref(),
-            Some("one\n")
-        );
-        assert_eq!(
-            git_show_file(&checkout, &tip, "*.txt").as_deref(),
-            Some("star\n")
-        );
-        assert!(git_show_file(&checkout, &main, "*.txt").is_none());
-        assert!(git_show_file(&checkout, "main", "a.txt").is_none());
     }
 
     #[test]
