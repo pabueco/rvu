@@ -564,7 +564,7 @@ describe('commenting on documents', () => {
     onTestFinished(() => page.unmount())
     await app.passTime(10)
     expect(document.body.textContent).toContain('Comment')
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true }))
     await app.passTime(1000)
 
     expect(usePreferences().documentMarksHidden.value).toBe(true)
