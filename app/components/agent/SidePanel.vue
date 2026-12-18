@@ -129,7 +129,14 @@ function copyPath(path: string, span: LineSpan | null) {
         </AppTooltip>
       </div>
 
-      <AgentConversation v-if="pr && subject" :key="panelKey" :conversation="conversation" :subject="subject" :pr="pr">
+      <AgentConversation
+        v-if="pr && subject"
+        :key="panelKey"
+        :conversation="conversation"
+        :subject="subject"
+        :pr="pr"
+        autofocus
+      >
         <div v-if="lines" class="flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-code" class="size-4 shrink-0" />
           <span class="shrink-0">Lines</span>

@@ -8,6 +8,7 @@ import { isOutdated, type DiffThread } from '@core/views/diffComments'
 import { plural } from '@core/domain/words'
 import { openExternal } from '~/platform/tauri'
 import { ADDRESSED_BADGE, AGENT_ICON } from '~/lib/badges'
+import { keepMovedFocus } from '~/lib/keepMovedFocus'
 
 /** `hasDraft`: the user's reply is waiting in it, which its collapsed row says. */
 const props = defineProps<{ thread: DiffThread; collapsed: boolean; hasDraft: boolean }>()
@@ -118,7 +119,7 @@ const menu = computed(() => {
 
     <template #actions>
       <DetailThreadActions :view="thread.view" @error="actionError = $event" />
-      <UDropdownMenu :items="menu" :content="{ align: 'end' }">
+      <UDropdownMenu :items="menu" :content="{ align: 'end', onCloseAutoFocus: keepMovedFocus }">
         <UButton icon="i-lucide-ellipsis" variant="ghost" color="neutral" aria-label="More" />
       </UDropdownMenu>
     </template>

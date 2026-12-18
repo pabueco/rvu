@@ -4,9 +4,15 @@ import type { PullRequest } from '@core/domain/types'
 
 /**
  * A question's messages, and the box to ask the next one in. With no conversation yet, the first
- * message starts it. The slot goes above the messages, scrolling with them.
+ * message starts it. The slot goes above the messages, scrolling with them. With `autofocus`, the
+ * box takes the focus when it shows.
  */
-const props = defineProps<{ conversation: Conversation | null; subject: QuestionSubject; pr: PullRequest }>()
+const props = defineProps<{
+  conversation: Conversation | null
+  subject: QuestionSubject
+  pr: PullRequest
+  autofocus?: boolean
+}>()
 
 const { ask, askAgain, blocker } = useAgentQuestions()
 const { chooseCheckout } = useChooseCheckout()
@@ -21,6 +27,10 @@ const fix = computed(() =>
 )
 
 const question = ref('')
+const editor = ref<{ focus(): void } | null>(null)
+onMounted(() => {
+  if (props.autofocus) editor.value?.focus()
+})
 const { busy, run } = useBusy<'send'>()
 const sending = computed(() => busy.value === 'send')
 
@@ -76,6 +86,7 @@ watch(
         </div>
         <div v-else class="flex items-end gap-2">
           <EditorMarkdownEditor
+            ref="editor"
             v-model="question"
             class="flex-1 min-w-0"
             placeholder="Ask agent…"
