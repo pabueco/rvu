@@ -3,6 +3,7 @@ import type { ItemAnswer } from '@core/agents/reports'
 import { canToggleResolved } from '@core/domain/types'
 import { isPage, isStackTab, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
+import { enterContentPane, inContentPane, keepContentFocus, leaveContentPane } from '~/lib/contentPane'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useActivityPage } from './useActivityPage'
@@ -97,7 +98,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
-  /** A stack page has Conversation and Files tabs too, so G C and G F work there. It has no Agent tab. */
+  /** A stack page has Conversation and Files tabs too, so T C and T F work there. It has no Agent tab. */
   function showTab(tab: PrTab) {
     if (selection.value.kind === 'stack') {
       if (isStackTab(tab)) stackTab.value = tab
@@ -106,12 +107,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (ensurePrView()) prTab.value = tab
   }
 
-  /** On a stack page, shows its PRs. Elsewhere opens the stack of the PR on screen, if it has one. */
+  /** Opens the stack of the PR on screen, if it has one. On the stack page itself, T P shows its PRs. */
   function goStack() {
-    if (selection.value.kind === 'stack') {
-      stackTab.value = 'prs'
-      return
-    }
+    if (selection.value.kind === 'stack') return
     if (currentPr.value && currentStack.value) stacks.page.openFrom(currentPr.value.key)
   }
 
@@ -149,6 +147,17 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return { step: navigation.step, next: navigation.nextNeedingYou }
   }
 
+  /** Opens the row a list highlights. A list with the content beside it shows that already, so Enter goes into it. */
+  function openHighlighted() {
+    const pickedDocument = documents.openDocumentId.value
+    if (stacks.prsShown.value) stacks.page.openHighlighted(prSelection)
+    else if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
+    else if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
+    else if (selection.value.kind === 'activity') activityPage.openHighlighted()
+    else if (inDocumentsFolder() && pickedDocument) select({ kind: 'document', id: pickedDocument })
+    else enterContentPane()
+  }
+
   /** With a document shown, its text alone, starting from the size it shows, which may be the threads'. */
   function changeTextSize(direction: 1 | -1) {
     const change = direction * CONTENT_TEXT_SIZE.step
@@ -168,9 +177,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   }
 
   return {
-    nextThread: () => listOnScreen().step(1),
-    previousThread: () => listOnScreen().step(-1),
-    nextNeedingYou: () => listOnScreen().next(),
+    nextThread: () => void keepContentFocus(() => listOnScreen().step(1)),
+    previousThread: () => void keepContentFocus(() => listOnScreen().step(-1)),
+    nextNeedingYou: () => void keepContentFocus(() => listOnScreen().next()),
     goBack,
     goForward,
     goInbox: () => select({ kind: 'folder', id: 'inbox' }),
@@ -181,14 +190,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goActions: () => select({ kind: 'folder', id: 'actions' }),
     goOverview: () => select({ kind: 'overview' }),
     goWorktrees: () => select({ kind: 'worktrees' }),
-    openHighlighted: () => {
-      if (stacks.prsShown.value) stacks.page.openHighlighted(prSelection)
-      if (selection.value.kind === 'overview') stacks.overview.openHighlighted(prSelection)
-      if (selection.value.kind === 'worktrees') worktreesPage.openHighlighted()
-      if (selection.value.kind === 'activity') activityPage.openHighlighted()
-      const pickedDocument = documents.openDocumentId.value
-      if (inDocumentsFolder() && pickedDocument) select({ kind: 'document', id: pickedDocument })
-    },
+    openHighlighted,
+    focusContent: enterContentPane,
+    leaveContent: leaveContentPane,
     goMainThread: () => {
       if (mainThread.value) void openThread(mainThread.value)
     },
@@ -197,6 +201,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goFiles: () => showTab('files'),
     goAgent: () => showTab('agent'),
     goStack,
+    goStackPrs: () => {
+      if (selection.value.kind === 'stack') stackTab.value = 'prs'
+    },
     stackUp: () => stacks.stepPr('up'),
     stackDown: () => stacks.stepPr('down'),
     toggleSelecting: answerItemOr('dismiss', () => {
@@ -308,8 +315,6 @@ export function useKeyboardShortcuts() {
   // Every key in a terminal is the program's. Cmd combos would otherwise get through,
   // since only single keys are left to a focused text field, which xterm's input is.
   const inTerminal = () => Boolean(document.activeElement?.closest('.xterm'))
-  // Clicking into a thread or diff focuses it, and there the arrow keys scroll it.
-  const inScrollPane = () => Boolean(document.activeElement?.closest('[data-arrow-scroll]'))
 
   const shortcuts: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) =>
     [keys, ...aliases].map(hotkey => ({
@@ -320,22 +325,21 @@ export function useKeyboardShortcuts() {
       options: { ignoreInputs: ignoreInputs ?? 'auto' },
     })),
   )
-  // Taken only when they act, so everywhere else they still scroll as usual.
-  const arrowKeys: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, arrowKey }) =>
-    arrowKey
-      ? [
-          {
-            hotkey: arrowKey,
-            callback: (event: KeyboardEvent) => {
-              if (overlayOpen() || inTerminal() || inScrollPane()) return
-              event.preventDefault()
-              handlers[id]()
-            },
-            options: { preventDefault: false },
-          },
-        ]
-      : [],
-  )
+  // Taken only on their side, so in the content the arrows scroll it, and Esc in a field stays the field's.
+  // Passed on, so a menu or dialog that closes on Esc from the window still gets it.
+  const sideKeys: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, sideKeys }) => {
+    if (!sideKeys) return []
+    const forContent = sideKeys.side === 'content'
+    return sideKeys.keys.map(hotkey => ({
+      hotkey,
+      callback: (event: KeyboardEvent) => {
+        if (overlayOpen() || inTerminal() || inContentPane() !== forContent) return
+        event.preventDefault()
+        handlers[id]()
+      },
+      options: { preventDefault: false, stopPropagation: false, ignoreInputs: true },
+    }))
+  })
 
-  useHotkeys([...shortcuts, ...arrowKeys])
+  useHotkeys([...shortcuts, ...sideKeys])
 }

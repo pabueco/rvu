@@ -381,7 +381,7 @@ A repo's checkout is often one of several folders it's checked out in. The app r
 
 ### Keyboard
 
-- `↓` / `↑` do what `j` / `k` do, wherever those move through a list. In a thread or diff the user has clicked into, they scroll it instead.
+- `↓` / `↑` do what `j` / `k` do on a list. `→`, `l` and `Enter` go into the thread, diff, document or Agent item beside the list, where the arrows, Space and Page Up/Down scroll it, as they do after a click. `←`, `h` and `Esc` go back to the list. `j` / `k` and `n` move the list from there too, and focus stays in the content. The list's highlighted row is solid while the user is on the list and faint while they're in the content, as in macOS lists. Actions has none of this, since its content is a terminal.
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you. In the Files tab they move between files, and `n` goes to the next file not seen yet.
 - On the stack page's PRs tab, they move a highlighted row, and `n` goes to the next PR that's the user's move.
 - `Shift+J` / `Shift+K` step to the PR below or above in the stack.
@@ -391,9 +391,9 @@ A repo's checkout is often one of several folders it's checked out in. The app r
 - On Worktrees, `j` / `k` move a highlighted row and `Enter` opens it, as a click does.
 - On the Agent tab, they step through its list, `n` goes to the next item that needs you, and `a`, `d`, `x`, `r r` and `c a` act on the item it shows (see Agent tab).
 - `o w` opens the folder the PR is checked out in, in the editor.
-- `g c` / `g f` / `g e` show the PR's conversation, its files or its Agent tab, `g s` opens its stack (on the stack page, `g c`, `g f` and `g s` switch between Conversation, Files and PRs), and `v` marks the open file seen, or not (it does nothing on a stack's Files tab).
-- `r r` reply, `r c` / `r a` / `r x` review with a comment, an approval or requested changes, `e` resolve, `d` mark done.
-- Sequences for the rest: `g` to go somewhere, `o` to open something, `c` to copy something.
+- `t c` / `t f` / `t a` show the PR's conversation, its files or its Agent tab, and `t m` its main thread. `g s` opens its stack, where `t c`, `t f` and `t p` switch between Conversation, Files and PRs. `v` marks the open file seen, or not (it does nothing on a stack's Files tab).
+- `r r` reply, `r c` / `r a` / `r x` review with a comment, an approval or requested changes, `Shift+D` resolve, `d` mark done.
+- A sequence's first key says what it does: `g` goes to a page, `t` to a tab or place in the open PR or stack, `f` filters, `r` replies or reviews, `e` edits, `o` opens something and `c` copies something. Single keys act on what's open, and Shift makes one reach further.
 - `?` shows them all, and the help button explains setup.
 - `Cmd/Ctrl+K` opens the command bar, and `Cmd/Ctrl+J` shows or hides the runs.
 - `Cmd/Ctrl+R` refreshes the open PR, or everything when none is open. `Cmd/Ctrl+Shift+R` reloads everything. The sidebar's status line says what's being refreshed, and shows the sync details on hover.

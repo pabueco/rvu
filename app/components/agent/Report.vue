@@ -70,7 +70,7 @@ const menu = [
       </p>
     </AgentPaneHeader>
 
-    <div class="flex-1 min-h-0 overflow-y-auto p-4 pb-8">
+    <div tabindex="-1" data-arrow-scroll class="flex-1 min-h-0 overflow-y-auto p-4 pb-8 outline-none">
       <div class="mx-auto max-w-(--content-max-width) space-y-5">
         <h2 class="text-lg font-semibold text-highlighted select-text">{{ report.title }}</h2>
         <!-- In a box of its own, as the markdown's styles take its margin. -->

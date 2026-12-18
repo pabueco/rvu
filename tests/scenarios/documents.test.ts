@@ -242,6 +242,24 @@ describe('reading documents', () => {
     expect(app.place()).toMatchObject({ kind: 'folder', id: 'documents' })
   })
 
+  it('opens the picked document in full view with Enter, rather than going into the reader', async () => {
+    const world = await worldWithFiles()
+    const app = await boot(world)
+    await app.select('documents')
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+    const reader = document.createElement('div')
+    reader.tabIndex = -1
+    reader.dataset.arrowScroll = ''
+    document.body.append(reader)
+    onTestFinished(() => reader.remove())
+
+    await app.shortcut('openHighlighted')
+
+    expect(app.place()).toMatchObject({ kind: 'document' })
+    expect(document.activeElement).not.toBe(reader)
+  })
+
   it('keeps the contents open beside the list while stepping with J and K', async () => {
     const world = await worldWithFiles()
     const app = await boot(world)
@@ -564,7 +582,7 @@ describe('commenting on documents', () => {
     onTestFinished(() => page.unmount())
     await app.passTime(10)
     expect(document.body.textContent).toContain('Comment')
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true }))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true }))
     await app.passTime(1000)
 
     expect(usePreferences().documentMarksHidden.value).toBe(true)

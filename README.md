@@ -119,7 +119,7 @@ The **Files** tab shows a tree of changed files and their diffs. If you have a l
 - **Local** shows the diff for the committed changes on your local PR branch, including commits you haven't pushed.
 - **Difference** shows how your local version of each file differs from GitHub's.
 
-Press `v` to mark a file seen and `n` to go to the next unseen file. The seen marker for GitHub's version of the file syncs with GitHub's **Viewed** checkbox. A local version GitHub doesn't have is marked on your Mac. rvu highlights files that changed since you viewed them and folds generated files such as lockfiles by default.
+Press `v` to mark a file seen and `n` to go to the next unseen file. Press `→` or `l` to move into the diff and scroll it with the arrow keys, and `←` or `h` to go back to the list. The seen marker for GitHub's version of the file syncs with GitHub's **Viewed** checkbox. A local version GitHub doesn't have is marked on your Mac. rvu highlights files that changed since you viewed them and folds generated files such as lockfiles by default.
 
 Use **+** on a line number, drag across a range, or choose **Comment on file** to start a comment. You can reply to and resolve existing threads from the diff. Filter by file path, or use the **Comments** menu to filter by commenter or show only files with comments. The view menu hides seen files or resolved threads. **Settings > Code** controls diff layout, syntax themes, and whether threads appear inline or beside the diff.
 
@@ -162,7 +162,7 @@ A command in the background shows its output in a read-only terminal. One in a t
 
 ## Agents
 
-Agents report on a PR's **Agent** tab (`g e`), which only you see. A report has items, such as a problem with the code that shows it. Answer an item with **Agree** (`a`), **Done** (`d`), or **Dismiss** (`x`), and add a note. Items you agreed with start ticked in the **Run** menu, for an action that fixes them. Items about specific lines also show in the diff on the **Files** tab, where you can answer them too. **Comment on the PR** turns an item into a draft comment or reply, which you send yourself.
+Agents report on a PR's **Agent** tab (`t a`), which only you see. A report has items, such as a problem with the code that shows it. Answer an item with **Agree** (`a`), **Done** (`d`), or **Dismiss** (`x`), and add a note. Items you agreed with start ticked in the **Run** menu, for an action that fixes them. Items about specific lines also show in the diff on the **Files** tab, where you can answer them too. **Comment on the PR** turns an item into a draft comment or reply, which you send yourself.
 
 Use **Ask agent** on a thread or on lines in a diff to ask about them, or write below an item to ask about it. The answers stay in rvu until you put one into a reply or comment.
 

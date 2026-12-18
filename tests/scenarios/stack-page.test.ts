@@ -316,14 +316,22 @@ describe('stack pages', () => {
     expect(app.stackCursor()).toBe(3)
   })
 
-  it("g c and g s switch the stack page's tabs", async () => {
+  it("t c and t p switch the stack page's tabs", async () => {
     const app = await boot(await worldWithStack())
     await app.openStackPage(1)
     await app.shortcut('goConversation')
     expect(app.stackTab()).toBe('conversation')
-    await app.shortcut('goStack')
+    await app.shortcut('goStackPrs')
     expect(app.stackTab()).toBe('prs')
     expect(app.place().kind).toBe('stack')
+  })
+
+  it('g s on the stack page leaves its tab, as t p shows the prs', async () => {
+    const app = await boot(await worldWithStack())
+    await app.openStackPage(1)
+    await app.shortcut('goConversation')
+    await app.shortcut('goStack')
+    expect(app.stackTab()).toBe('conversation')
   })
 
   it('g s on a thread of a stacked pr in the inbox opens its stack page', async () => {
