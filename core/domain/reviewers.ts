@@ -1,3 +1,4 @@
+import { shortAgo } from './preview'
 import type { ConvEvent, PullSnapshot, ReviewRequest } from './types'
 
 export type ReviewerState = 'changes_requested' | 'requested' | 'approved' | 'commented' | 'dismissed'
@@ -23,6 +24,13 @@ export interface Reviewer {
 /** Every reviewer with their verdict, one per line, for a tooltip. */
 export function describeReviewers(people: Reviewer[]): string {
   return people.map(r => `${r.kind === 'team' ? r.name : `@${r.name}`}: ${REVIEWER_STATE_LABELS[r.state]}`).join('\n')
+}
+
+/** What a reviewer said and when, as their row says it: "Requested by @sam · 1h". */
+export function reviewerDetail(r: Reviewer, now: number): string {
+  const by = r.state === 'requested' && r.requestedBy ? ` by @${r.requestedBy}` : ''
+  const ago = r.at ? ` · ${shortAgo(r.at, now)}` : ''
+  return `${REVIEWER_STATE_LABELS[r.state]}${by}${ago}`
 }
 
 /** Still owe a decision: asked and not answered, only commented, or had their verdict dismissed. */

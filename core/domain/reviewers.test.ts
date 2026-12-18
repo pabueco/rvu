@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { reviewLabel } from './prStatus'
-import { reviewers, type Reviewer } from './reviewers'
+import { reviewerDetail, reviewers, type Reviewer } from './reviewers'
 import type { ConvEvent, PullRequest, ReviewRequest } from './types'
 
 const pr = (reviewRequests: ReviewRequest[] = []) =>
@@ -99,5 +99,30 @@ describe('reviewLabel', () => {
   it("counts plain comments when there's no status", () => {
     expect(reviewLabel(null, [r('commented')])).toBe('1 review')
     expect(reviewLabel(null, [])).toBeNull()
+  })
+})
+
+describe('reviewerDetail', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z')
+  const hoursBefore = (hours: number) => new Date(now - hours * 3_600_000).toISOString()
+
+  it('says who asked for a pending request', () => {
+    const asked: Reviewer = { name: 'bob', kind: 'user', state: 'requested', at: hoursBefore(1), requestedBy: 'sam' }
+    expect(reviewerDetail(asked, now)).toBe('Requested by @sam · 1h')
+  })
+
+  it('leaves out who asked once they reviewed', () => {
+    const reviewed: Reviewer = {
+      name: 'bob',
+      kind: 'user',
+      state: 'changes_requested',
+      at: hoursBefore(48),
+      requestedBy: 'sam',
+    }
+    expect(reviewerDetail(reviewed, now)).toBe('Changes requested · 2d')
+  })
+
+  it('leaves out the time without one', () => {
+    expect(reviewerDetail({ name: 'bob', kind: 'user', state: 'requested', at: null }, now)).toBe('Requested')
   })
 })

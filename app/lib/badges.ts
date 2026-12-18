@@ -4,6 +4,7 @@ import type { TurnStatus } from '@core/agents/conversation'
 import type { ItemAnswer } from '@core/agents/reports'
 import type { CommentStatus } from '@core/documents/comments'
 import type { PrState, ReviewStatus } from '@core/domain/prStatus'
+import type { ReviewerState } from '@core/domain/reviewers'
 import type { CheckKind, CheckSummary, ReviewVerdict, ThreadRecord } from '@core/domain/types'
 import type { DraftStatus } from '@core/drafts/drafts'
 import type { StageRow } from '@core/views/syncProgress'
@@ -61,6 +62,15 @@ export const REVIEW_BADGES = {
   changes_requested: { icon: 'i-lucide-file-diff', color: 'caution', text: 'text-caution' },
   commented: { icon: 'i-lucide-message-square', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<string, Badge>
+
+/** Each reviewer's row, in the list of who reviews and in the reviewer picker. */
+export const REVIEWER_ROW_BADGES: Record<ReviewerState, Pick<Badge, 'icon' | 'text'>> = {
+  changes_requested: REVIEW_BADGES.changes_requested,
+  requested: { icon: 'i-lucide-circle-dashed', text: 'text-dimmed' },
+  approved: { icon: 'i-lucide-check', text: REVIEW_BADGES.approved.text },
+  commented: REVIEW_BADGES.commented,
+  dismissed: { icon: 'i-lucide-circle-slash', text: 'text-dimmed' },
+}
 
 /** Where a PR's reviews stand as a whole. */
 const REVIEW_STATUS_BADGES: Record<ReviewStatus, Badge> = {

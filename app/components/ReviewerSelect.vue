@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { reviewerDetail, type Reviewer } from '@core/domain/reviewers'
 import type { MixedPicks } from '~/composables/useMixedPick'
-import { spellLogins } from '~/lib/reviewerPicker'
+import { REVIEWER_ROW_BADGES } from '~/lib/badges'
+import { reviewerGroups, spellLogins, type PickerPerson } from '~/lib/reviewerPicker'
 import { searchInputAttrs } from '~/lib/searchInput'
 
 // Picks people to review, searching the repo's mentionable users by login and name.
@@ -16,12 +18,15 @@ const props = defineProps<{
   mixed?: MixedPicks
   /** People who can't be asked, such as the PR's author. */
   exclude?: string[]
+  /** Who reviewed the PR, offered apart so they're easy to ask again. */
+  reviewed?: Reviewer[]
   disabled?: boolean
 }>()
 const emit = defineEmits<{ apply: [added: string[], removed: string[]] }>()
 defineSlots<{ default(props: { open: boolean }): unknown }>()
 const { mentionables, loadMentionables } = useWorkspace()
 const { picked, start, isMixed, isChanged, hint, changes } = useMixedPick()
+const now = useNow(60_000)
 
 watch(
   () => props.repo,
@@ -42,27 +47,60 @@ const mixedByLogin = computed<MixedPicks | undefined>(
 
 const open = ref(false)
 
-const items = computed(() => {
-  const excluded = new Set((props.exclude ?? []).map(login => login.toLowerCase()))
-  const users = (mentionables.value[props.repo] ?? []).filter(u => !excluded.has(u.login.toLowerCase()))
-  // Someone asked who isn't mentionable, such as a former member, still shows, so they can be taken off.
-  const known = new Set(users.map(u => u.login.toLowerCase()))
-  const missing = props.chosen.filter(login => !known.has(login.toLowerCase())).map(login => ({ login, name: null }))
-  // Who's asked comes first. It goes by who was asked, not who's ticked, so rows don't jump while picking.
-  const asked = new Set(props.chosen.map(login => login.toLowerCase()))
-  const isAsked = (u: { login: string }) => asked.has(u.login.toLowerCase())
-  const all = [...missing, ...users]
-  return [...all.filter(isAsked), ...all.filter(u => !isAsked(u))].map(u => ({
-    label: u.login,
-    value: lower(u.login),
-    description: u.name ?? undefined,
-    ...rowNote(lower(u.login)),
-  }))
+/** A person's row, or the heading over past reviewers. */
+interface PickerItem {
+  type?: 'label'
+  value?: string
+  label: string
+  description?: string
+  /** What a past reviewer last said. */
+  verdict?: { icon: string; text: string; detail: string }
+  mixedIcon?: boolean
+  hint?: string | null
+  hintClass?: string
+}
+
+const groups = computed(() =>
+  reviewerGroups({
+    users: mentionables.value[props.repo] ?? [],
+    chosen: props.chosen,
+    reviewed: props.reviewed,
+    exclude: props.exclude,
+  }),
+)
+
+// Who's asked comes first. It goes by who was asked, not who's ticked, so rows don't jump while picking.
+// Past reviewers get their own group only when there are some, so otherwise the list is one group as before.
+const items = computed((): PickerItem[][] => {
+  const { asked, reviewed, others } = groups.value
+  if (!reviewed.length) return [[...asked, ...others].map(row)]
+
+  const reviewedGroup: PickerItem[] = [{ type: 'label', label: 'Reviewed' }, ...reviewed.map(row)]
+  return [asked.map(row), reviewedGroup, others.map(row)].filter(group => group.length)
 })
+
+// Wider with past reviewers, so what they said fits beside their name.
+const contentWidth = computed(() => (groups.value.reviewed.length ? 'min-w-80' : 'min-w-64'))
+
+function row(person: PickerPerson): PickerItem {
+  return {
+    label: person.login,
+    value: lower(person.login),
+    description: person.name ?? undefined,
+    verdict: person.review && verdictNote(person.review),
+    ...rowNote(lower(person.login)),
+  }
+}
+
+/** Beside a past reviewer: what they last said and when, as the list of who reviews says it. */
+function verdictNote(review: Reviewer) {
+  const { icon, text } = REVIEWER_ROW_BADGES[review.state]
+  return { icon, text, detail: reviewerDetail(review, now.value) }
+}
 
 /** Beside a row, for several PRs: a minus while it's mixed, and how many ask them or what will change. */
 function rowNote(login: string) {
-  if (!mixedByLogin.value) return { mixedIcon: false, hint: null, hintClass: undefined }
+  if (!mixedByLogin.value) return {}
   return {
     mixedIcon: isMixed(login),
     hint: hint(login, mixedByLogin.value),
@@ -75,7 +113,8 @@ function setOpen(value: boolean) {
   open.value = value
   if (!value) {
     const { added, removed } = changes()
-    const users = (mentionables.value[props.repo] ?? []).map(u => u.login)
+    // A past reviewer who isn't mentionable is spelt as they reviewed.
+    const users = [...(mentionables.value[props.repo] ?? []), ...groups.value.reviewed].map(u => u.login)
     emit('apply', spellLogins(added, props.chosen, users), spellLogins(removed, props.chosen, users))
   }
 }
@@ -95,13 +134,17 @@ function setOpen(value: boolean) {
     variant="none"
     color="neutral"
     class="shrink-0"
-    :ui="{ content: 'min-w-64', base: 'p-0 focus-visible:outline-3 outline-inverted/25', trailing: 'hidden' }"
+    :ui="{ content: contentWidth, base: 'p-0 focus-visible:outline-3 outline-inverted/25', trailing: 'hidden' }"
     @update:open="setOpen"
   >
     <template #default>
       <slot :open="open" />
     </template>
     <template #item-trailing="{ item, ui }">
+      <span v-if="item.verdict" class="flex items-center gap-1 text-xs text-muted">
+        <UIcon :name="item.verdict.icon" class="size-3.5 shrink-0" :class="item.verdict.text" />
+        {{ item.verdict.detail }}
+      </span>
       <span v-if="item.hint" class="text-xs tabular-nums" :class="item.hintClass">{{ item.hint }}</span>
       <UIcon v-if="item.mixedIcon" name="i-lucide-minus" :class="ui.itemTrailingIcon()" />
     </template>

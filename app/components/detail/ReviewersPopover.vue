@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { shortAgo } from '@core/domain/preview'
-import { REVIEWER_STATE_LABELS, type Reviewer, type ReviewerState, type Reviewers } from '@core/domain/reviewers'
-import { REVIEW_BADGES, type Badge } from '~/lib/badges'
+import { reviewerDetail, type Reviewer, type Reviewers } from '@core/domain/reviewers'
+import { REVIEWER_ROW_BADGES } from '~/lib/badges'
 import { HOVER_POPOVER } from '~/lib/hoverPopover'
 
 // Who reviews a PR, on hover. The slot is what's hovered.
@@ -11,14 +10,6 @@ const props = defineProps<{
   /** Keeps it closed, such as while the picker it sits in is open, so the two don't stack. */
   shut?: boolean
 }>()
-
-const ROW_ICONS: Record<ReviewerState, Pick<Badge, 'icon' | 'text'>> = {
-  changes_requested: REVIEW_BADGES.changes_requested,
-  requested: { icon: 'i-lucide-circle-dashed', text: 'text-dimmed' },
-  approved: { icon: 'i-lucide-check', text: REVIEW_BADGES.approved.text },
-  commented: REVIEW_BADGES.commented,
-  dismissed: { icon: 'i-lucide-circle-slash', text: 'text-dimmed' },
-}
 
 // Always controlled, since the popover settles whether it is when it mounts.
 const peeking = ref(false)
@@ -30,12 +21,6 @@ const sections = computed(() => [
 ])
 
 const name = (r: Reviewer) => (r.kind === 'team' ? r.name : `@${r.name}`)
-
-function detail(r: Reviewer) {
-  const by = r.requestedBy ? ` by @${r.requestedBy}` : ''
-  const ago = r.at ? ` · ${shortAgo(r.at, props.now)}` : ''
-  return `${REVIEWER_STATE_LABELS[r.state]}${r.state === 'requested' ? by : ''}${ago}`
-}
 </script>
 
 <template>
@@ -60,12 +45,16 @@ function detail(r: Reviewer) {
             </p>
             <ul :class="section.class">
               <li v-for="r in section.rows" :key="r.name" class="flex items-center gap-1.5 px-2 py-1">
-                <UIcon :name="ROW_ICONS[r.state].icon" class="size-4 shrink-0" :class="ROW_ICONS[r.state].text" />
+                <UIcon
+                  :name="REVIEWER_ROW_BADGES[r.state].icon"
+                  class="size-4 shrink-0"
+                  :class="REVIEWER_ROW_BADGES[r.state].text"
+                />
                 <span class="min-w-0 flex-1 truncate select-text" :title="name(r)">{{ name(r) }}</span>
                 <span
                   class="ml-4 shrink-0 text-xs text-muted"
                   :title="r.at ? new Date(r.at).toLocaleString() : undefined"
-                  >{{ detail(r) }}</span
+                  >{{ reviewerDetail(r, now) }}</span
                 >
               </li>
             </ul>

@@ -16,6 +16,8 @@ const commands = usePrCommands()
 const NO_REVIEWERS = { icon: 'i-lucide-user', color: 'neutral', text: 'text-muted' } as const
 
 const list = computed(() => reviewers(props.snapshot, reviewBots.value))
+// Bots can't be asked for a review, even ones that count as reviewers, so the picker gets them set apart.
+const askable = computed(() => reviewers(props.snapshot).people)
 const status = computed(() => reviewStatus(props.snapshot, reviewBots.value))
 const label = computed(() => reviewLabel(status.value, list.value.people))
 const badge = computed(() => {
@@ -32,6 +34,7 @@ const badge = computed(() => {
     :repo="currentPr.repo"
     :chosen="commands.requestedReviewers.value"
     :exclude="currentPr.author ? [currentPr.author.login] : []"
+    :reviewed="askable"
     @apply="commands.setReviewers"
   >
     <!-- A span, as the picker's trigger is the button. Focus, which it hands back as it closes, can't open the list. -->
