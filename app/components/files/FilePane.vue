@@ -116,6 +116,15 @@ watch(
   () => scroller.value?.scrollTo({ top: 0 }),
 )
 
+// "Open in editor" opens the file where the viewer is in it.
+const { filePane } = useThreadAndFileOnScreen()
+watchEffect(() => {
+  filePane.value = scroller.value
+})
+onBeforeUnmount(() => {
+  if (filePane.value === scroller.value) filePane.value = null
+})
+
 /** Why there are no lines to show, or null when there are. */
 const noLines = computed(() => {
   if (diffFile.value.patch) return null

@@ -239,6 +239,7 @@ defineExpose({ startComment })
     </template>
 
     <CodeDiff
+      data-file-diff
       class="min-w-0 flex-1"
       :label="`Changes in ${file.path}`"
       :patch="patch"

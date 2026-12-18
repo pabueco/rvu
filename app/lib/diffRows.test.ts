@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closestLine, drawnLines, expanderIn, findLine, lineBelowExpander } from './diffRows'
+import { closestLine, drawnLines, expanderIn, findLine, lineBelowExpander, lineInMiddle } from './diffRows'
 
 // jsdom doesn't lay out, so each element sits where its `data-top` and `data-height` say.
 beforeEach(() => {
@@ -193,5 +193,47 @@ describe('findLine', () => {
 
   it("finds a removed line on the old side, not an unchanged row's new one", () => {
     expect(findLine(root(), { side: 'old', line: 6 })?.dataset.top).toBe('60')
+  })
+})
+
+describe('lineInMiddle', () => {
+  /** A pane 200 high, so its middle is at 100, holding the file's diff. */
+  function paneWith(rows: string, { fileDiff = true } = {}): HTMLElement {
+    const pane = document.createElement('div')
+    Object.defineProperty(pane, 'clientHeight', { value: 200 })
+    const figure = document.createElement('figure')
+    if (fileDiff) figure.dataset.fileDiff = ''
+    pane.append(figure)
+    document.body.append(pane)
+
+    const host = document.createElement('diffs-container')
+    figure.append(host)
+    host.attachShadow({ mode: 'open' }).innerHTML = unified(rows)
+    return pane
+  }
+
+  it('is the new line at the middle of the pane', () => {
+    const pane = paneWith(row(30, 'context', 80) + row(31, 'context', 120))
+
+    expect(lineInMiddle(pane)).toBe(30)
+  })
+
+  it('is the nearest new line when a removed one is in the middle', () => {
+    const pane = paneWith(row(12, 'context', 40) + row(13, 'change-deletion', 90) + row(13, 'change-addition', 130))
+
+    expect(lineInMiddle(pane)).toBe(13)
+  })
+
+  it("reads the file's own diff, not one in a comment card inside it", () => {
+    const pane = paneWith(row(30, 'context', 80))
+    const card = document.createElement('diffs-container')
+    pane.querySelector('diffs-container')!.append(card)
+    card.attachShadow({ mode: 'open' }).innerHTML = unified(row(99, 'context', 100))
+
+    expect(lineInMiddle(pane)).toBe(30)
+  })
+
+  it("is none without the file's diff", () => {
+    expect(lineInMiddle(paneWith(row(30, 'context', 80), { fileDiff: false }))).toBeNull()
   })
 })

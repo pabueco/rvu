@@ -90,3 +90,16 @@ export function lineBelowExpander(button: Element): DrawnLine | null {
 
   return closestLine(below, separatorBottom)
 }
+
+/**
+ * The new file's line at the middle of a pane showing a file's diff, which an editor opened
+ * there would center. Comment cards' diffs sit outside the file's diff or inside it, after it in the page.
+ */
+export function lineInMiddle(pane: Element): number | null {
+  const root = pane.querySelector('[data-file-diff] diffs-container')?.shadowRoot
+  if (!root) return null
+
+  const middle = pane.getBoundingClientRect().top + pane.clientHeight / 2
+  const newLines = drawnLines(root).filter(line => line.side === 'new')
+  return closestLine(newLines, middle)?.line ?? null
+}
