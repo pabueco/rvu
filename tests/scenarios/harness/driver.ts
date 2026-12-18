@@ -519,6 +519,11 @@ export interface App {
   stackCursor(): number | null
   /** Runs an item of the stack page's ⋯ menu. */
   stackMenu(action: StackMenuAction): Promise<void>
+  // The page's search
+  /** Starts a search of the page for `term`, as ⌘⇧F and typing do. */
+  search(term: string): Promise<void>
+  /** Picks the search's result for a thread. */
+  pickThreadFound(threadKey: string): Promise<void>
   /** The stacks the Overview lists, by the number of the PR at the bottom of each. */
   overviewStacks(): { root: number; title: string; prs: number[]; open: boolean }[]
   /** Opens or closes the stack's row on the Overview. */
@@ -785,6 +790,7 @@ async function startApp() {
   const documentComments = (await import('~/composables/useDocumentComments')).useDocumentComments()
   const commentWriting = (await import('~/composables/useCommentWriting')).useCommentWriting()
   const prActions = (await import('~/composables/usePrActions')).usePrActions()
+  const search = (await import('~/composables/useSearch')).useSearch()
   const startFailures = await workspace.start()
   // The app only reports these, but a scenario that boots a broken feature has nothing to test.
   if (startFailures.length) throw new Error(`Startup failed: ${startFailures.map(errorText).join('; ')}`)
@@ -805,6 +811,7 @@ async function startApp() {
     documentComments,
     commentWriting,
     prActions,
+    search,
   }
 }
 
@@ -922,6 +929,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     documentComments,
     commentWriting,
     prActions,
+    search,
   } = started
 
   const threadOf = (threadKey: string) => {
@@ -1785,6 +1793,17 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     // Stacks and their names
     async openStackPage(number) {
       workspace.openStack(`o/r#${number}`)
+      await settle()
+    },
+    async search(term) {
+      search.start()
+      search.term.value = term
+      await settle()
+    },
+    async pickThreadFound(threadKey) {
+      const found = search.results.value?.threads.find(thread => thread.threadKey === threadKey)
+      if (!found) throw new Error(`No result for ${threadKey}`)
+      search.pick({ kind: 'thread', threadKey, messageId: found.messageId })
       await settle()
     },
     stackPage() {

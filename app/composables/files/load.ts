@@ -338,9 +338,11 @@ export function ensureRemoteLoaded() {
   })
 }
 
+/** A PR page's files. A stack page reads its combined diff from the checkout, whatever thread is open on it. */
 export function reload() {
-  const pr = useWorkspace().currentPr.value
-  if (needed.value && pr) void load(pr)
+  const { selection, currentPr } = useWorkspace()
+  const pr = currentPr.value
+  if (needed.value && pr && selection.value.kind === 'pr') void load(pr)
 }
 
 /** A stack's combined diff is only ever GitHub's heads, read from the checkout. */

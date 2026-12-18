@@ -504,11 +504,14 @@ pub fn git_show_files(
     if !is_commit_id(commit) {
         return None;
     }
-    if paths.is_empty() {
-        return Some(Vec::new());
+    // A newline would split its request in two and shift every answer after it, so such a path isn't asked.
+    let askable = |path: &String| !path.contains('\n');
+    let asked: Vec<&String> = paths.iter().filter(|path| askable(path)).collect();
+    if asked.is_empty() {
+        return Some(vec![None; paths.len()]);
     }
 
-    let input: String = paths
+    let input: String = asked
         .iter()
         .map(|path| format!("{commit}:{path}\n"))
         .collect();
@@ -518,7 +521,20 @@ pub fn git_show_files(
     if !out.status.success() {
         return None;
     }
-    read_batch(&out.stdout, paths.len())
+
+    let mut answers = read_batch(&out.stdout, asked.len())?.into_iter();
+    Some(
+        paths
+            .iter()
+            .map(|path| {
+                if askable(path) {
+                    answers.next().flatten()
+                } else {
+                    None
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Splits `cat-file --batch` output into one text per object asked for. Each answer is
@@ -1018,6 +1034,13 @@ mod tests {
         );
         assert!(git_show_files(&checkout, "main", &["a.txt".into()]).is_none());
         assert_eq!(git_show_files(&checkout, &tip, &[]), Some(vec![]));
+
+        // A newline would split the request in two and shift every answer after it.
+        let split = ["a\n.txt", "a.txt"].map(String::from);
+        assert_eq!(
+            git_show_files(&checkout, &tip, &split),
+            Some(vec![None, Some("two\n".into())])
+        );
     }
 
     #[test]

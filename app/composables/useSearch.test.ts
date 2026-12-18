@@ -7,14 +7,16 @@ import { deriveThreadViews, emptyLocalState } from '@core/domain/threadView'
 import { anna, codeThread, comment, fileChange, item, pr, report, snapshot } from '@core/testing/builders'
 import type { StackView } from '@core/views/stacks'
 import type { ThreadView } from '@core/domain/threadView'
+import type { SearchSettings } from './preferences/settings'
 import { useSearch } from './useSearch'
 
 const stored = vi.hoisted(() => ({ items: [] as Item[], head: 'h1' }))
 const fileTexts = vi.hoisted(() => vi.fn<(head: string, paths: string[]) => Promise<Map<string, string | null>>>())
 
-const { workspace, files } = await vi.hoisted(async () => {
+const { workspace, files, searchSettings } = await vi.hoisted(async () => {
   const { ref } = await import('vue')
   return {
+    searchSettings: ref<SearchSettings>({ scope: 'whole', wholeWord: false, matchCase: false }),
     workspace: {
       selection: ref<{ kind: 'pr' | 'stack'; prKey: string }>({ kind: 'pr', prKey: 'o/r#1' }),
       prTab: ref('conversation'),
@@ -45,11 +47,9 @@ vi.mock('./useReports', () => ({
 vi.mock('./workspace/history', () => ({ historyOf: () => ({ fileTexts }) }))
 vi.mock('./agentSelection', () => ({ selectOnAgentTab: vi.fn() }))
 vi.mock('./workspace/services', () => ({ whenReady: (load: () => Promise<void>) => void load() }))
-vi.mock('./preferences/settings', async () => {
-  const { shallowRef } = await import('vue')
-  const ref = shallowRef({ scope: 'whole', wholeWord: false, matchCase: false })
-  return { searchOptionsPreference: { ref, load: async () => {}, set: async () => {} } }
-})
+vi.mock('./preferences/settings', () => ({
+  searchOptionsPreference: { ref: searchSettings, load: async () => {}, set: async () => {} },
+}))
 
 const viewer = { login: 'me', teams: [] }
 const PR = pr(1)
@@ -96,6 +96,8 @@ describe('useSearch', () => {
     stored.head = 'h1'
     fileTexts.mockReset()
     fileTexts.mockImplementation(async () => new Map())
+    files.filesLoading.value = false
+    searchSettings.value = { scope: 'whole', wholeWord: false, matchCase: false }
   })
 
   it('clears the search on another page', async () => {
@@ -181,6 +183,43 @@ describe('useSearch', () => {
       [2, 'retry two'],
     ])
     expect(search.groups.value).toEqual(['files', 'conversation', 'agent'])
+  })
+
+  it('waits for the files to load with only changed lines searched', async () => {
+    const { search } = start()
+    searchSettings.value = { scope: 'changed', wholeWord: false, matchCase: false }
+    files.filesLoading.value = true
+
+    search.start()
+    search.term.value = 'retry'
+    await settle()
+    expect(search.readingFiles.value).toBe(true)
+    expect(search.group.value).toBe('conversation')
+
+    files.shownList.value = [fileChange('a.ts', { patch: '@@ -1,1 +1,1 @@\n-old\n+retry once' })]
+    files.filesLoading.value = false
+    await settle()
+    expect(search.readingFiles.value).toBe(false)
+    expect(search.group.value).toBe('files')
+    expect(search.matchCount.value).toBe(1)
+  })
+
+  it('counts only the conversation while the files are read', async () => {
+    const { search } = start()
+    const read = heldRead()
+    fileTexts.mockImplementationOnce(() => read.promise)
+    files.shownList.value = [fileChange('a.ts', { patch: '@@ -1,1 +1,1 @@\n-old\n+retry once' })]
+    workspace.subjectThreads.value = threadSaying('Please retry.')
+
+    search.start()
+    search.term.value = 'retry'
+    await settle()
+    expect(search.readingFiles.value).toBe(true)
+    expect(search.matchCount.value).toBe(1)
+
+    read.resolve(new Map([['a.ts', 'retry once']]))
+    await settle()
+    expect(search.matchCount.value).toBe(2)
   })
 
   it('falls back once the files are read', async () => {

@@ -26,7 +26,6 @@ const term = ref('')
 const group = ref<SearchGroup>('conversation')
 const folded = shallowRef<ReadonlySet<string>>(new Set())
 const picked = shallowRef<SearchPick | null>(null)
-/** Goes up when the field should take focus. */
 /** Set by starting, until the field has taken the focus. The list may mount after it's set. */
 const focusPending = ref(false)
 /** A new search opens on a group with matches, once the files are read. */
@@ -84,7 +83,10 @@ const shownTexts = computed(() =>
   read.value && read.value.version === shownVersionKey.value ? read.value.texts : null,
 )
 
-const readingFiles = computed(() => readsTexts.value && (useFiles().filesLoading.value || shownTexts.value === null))
+/** The files' list is still loading, or, for whole files, their texts are being read. */
+const readingFiles = computed(
+  () => active.value && (useFiles().filesLoading.value || (readsTexts.value && shownTexts.value === null)),
+)
 
 const results = computed(() => {
   if (!active.value) return null
@@ -102,10 +104,14 @@ const results = computed(() => {
 
 const rows = computed<SearchRow[]>(() => (results.value ? searchRows(results.value, group.value, folded.value) : []))
 
-/** All of its matches, as the tab counts them. None below two characters, where there's no search yet. */
+/**
+ * All of its matches, as the tab counts them. None below two characters, where there's no search
+ * yet. The files' only once they're read, as a count that's still growing would mislead.
+ */
 const matchCount = computed(() => {
   const found = results.value
-  return found ? found.fileMatches + found.threadMatches + found.itemMatches : null
+  if (!found) return null
+  return (readingFiles.value ? 0 : found.fileMatches) + found.threadMatches + found.itemMatches
 })
 
 /** Reads the shown files' new versions, once per version. Removed files have none. */

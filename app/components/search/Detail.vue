@@ -8,8 +8,9 @@ const file = computed(() => {
   const target = picked.value
   if (target?.kind !== 'file') return null
 
+  // The pick itself is the target, so a reload of the files doesn't bring its line back into view.
   const change = files.shownList.value.find(shown => shown.path === target.path)
-  return change ? { change, target: { side: target.side, line: target.line } } : null
+  return change ? { change, target } : null
 })
 
 const item = computed(() => {

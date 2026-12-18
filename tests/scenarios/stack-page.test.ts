@@ -117,6 +117,17 @@ describe('stack pages', () => {
     expect(app.stackPage()).toEqual({ title: 'Stack #1', prs: [3, 2, 1] })
   })
 
+  it("picking a thread on the stack's search loads no pr's files, as the stack shows its own", async () => {
+    const world = await worldWithStack()
+    const app = await boot(world)
+    await app.openStackPage(1)
+    await app.search('comment')
+    await app.pickThreadFound('o/r#2:t:T1')
+
+    expect(app.currentPr()).toBe(2)
+    expect(world.github.calls('fetchPrFiles')).toBe(0)
+  })
+
   it("back, forward and a restart return to the stack page's tab", async () => {
     const app = await boot(await worldWithStack())
     await app.openStackPage(2)

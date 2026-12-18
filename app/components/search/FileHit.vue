@@ -17,7 +17,8 @@ watch(
   [() => props.hit, () => props.path, codeTheme],
   async ([hit, path, theme]) => {
     const request = ++requests
-    const colored = await codeLineHtml(hit.text, path, theme, hit.spans)
+    // A language the highlighter can't load leaves the line plain, which still shows its matches.
+    const colored = await codeLineHtml(hit.text, path, theme, hit.spans).catch(() => null)
     if (request === requests) html.value = colored
   },
   { immediate: true },
