@@ -11,7 +11,9 @@ import { DEFAULT_FOLDER_VIEWS, type FilterableFolder, type ThreadFolder } from '
 import type { PeopleFilter } from '@core/views/activity'
 import type { ActivityCategory } from '@core/views/activityLines'
 import type { OverviewSort } from '@core/views/overview'
+import type { FileScope } from '@core/views/prSearch'
 import type { RoleFilter } from '@core/views/roleFilter'
+import type { MatchOptions } from '@core/views/textMatch'
 import { DEFAULT_CODE_DISPLAY, storedCodeDisplay, type CodeDisplay } from '~/lib/codeDisplay'
 import { clampedReading, DEFAULT_DOCUMENT_READING, storedReading, type DocumentReading } from '~/lib/documentReading'
 import { clampSize, CONTENT_MAX_WIDTH, CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
@@ -154,5 +156,12 @@ export const defaultActionsAddedPreference = persistedSetting('defaultActionsAdd
 export const runPanelOpenPreference = persistedSetting('runPanelOpen', false)
 export const autoSendPreference = persistedSetting('autoSendAfterPush', false)
 export const filesSourcePreference = persistedSetting<FileSource>('filesSource', 'remote')
+
+export type SearchSettings = MatchOptions & { scope: FileScope }
+const DEFAULT_SEARCH_SETTINGS: SearchSettings = { scope: 'whole', wholeWord: false, matchCase: false }
+/** How the PR search matches, remembered across PRs. */
+export const searchOptionsPreference = persistedSetting<SearchSettings>('searchOptions', DEFAULT_SEARCH_SETTINGS, {
+  fromStored: stored => ({ ...DEFAULT_SEARCH_SETTINGS, ...stored }),
+})
 /** How stack names should read. Empty means the default. */
 export const stackNameStylePreference = persistedSetting('stackNameStyle', '')

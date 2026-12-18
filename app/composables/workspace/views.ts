@@ -315,8 +315,8 @@ export const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
   if (isPage(current)) return null
-  // Only Conversation has a PR on screen, the open thread's.
-  if (current.kind === 'stack' && stackTab.value !== 'conversation') return null
+  // Only Conversation and Search have a PR on screen, the open thread's.
+  if (current.kind === 'stack' && stackTab.value !== 'conversation' && stackTab.value !== 'search') return null
   return selectedThread.value?.pr ?? null
 })
 

@@ -19,17 +19,17 @@ export type Selection =
   | { kind: 'document'; id: string }
 
 /** What PR view shows. It stays as PRs change, so a stack can be read file by file. */
-export type PrTab = 'conversation' | 'files' | 'agent'
+export type PrTab = 'conversation' | 'files' | 'agent' | 'search'
 
 /** For a saved place, which may name a tab this version no longer has. */
 export const isPrTab = (value: unknown): value is PrTab =>
-  value === 'conversation' || value === 'files' || value === 'agent'
+  value === 'conversation' || value === 'files' || value === 'agent' || value === 'search'
 
 /** What a stack's page shows. */
-export type StackTab = 'prs' | 'conversation' | 'files'
+export type StackTab = 'prs' | 'conversation' | 'files' | 'search'
 
 export const isStackTab = (value: unknown): value is StackTab =>
-  value === 'prs' || value === 'conversation' || value === 'files'
+  value === 'prs' || value === 'conversation' || value === 'files' || value === 'search'
 
 /** Where the viewer is, for going back there, and for a restart to open there again. */
 export interface Place {

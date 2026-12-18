@@ -104,6 +104,7 @@ export async function resetPreferences() {
     preferences.runPanelOpenPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,
+    preferences.searchOptionsPreference,
     preferences.stackNameStylePreference,
   ]
   for (const preference of loadedByFeatures) await preference.load()

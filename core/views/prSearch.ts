@@ -109,15 +109,15 @@ function snippetOf({ text, spans }: LineMatch): Snippet {
 
 /** The patch's added and removed lines that match, in the patch's order. */
 function changedHits(patch: DiffLine[], matcher: RegExp): LineHit[] {
-  return patch.flatMap(line => {
+  return patch.flatMap((line): LineHit[] => {
     if (line.type !== 'add' && line.type !== 'del') return []
 
     const spans = matchSpans(line.text, matcher)
     if (spans.length === 0) return []
 
     return line.type === 'add'
-      ? [{ side: 'new' as const, line: line.newLine!, text: line.text, change: 'added' as const, spans }]
-      : [{ side: 'old' as const, line: line.oldLine!, text: line.text, change: 'removed' as const, spans }]
+      ? [{ side: 'new', line: line.newLine!, text: line.text, change: 'added', spans }]
+      : [{ side: 'old', line: line.oldLine!, text: line.text, change: 'removed', spans }]
   })
 }
 

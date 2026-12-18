@@ -35,6 +35,7 @@ import {
   ensureRemoteLoaded,
   localDiffers,
   localVersion,
+  needed,
   reload,
   setSource,
   shown,
@@ -337,13 +338,13 @@ function init() {
     const { checkouts } = usePreferences()
     watch(
       [
-        shown,
+        needed,
         () => currentPr.value?.key,
         () => currentPr.value?.headOid,
         () => checkouts.value[currentPr.value?.repo ?? ''],
       ],
-      ([isShown]) => {
-        if (isShown) reload()
+      ([isNeeded]) => {
+        if (isNeeded) reload()
       },
       { immediate: true },
     )
