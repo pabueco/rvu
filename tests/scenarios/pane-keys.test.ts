@@ -2,11 +2,17 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { defineComponent } from 'vue'
 import { anna, codeThread, comment, me, pr, snapshot } from '@core/testing/builders'
+import { CONTENT_LINE } from '~/lib/contentPane'
 import { boot, type App } from './harness/driver'
 import { addRepoToDb, createWorld } from './harness/world'
 
-/** The inbox with two threads, the app's keys on, and a content pane with a text field in it. */
-async function inboxWithPane(): Promise<{ app: App; pane: HTMLElement; field: HTMLTextAreaElement }> {
+/** The inbox with two threads, the app's keys on, and a content pane with a text field in it, which records how it's scrolled. */
+async function inboxWithPane(): Promise<{
+  app: App
+  pane: HTMLElement
+  field: HTMLTextAreaElement
+  scrolled: number[]
+}> {
   const world = createWorld()
   for (const number of [1, 2]) {
     const pullRequest = pr(number, { title: `PR ${number}`, author: me })
@@ -35,6 +41,9 @@ async function inboxWithPane(): Promise<{ app: App; pane: HTMLElement; field: HT
   const pane = document.createElement('div')
   pane.tabIndex = -1
   pane.dataset.arrowScroll = ''
+  // jsdom lays nothing out, so it has no scrolling.
+  const scrolled: number[] = []
+  pane.scrollBy = ((options: ScrollToOptions) => scrolled.push(options.top ?? 0)) as typeof pane.scrollBy
   const field = document.createElement('textarea')
   pane.append(field)
   document.body.append(pane)
@@ -42,7 +51,7 @@ async function inboxWithPane(): Promise<{ app: App; pane: HTMLElement; field: HT
     keys.unmount()
     pane.remove()
   })
-  return { app, pane, field }
+  return { app, pane, field, scrolled }
 }
 
 /** Presses a key where focus is, and says whether the app took it from the browser. */
@@ -76,7 +85,7 @@ describe('moving between the list and the content', () => {
     expect(press('ArrowRight')).toBe(false)
   })
 
-  it('moves the list with ↓ outside the content, and leaves ↓ to the content in it', async () => {
+  it('moves the list with ↓ outside the content, and not from inside it', async () => {
     const { app } = await inboxWithPane()
     await app.stepThread('previous')
     const first = app.place().threadKey
@@ -87,9 +96,19 @@ describe('moving between the list and the content', () => {
     expect(second).not.toBe(first)
 
     press('l')
-    expect(press('ArrowDown')).toBe(false)
+    press('ArrowDown')
     await app.passTime(10)
     expect(app.place().threadKey).toBe(second)
+  })
+
+  it('scrolls the content with ↓ and ↑, which WebKit leaves alone without a text cursor', async () => {
+    const { scrolled } = await inboxWithPane()
+
+    press('l')
+    expect(press('ArrowDown')).toBe(true)
+    expect(press('ArrowUp')).toBe(true)
+
+    expect(scrolled).toEqual([CONTENT_LINE, -CONTENT_LINE])
   })
 
   it('keeps focus in the content while j moves the list', async () => {
