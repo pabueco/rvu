@@ -131,6 +131,25 @@ describe('moving between the list and the content', () => {
     expect(document.activeElement).toBe(field)
   })
 
+  it('shows the keys’ marks from a move until the pointer is used', async () => {
+    await inboxWithPane()
+    const { useKeyboardNavigation } = await import('~/composables/useKeyboardNavigation')
+    const { active } = useKeyboardNavigation()
+    expect(active.value).toBe(false)
+
+    press('v')
+    expect(active.value).toBe(false)
+
+    press('j')
+    expect(active.value).toBe(true)
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(active.value).toBe(false)
+
+    press('ArrowRight')
+    expect(active.value).toBe(true)
+  })
+
   it('passes Esc on to a dialog, which closes on it from the window', async () => {
     await inboxWithPane()
     const dialog = document.createElement('div')

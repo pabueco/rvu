@@ -1,4 +1,5 @@
 import { useHotkeys, type UseHotkeyDefinition } from '@tanstack/vue-hotkeys'
+import { onScopeDispose } from 'vue'
 import type { ItemAnswer } from '@core/agents/reports'
 import { canToggleResolved } from '@core/domain/types'
 import { isPage, isStackTab, type PrTab } from '@core/views/selection'
@@ -19,6 +20,7 @@ import { useAttempt } from './useAttempt'
 import { useDocumentComments } from './useDocumentComments'
 import { useDocuments } from './useDocuments'
 import { useFind } from './useFind'
+import { useKeyboardNavigation } from './useKeyboardNavigation'
 import { useItemActions } from './useItemActions'
 import { usePrCommands } from './usePrCommands'
 import { usePreferences } from './usePreferences'
@@ -313,6 +315,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 /** The global shortcuts. They're off while typing and in a terminal, and `Esc` leaves the editor. */
 export function useKeyboardShortcuts() {
   const handlers = useShortcutActions()
+  const navigation = useKeyboardNavigation()
 
   // A key meant for an open dialog or menu shouldn't also act on what's behind it.
   // Every popover has the dialog role, also one that only offers something for a selection.
@@ -322,11 +325,13 @@ export function useKeyboardShortcuts() {
   // since only single keys are left to a focused text field, which xterm's input is.
   const inTerminal = () => Boolean(document.activeElement?.closest('.xterm'))
 
-  const shortcuts: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs }) =>
+  const shortcuts: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, keys, aliases = [], ignoreInputs, group }) =>
     [keys, ...aliases].map(hotkey => ({
       hotkey,
       callback: () => {
-        if (!overlayOpen() && !inTerminal()) handlers[id]()
+        if (overlayOpen() || inTerminal()) return
+        if (group === 'Move') navigation.start()
+        handlers[id]()
       },
       options: { ignoreInputs: ignoreInputs ?? 'auto' },
     })),
@@ -341,6 +346,7 @@ export function useKeyboardShortcuts() {
       callback: (event: KeyboardEvent) => {
         if (overlayOpen() || inTerminal() || inContentPane() !== forContent) return
         event.preventDefault()
+        navigation.start()
         handlers[id]()
       },
       options: { preventDefault: false, stopPropagation: false, ignoreInputs: true },
@@ -353,10 +359,15 @@ export function useKeyboardShortcuts() {
     callback: (event: KeyboardEvent) => {
       if (overlayOpen() || inTerminal() || !inContentPane()) return
       event.preventDefault()
+      navigation.start()
       scrollContentPane(hotkey === 'ArrowDown' ? 1 : -1)
     },
     options: { preventDefault: false, stopPropagation: false, ignoreInputs: true, conflictBehavior: 'allow' },
   }))
 
   useHotkeys([...shortcuts, ...sideKeys, ...scrollKeys])
+
+  // Captured, so a control that keeps its clicks to itself still ends it.
+  document.addEventListener('pointerdown', navigation.end, { capture: true })
+  onScopeDispose(() => document.removeEventListener('pointerdown', navigation.end, { capture: true }))
 }

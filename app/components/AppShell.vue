@@ -16,6 +16,7 @@ const { prsShown: stackPrsShown } = useStacks()
 const { selected: onAgentTab } = useAgentTab()
 const { active: onboardingActive } = useOnboarding()
 const { openDocumentId } = useDocuments()
+const { active: navigating } = useKeyboardNavigation()
 
 let stopListening: (() => void)[] = []
 onMounted(async () => {
@@ -74,7 +75,7 @@ const list = computed(() => {
           @click="setSidebarHidden(false)"
         />
       </AppTooltip>
-      <div class="min-w-0 min-h-0 flex flex-col" :class="lanesBasis">
+      <div class="min-w-0 min-h-0 flex flex-col" :class="[lanesBasis, { navigating }]">
         <DetailPrHeader v-if="headerSpansLanes" />
         <StacksPageHeader v-else-if="selection.kind === 'stack' && selectedStack" />
         <!-- The PRs of a stack take both panes, to compare them side by side. -->
@@ -83,14 +84,14 @@ const list = computed(() => {
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <ActivityPage v-else-if="selection.kind === 'activity'" />
         <DocumentsPage v-else-if="selection.kind === 'document'" :document-id="selection.id" />
-        <div v-else class="list-and-content flex-1 min-h-0 flex">
+        <div v-else class="flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"
             resizable
             :default-size="380"
             :min-size="260"
             :max-size="680"
-            :ui="{ root: [root, 'shrink', 'list-pane'] }"
+            :ui="{ root: [root, 'shrink'] }"
           >
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
@@ -142,13 +143,14 @@ const list = computed(() => {
 
 <style scoped>
 /*
- * The list beside the content shows its pick strongly while the user is on the list, and
- * faded while they're in the content, as macOS lists do. Neutral, since blue means "needs you".
+ * While the user moves with keys, what the keys act on is marked, as a focus ring would be:
+ * the highlighted row, or the pane they went into.
  */
-.list-and-content :deep(.list-pane .list-item-selected) {
-  background-color: var(--ui-bg-accented);
+.navigating:not(:has([data-arrow-scroll]:focus-within)) :deep(.list-item-selected) {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
 }
-.list-and-content:has([data-arrow-scroll]:focus-within) :deep(.list-pane .list-item-selected) {
-  background-color: color-mix(in oklab, var(--ui-bg-accented) 30%, transparent);
+.navigating :deep([data-arrow-scroll]:focus) {
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--ui-primary) 50%, transparent);
 }
 </style>
