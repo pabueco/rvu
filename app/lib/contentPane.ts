@@ -17,6 +17,17 @@ export function enterContentPane() {
   document.querySelector<HTMLElement>(PANE)?.focus()
 }
 
+/** How far ↓ and ↑ scroll the content, about a line and a half of text. */
+export const CONTENT_LINE = 40
+
+/**
+ * WebKit on macOS takes ↓ and ↑ as moving a text cursor and scrolls only along with one,
+ * so a pane the user went into, which has none, scrolls by this. Space and Page Down work as is.
+ */
+export function scrollContentPane(direction: 1 | -1) {
+  document.activeElement?.closest<HTMLElement>(PANE)?.scrollBy({ top: direction * CONTENT_LINE })
+}
+
 export function leaveContentPane() {
   const focused = document.activeElement
   if (focused instanceof HTMLElement && focused.closest(PANE)) focused.blur()

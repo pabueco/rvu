@@ -3,7 +3,13 @@ import type { ItemAnswer } from '@core/agents/reports'
 import { canToggleResolved } from '@core/domain/types'
 import { isPage, isStackTab, type PrTab } from '@core/views/selection'
 import type { RoleFilter } from '@core/views/roleFilter'
-import { enterContentPane, inContentPane, keepContentFocus, leaveContentPane } from '~/lib/contentPane'
+import {
+  enterContentPane,
+  inContentPane,
+  keepContentFocus,
+  leaveContentPane,
+  scrollContentPane,
+} from '~/lib/contentPane'
 import { CONTENT_TEXT_SIZE, UI_ZOOM } from '~/lib/displaySize'
 import { SHORTCUTS, type ShortcutId } from '~/lib/shortcuts'
 import { useActivityPage } from './useActivityPage'
@@ -325,8 +331,8 @@ export function useKeyboardShortcuts() {
       options: { ignoreInputs: ignoreInputs ?? 'auto' },
     })),
   )
-  // Taken only on their side, so in the content the arrows scroll it, and Esc in a field stays the field's.
-  // Passed on, so a menu or dialog that closes on Esc from the window still gets it.
+  // Taken only on their side, so Esc in a field stays the field's. Passed on, so a menu
+  // or dialog that closes on Esc from the window still gets it.
   const sideKeys: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, sideKeys }) => {
     if (!sideKeys) return []
     const forContent = sideKeys.side === 'content'
@@ -341,5 +347,16 @@ export function useKeyboardShortcuts() {
     }))
   })
 
-  useHotkeys([...shortcuts, ...sideKeys])
+  // In the content, ↓ and ↑ scroll it. They share their keys with the list's side, which stands back there.
+  const scrollKeys: UseHotkeyDefinition[] = (['ArrowDown', 'ArrowUp'] as const).map(hotkey => ({
+    hotkey,
+    callback: (event: KeyboardEvent) => {
+      if (overlayOpen() || inTerminal() || !inContentPane()) return
+      event.preventDefault()
+      scrollContentPane(hotkey === 'ArrowDown' ? 1 : -1)
+    },
+    options: { preventDefault: false, stopPropagation: false, ignoreInputs: true, conflictBehavior: 'allow' },
+  }))
+
+  useHotkeys([...shortcuts, ...sideKeys, ...scrollKeys])
 }
