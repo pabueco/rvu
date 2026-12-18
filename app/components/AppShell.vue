@@ -142,15 +142,8 @@ const list = computed(() => {
 </template>
 
 <style scoped>
-/*
- * While the user moves with keys, what the keys act on is marked, as a focus ring would be:
- * the highlighted row, or the pane they went into.
- */
-.navigating:not(:has([data-arrow-scroll]:focus-within)) :deep(.list-item-selected) {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: -2px;
-}
+/* While the user moves with keys, the pane they went into is marked, as a focus ring would be. */
 .navigating :deep([data-arrow-scroll]:focus) {
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--ui-primary) 50%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ui-primary) 50%, transparent);
 }
 </style>
