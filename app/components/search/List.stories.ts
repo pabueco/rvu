@@ -50,6 +50,9 @@ const searching = (term: string, group: SearchGroup = 'files', seed: WorkspaceSe
     },
   })
 
+/** The Search tab just opened: the field waits for a term, with no counts yet. */
+export const NothingTyped = meta.story({ decorators: [searching('')] })
+
 /** `limit` in the changed files, in code the PR changed and code it didn't. */
 export const FilesFound = meta.story({ decorators: [searching('limit')] })
 

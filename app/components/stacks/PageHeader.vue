@@ -59,7 +59,7 @@ const tabs = computed(() => [
     shortcut: 'goFiles' as const,
     count: tabCounts.files.value,
   },
-  ...(search.tab.value ? [{ ...search.tab.value, tooltip: undefined }] : []),
+  { ...search.tab.value, tooltip: undefined },
 ])
 
 function showTab(value: string | number) {
@@ -101,7 +101,6 @@ function showTab(value: string | number) {
           </template>
           <template #trailing="{ item }">
             <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
-            <SearchCloseButton v-if="item.value === 'search'" />
           </template>
         </UTabs>
 
