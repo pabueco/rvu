@@ -27,6 +27,7 @@ import { usePreferences } from './usePreferences'
 import { useFiles } from './useFiles'
 import { usePrSelection } from './usePrSelection'
 import { useReports } from './useReports'
+import { useSearch } from './useSearch'
 import { useStacks } from './useStacks'
 import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { useThreadNavigation } from './useThreadNavigation'
@@ -84,6 +85,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
   const commands = usePrCommands()
   const stackCommands = useStackCommands()
   const prSelection = usePrSelection()
+  const search = useSearch()
   const { openSettings, shortcutsOpen, commandBarOpen, addRepoOpen } = useAppDialogs()
   const { openFind } = useFind()
   const { togglePanel } = useRunPanel()
@@ -106,8 +108,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
-  /** A stack page has Conversation and Files tabs too, so T C and T F work there. It has no Agent tab. */
+  /** A stack page has Conversation and Files tabs too, so T C and T F work there. It has no Agent tab. Search is there while a search is. */
   function showTab(tab: PrTab) {
+    if (tab === 'search' && !search.active.value) return
     if (selection.value.kind === 'stack') {
       if (isStackTab(tab)) stackTab.value = tab
       return
@@ -138,6 +141,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
 
   /** The list in front of the user, which `j`, `k` and `n` move through. */
   function listOnScreen(): { step: (direction: 1 | -1) => void; next: () => void } {
+    // Nothing among the results needs the user, so `n` has nothing to go to.
+    if (search.shown.value) return { step: search.step, next: () => {} }
     if (stacks.prsShown.value) return { step: stacks.page.step, next: stacks.page.nextYours }
     if (files.shown.value) return { step: files.step, next: files.selectNextUnseen }
     if (selection.value.kind === 'overview') return { step: stacks.overview.step, next: stacks.overview.nextYours }
@@ -208,6 +213,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goConversation: () => showTab('conversation'),
     goFiles: () => showTab('files'),
     goAgent: () => showTab('agent'),
+    goSearch: () => showTab('search'),
     goStack,
     goStackPrs: () => {
       if (selection.value.kind === 'stack') stackTab.value = 'prs'
@@ -293,6 +299,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       commandBarOpen.value = true
     },
     find: openFind,
+    searchPr: search.start,
     showShortcuts: () => {
       shortcutsOpen.value = true
     },

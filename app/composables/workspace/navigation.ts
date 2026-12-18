@@ -227,8 +227,9 @@ function goBy(delta: 1 | -1) {
 export const goBack = () => goBy(-1)
 export const goForward = () => goBy(1)
 
-export function stepToThread(view: ThreadView) {
-  void showThread(view)
+/** Opens the thread at `messageId` when given, else where reading picks up. */
+export function stepToThread(view: ThreadView, messageId?: string) {
+  void showThread(view, messageId)
   steppedTo = view.thread.key
 }
 

@@ -112,6 +112,12 @@ const shownList = computed(() => {
   return loaded?.status === 'ready' ? loaded.value : []
 })
 
+/** Whether the shown files are still on their way. */
+const filesLoading = computed(() => {
+  const loaded = shownFiles.value?.files
+  return !loaded || loaded.status === 'loading'
+})
+
 function folderKey(path: string) {
   return collapseKeys.fileFolder(shownFiles.value?.key ?? '', path)
 }
@@ -368,6 +374,7 @@ export function useFiles() {
     shownFiles,
     shownList,
     shownVersion,
+    filesLoading,
     localVersion,
     differing,
     localDiffers,
