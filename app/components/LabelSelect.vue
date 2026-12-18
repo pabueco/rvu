@@ -2,6 +2,7 @@
 import type { Label } from '@core/domain/types'
 import type { MixedPicks } from '~/composables/useMixedPick'
 import { pickerLabels } from '~/lib/labelPicker'
+import { searchInputAttrs } from '~/lib/searchInput'
 
 // Picks a repo's labels, searching their names and descriptions. Picks are applied
 // together when the menu closes, as on GitHub, so ticking several makes one change. What
@@ -71,7 +72,7 @@ function setOpen(value: boolean) {
     value-key="value"
     multiple
     :filter-fields="['label', 'description']"
-    :search-input="{ placeholder: 'Search labels…' }"
+    :search-input="{ ...searchInputAttrs, placeholder: 'Search labels…' }"
     :disabled="disabled"
     variant="none"
     color="neutral"

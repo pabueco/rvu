@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { MixedPicks } from '~/composables/useMixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
+import { searchInputAttrs } from '~/lib/searchInput'
 
 // Picks people to review, searching the repo's mentionable users by login and name.
 // Picks are applied together when the menu closes, as on GitHub, so choosing several
@@ -89,7 +90,7 @@ function setOpen(value: boolean) {
     value-key="value"
     multiple
     :filter-fields="['label', 'description']"
-    :search-input="{ placeholder: 'Search people…' }"
+    :search-input="{ ...searchInputAttrs, placeholder: 'Search people…' }"
     :disabled="disabled"
     variant="none"
     color="neutral"

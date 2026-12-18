@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Action } from '@core/actions/action'
 import { ITEM_SECTIONS, itemId, type ItemRef, type ItemSection, type PickableItem } from '@core/actions/items'
+import { searchInputAttrs } from '~/lib/searchInput'
 
 // Picks the comments and items an action works on, and can start it with them.
 // The tabindexes are for WebKit, as in the Run menu.
@@ -60,6 +61,7 @@ const fuse = computed(() => ({ resultLimit: props.items.length }))
     value-key="id"
     :groups="groups"
     :fuse="fuse"
+    :input="searchInputAttrs"
     preserve-group-order
     placeholder="Search comments and items…"
     :ui="{

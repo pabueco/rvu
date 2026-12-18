@@ -10,6 +10,7 @@ import {
   type DiffLayout,
 } from '~/lib/codeDisplay'
 import { SAMPLE_PATCH } from './samplePatch'
+import { searchInputAttrs } from '~/lib/searchInput'
 import { whenPicked } from '~/lib/whenPicked'
 
 const { codeDisplay, setCodeDisplay } = usePreferences()
@@ -77,6 +78,7 @@ const setLigatures = (on: boolean) =>
             :model-value="codeDisplay.lightTheme"
             :items="lightThemeOptions"
             value-key="value"
+            :search-input="searchInputAttrs"
             class="w-56"
             @update:model-value="pickLightTheme"
           />
@@ -88,6 +90,7 @@ const setLigatures = (on: boolean) =>
             :model-value="codeDisplay.darkTheme"
             :items="darkThemeOptions"
             value-key="value"
+            :search-input="searchInputAttrs"
             class="w-56"
             @update:model-value="pickDarkTheme"
           />

@@ -2,6 +2,7 @@
 import { sameLogin } from '@core/domain/threadState'
 import type { Actor } from '@core/domain/types'
 import type { PeopleFilter } from '@core/views/activity'
+import { searchInputAttrs } from '~/lib/searchInput'
 
 // Who did it: one person, everyone else, or agents and bots, grouped as the Files tab's
 // Comments menu groups them, each with how much they did in the days shown.
@@ -81,7 +82,7 @@ function pick(value: string | null | undefined) {
     :model-value="picked?.value"
     :items="groups"
     value-key="value"
-    :search-input="{ placeholder: 'Search people…' }"
+    :search-input="{ ...searchInputAttrs, placeholder: 'Search people…' }"
     clear
     placeholder="Everyone"
     variant="ghost"

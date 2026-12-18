@@ -10,6 +10,7 @@ import {
 } from '@core/views/commandBar'
 import { actionIcon } from '~/lib/actionModes'
 import { keepMovedFocus } from '~/lib/keepMovedFocus'
+import { searchInputAttrs } from '~/lib/searchInput'
 import { openExternal } from '~/platform/tauri'
 import { PR_STATE_BADGES } from '~/lib/badges'
 import { APP_COMMANDS, findShortcut, PR_COMMANDS, STACK_COMMANDS, type ShortcutId } from '~/lib/shortcuts'
@@ -39,11 +40,6 @@ const { canSelect } = usePrSelection()
 const { shownDocumentId } = useDocuments()
 
 const term = ref('')
-
-// macOS autocorrect opens a suggestion bubble that swallows ↑/↓. Nuxt UI's input type leaves out
-// autocorrect and spellcheck, though UInput passes them on to the <input>. Naming the object lets
-// them through, where an inline literal would fail TypeScript's check for unknown keys.
-const searchInputAttrs = { autocomplete: 'off', autocorrect: 'off', spellcheck: false }
 
 // Only the palette reads these, so nothing is worked out while it's closed.
 const entries = computed(() => (viewer.value ? commandBarPrs(snapshots.value.values(), viewer.value) : []))
