@@ -381,7 +381,7 @@ A repo's checkout is often one of several folders it's checked out in. The app r
 
 ### Keyboard
 
-- `↓` / `↑` do what `j` / `k` do on a list. `→`, `l` and `Enter` go into the thread, diff, document or Agent item beside the list, where the arrows, Space and Page Up/Down scroll it, as they do after a click. `←`, `h` and `Esc` go back to the list. `j` / `k` and `n` move the list from there too, and focus stays in the content. The list's highlighted row is solid while the user is on the list and faint while they're in the content, as in macOS lists. Actions has none of this, since its content is a terminal.
+- `↓` / `↑` do what `j` / `k` do on a list. `→`, `l` and `Enter` go into the thread, diff, document or Agent item beside the list, where the arrows, Space and Page Up/Down scroll it, as they do after a click. `←`, `h` and `Esc` go back to the list. `j` / `k` and `n` move the list from there too, and focus stays in the content. While the user moves with keys, the content they went into has a thin blue inner line, as a focus ring would. A click hides it. Actions has none of this, since its content is a terminal.
 - `j` / `k` move between threads, `n` jumps to the next thread that needs you. In the Files tab they move between files, and `n` goes to the next file not seen yet.
 - On the stack page's PRs tab, they move a highlighted row, and `n` goes to the next PR that's the user's move.
 - `Shift+J` / `Shift+K` step to the PR below or above in the stack.
