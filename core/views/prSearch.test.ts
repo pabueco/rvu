@@ -84,7 +84,14 @@ describe('searchPr', () => {
     const results = searchPr(input({ files: [{ file, text: 'b\n' }] }))!
 
     expect(results.files).toEqual([
-      { path: 'src/retry.ts', nameSpans: [{ start: 4, end: 9 }], hits: [], changedOnly: false },
+      {
+        path: 'src/retry.ts',
+        status: 'modified',
+        nameSpans: [{ start: 4, end: 9 }],
+        hits: [],
+        changedOnly: false,
+        count: 1,
+      },
     ])
   })
 

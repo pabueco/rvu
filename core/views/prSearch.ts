@@ -1,6 +1,6 @@
-import { isSettled, type Item } from '@core/agents/reports'
+import { isSettled, type Item, type ItemAnswer } from '@core/agents/reports'
 import { parseDiffHunk, type DiffLine } from '@core/domain/diffHunk'
-import type { FileChange } from '@core/domain/prFiles'
+import type { FileChange, FileStatus } from '@core/domain/prFiles'
 import { fileOf } from '@core/domain/threadActivity'
 import type { ThreadView } from '@core/domain/threadView'
 import type { DiffSide, ThreadRecord } from '@core/domain/types'
@@ -31,11 +31,14 @@ export interface LineHit {
 
 export interface FileResult {
   path: string
+  status: FileStatus
   /** Matches in the path itself, for marking the header. */
   nameSpans: Span[]
   hits: LineHit[]
   /** Whole files was asked for, but only the changed lines could be searched. */
   changedOnly: boolean
+  /** Its matches, in its name and its lines. */
+  count: number
 }
 
 export interface Snippet {
@@ -68,6 +71,7 @@ export interface ItemResult {
   reporter: string
   /** Dismissed or done. */
   answered: boolean
+  answer: ItemAnswer['kind'] | null
   count: number
 }
 
@@ -87,6 +91,12 @@ export type SearchRow =
   | { kind: 'hit'; path: string; hit: LineHit }
   | { kind: 'thread'; thread: ThreadResult }
   | { kind: 'item'; item: ItemResult }
+
+/** What picking a result shows: a line of a file, a thread at a comment, or an agent item. */
+export type SearchPick =
+  | { kind: 'file'; path: string; side: DiffSide; line: number }
+  | { kind: 'thread'; threadKey: string; messageId: string }
+  | { kind: 'item'; prKey: string; key: string }
 
 const MIN_TERM_LENGTH = 2
 /** How much of a line a snippet keeps before its first match. */
@@ -187,7 +197,14 @@ function searchFile(
 
   if (hits.length === 0 && nameSpans.length === 0) return null
 
-  return { path: file.path, nameSpans, hits, changedOnly: whole && text === null && file.patch !== null }
+  return {
+    path: file.path,
+    status: file.status,
+    nameSpans,
+    hits,
+    changedOnly: whole && text === null && file.patch !== null,
+    count: nameSpans.length + sum(hits.map(hit => hit.spans.length)),
+  }
 }
 
 function placeOf(thread: ThreadRecord): string {
@@ -238,6 +255,7 @@ function searchItem({ item, reporter, prNumber }: SearchInput['items'][number], 
     snippet: lines[0] ? snippetOf(lines[0]) : null,
     reporter,
     answered: isSettled(item),
+    answer: item.answer?.kind ?? null,
     count,
   }
 }
@@ -253,7 +271,7 @@ export function searchPr({ term, options, scope, threads, items, files }: Search
 
   return {
     files: fileResults,
-    fileMatches: sum(fileResults.map(file => file.nameSpans.length + sum(file.hits.map(hit => hit.spans.length)))),
+    fileMatches: sum(fileResults.map(file => file.count)),
     threads: threadResults,
     threadMatches: sum(threadResults.map(thread => thread.count)),
     items: itemResults,
@@ -273,4 +291,19 @@ export function searchRows(results: PrSearchResults, group: SearchGroup, folded:
 
     return [header, ...file.hits.map(hit => ({ kind: 'hit' as const, path: file.path, hit }))]
   })
+}
+
+/** What picking a row shows. A file's header isn't a result. */
+export function pickFor(row: SearchRow): SearchPick | null {
+  if (row.kind === 'hit') return { kind: 'file', path: row.path, side: row.hit.side, line: row.hit.line }
+  if (row.kind === 'thread') return { kind: 'thread', threadKey: row.thread.threadKey, messageId: row.thread.messageId }
+  if (row.kind === 'item') return { kind: 'item', prKey: row.item.prKey, key: row.item.key }
+  return null
+}
+
+/** Tells picks apart, and rows by the pick they make. */
+export function pickKey(target: SearchPick): string {
+  if (target.kind === 'file') return `file:${target.path}:${target.side}:${target.line}`
+  if (target.kind === 'thread') return `thread:${target.threadKey}`
+  return `item:${target.prKey}:${target.key}`
 }

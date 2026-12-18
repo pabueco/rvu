@@ -1,8 +1,16 @@
 import { computed, effectScope, nextTick, ref, shallowRef, watch } from 'vue'
 import { reporterName } from '@core/agents/reports'
-import type { DiffSide } from '@core/domain/types'
 import { stepItem } from '@core/views/navigation'
-import { searchPr, searchRows, type SearchGroup, type SearchInput, type SearchRow } from '@core/views/prSearch'
+import {
+  pickFor,
+  pickKey,
+  searchPr,
+  searchRows,
+  type SearchGroup,
+  type SearchInput,
+  type SearchPick,
+  type SearchRow,
+} from '@core/views/prSearch'
 import { openShadowRoots, selectionToFind } from '~/lib/findText'
 import { selectOnAgentTab } from './agentSelection'
 import { searchOptionsPreference, type SearchSettings } from './preferences/settings'
@@ -11,11 +19,6 @@ import { useReports } from './useReports'
 import { useWorkspace } from './useWorkspace'
 import { historyOf } from './workspace/history'
 import { whenReady } from './workspace/services'
-
-export type SearchPick =
-  | { kind: 'file'; path: string; side: DiffSide; line: number }
-  | { kind: 'thread'; threadKey: string; messageId: string }
-  | { kind: 'item'; prKey: string; key: string }
 
 /** The page the search belongs to, by its subject's key. Null while there's no search. */
 const pageKey = ref<string | null>(null)
@@ -208,21 +211,6 @@ function pick(next: SearchPick) {
     const view = subjectThreads.value.find(candidate => candidate.thread.key === next.threadKey)
     if (view) stepToThread(view, next.messageId)
   })
-}
-
-/** What picking a row shows. A file's header isn't a result. */
-function pickFor(row: SearchRow): SearchPick | null {
-  if (row.kind === 'hit') return { kind: 'file', path: row.path, side: row.hit.side, line: row.hit.line }
-  if (row.kind === 'thread') return { kind: 'thread', threadKey: row.thread.threadKey, messageId: row.thread.messageId }
-  if (row.kind === 'item') return { kind: 'item', prKey: row.item.prKey, key: row.item.key }
-  return null
-}
-
-/** Tells picks apart, and rows by the pick they make. */
-function pickKey(target: SearchPick): string {
-  if (target.kind === 'file') return `file:${target.path}:${target.side}:${target.line}`
-  if (target.kind === 'thread') return `thread:${target.threadKey}`
-  return `item:${target.prKey}:${target.key}`
 }
 
 function step(direction: 1 | -1) {
