@@ -1,0 +1,276 @@
+import { isSettled, type Item } from '@core/agents/reports'
+import { parseDiffHunk, type DiffLine } from '@core/domain/diffHunk'
+import type { FileChange } from '@core/domain/prFiles'
+import { fileOf } from '@core/domain/threadActivity'
+import type { ThreadView } from '@core/domain/threadView'
+import type { DiffSide, ThreadRecord } from '@core/domain/types'
+import { matchLines, matchSpans, textMatcher, type LineMatch, type MatchOptions, type Span } from './textMatch'
+
+/** Whole files searches each changed file's new version and its removed lines, changed lines only the patch's changes. */
+export type FileScope = 'whole' | 'changed'
+
+export interface SearchInput {
+  term: string
+  options: MatchOptions
+  scope: FileScope
+  threads: ThreadView[]
+  /** The agent items, each with who reported it (`reporterName` of its report) and its PR's number. */
+  items: { item: Item; reporter: string; prNumber: number }[]
+  /** Text: the file's whole new version; null when it isn't read (yet) or couldn't be. */
+  files: { file: FileChange; text: string | null }[]
+}
+
+export interface LineHit {
+  /** 'old' only for a removed line. */
+  side: DiffSide
+  line: number
+  text: string
+  change: 'added' | 'removed' | null
+  spans: Span[]
+}
+
+export interface FileResult {
+  path: string
+  /** Matches in the path itself, for marking the header. */
+  nameSpans: Span[]
+  hits: LineHit[]
+  /** Whole files was asked for, but only the changed lines could be searched. */
+  changedOnly: boolean
+}
+
+export interface Snippet {
+  text: string
+  spans: Span[]
+}
+
+export interface ThreadResult {
+  threadKey: string
+  prKey: string
+  prNumber: number
+  /** "Description", "Main thread", "Review" or `deliver.ts:41`. */
+  place: string
+  /** Who wrote in the thread, oldest first, without repeats. */
+  people: string[]
+  resolved: boolean
+  /** The first matching comment, to open the thread at. */
+  messageId: string
+  snippet: Snippet
+  count: number
+}
+
+export interface ItemResult {
+  prKey: string
+  prNumber: number
+  key: string
+  title: Snippet
+  /** The first matching line of its text, as a thread's snippet; null when only the title matches. */
+  snippet: Snippet | null
+  reporter: string
+  /** Dismissed or done. */
+  answered: boolean
+  count: number
+}
+
+export interface PrSearchResults {
+  files: FileResult[]
+  fileMatches: number
+  threads: ThreadResult[]
+  threadMatches: number
+  items: ItemResult[]
+  itemMatches: number
+}
+
+export type SearchGroup = 'files' | 'conversation' | 'agent'
+
+export type SearchRow =
+  | { kind: 'file'; file: FileResult; folded: boolean }
+  | { kind: 'hit'; path: string; hit: LineHit }
+  | { kind: 'thread'; thread: ThreadResult }
+  | { kind: 'item'; item: ItemResult }
+
+const MIN_TERM_LENGTH = 2
+/** How much of a line a snippet keeps before its first match. */
+const SNIPPET_LEAD = 30
+
+const spanCount = (lines: LineMatch[]) => lines.reduce((sum, line) => sum + line.spans.length, 0)
+const sum = (counts: number[]) => counts.reduce((total, count) => total + count, 0)
+
+/** The line from shortly before its first match, with `…` where it was cut. */
+function snippetOf({ text, spans }: LineMatch): Snippet {
+  const cut = Math.max(0, spans[0]!.start - SNIPPET_LEAD)
+  if (cut === 0) return { text, spans }
+
+  const shift = cut - 1
+  return {
+    text: `…${text.slice(cut)}`,
+    spans: spans.map(span => ({ start: span.start - shift, end: span.end - shift })),
+  }
+}
+
+/** The patch's added and removed lines that match, in the patch's order. */
+function changedHits(patch: DiffLine[], matcher: RegExp): LineHit[] {
+  return patch.flatMap(line => {
+    if (line.type !== 'add' && line.type !== 'del') return []
+
+    const spans = matchSpans(line.text, matcher)
+    if (spans.length === 0) return []
+
+    return line.type === 'add'
+      ? [{ side: 'new' as const, line: line.newLine!, text: line.text, change: 'added' as const, spans }]
+      : [{ side: 'old' as const, line: line.oldLine!, text: line.text, change: 'removed' as const, spans }]
+  })
+}
+
+/**
+ * Where each removed line goes among the new version's lines: before the new line that follows
+ * it in the patch, or after the hunk's last new line when nothing follows it there.
+ */
+function removedPositions(patch: DiffLine[]): Map<number, number> {
+  const positions = new Map<number, number>()
+  let waiting: number[] = []
+  let lastNew: number | null = null
+
+  const place = (position: number) => {
+    for (const oldLine of waiting) positions.set(oldLine, position)
+    waiting = []
+  }
+
+  for (const line of patch) {
+    if (line.type === 'hunk') {
+      place(lastNew === null ? Infinity : lastNew + 1)
+      lastNew = null
+    } else if (line.type === 'del') {
+      waiting.push(line.oldLine!)
+    } else {
+      place(line.newLine!)
+      lastNew = line.newLine
+    }
+  }
+  place(lastNew === null ? Infinity : lastNew + 1)
+
+  return positions
+}
+
+/** Every matching line of the new version, with the removed lines placed where the diff shows them. */
+function wholeHits(text: string, patch: DiffLine[], matcher: RegExp): LineHit[] {
+  const added = new Set(patch.flatMap(line => (line.type === 'add' ? [line.newLine!] : [])))
+  const newHits: LineHit[] = matchLines(text, matcher).map(({ line, text: lineText, spans }) => ({
+    side: 'new',
+    line,
+    text: lineText,
+    change: added.has(line) ? 'added' : null,
+    spans,
+  }))
+  const removed = changedHits(patch, matcher).filter(hit => hit.side === 'old')
+
+  const positions = removedPositions(patch)
+  const sortKey = (hit: LineHit): [number, number] =>
+    hit.side === 'old' ? [positions.get(hit.line) ?? Infinity, 0] : [hit.line, 1]
+
+  return [...removed, ...newHits].sort((a, b) => {
+    const [aAt, aRank] = sortKey(a)
+    const [bAt, bRank] = sortKey(b)
+    return aAt - bAt || aRank - bRank
+  })
+}
+
+function searchFile(
+  { file, text }: SearchInput['files'][number],
+  scope: FileScope,
+  matcher: RegExp,
+): FileResult | null {
+  const patch = parseDiffHunk(file.patch)
+  // A removed file has no new version: its removed lines are all of it.
+  const whole = scope === 'whole' && file.status !== 'removed'
+  const hits = whole && text !== null ? wholeHits(text, patch, matcher) : changedHits(patch, matcher)
+  const nameSpans = matchSpans(file.path, matcher)
+
+  if (hits.length === 0 && nameSpans.length === 0) return null
+
+  return { path: file.path, nameSpans, hits, changedOnly: whole && text === null && file.patch !== null }
+}
+
+function placeOf(thread: ThreadRecord): string {
+  if (thread.kind === 'description') return 'Description'
+  if (thread.kind === 'review_summary') return 'Review'
+  return fileOf(thread) ?? 'Main thread'
+}
+
+function searchThread(view: ThreadView, matcher: RegExp): ThreadResult | null {
+  // The description opens the main thread too, but it's found as the description.
+  const messages = view.messages.filter(message => message.kind !== 'description' || view.thread.kind === 'description')
+
+  let first: { messageId: string; snippet: Snippet } | null = null
+  let count = 0
+  for (const message of messages) {
+    const lines = matchLines(message.body ?? '', matcher)
+    if (lines.length === 0) continue
+
+    count += spanCount(lines)
+    first ??= { messageId: message.id, snippet: snippetOf(lines[0]!) }
+  }
+  if (!first) return null
+
+  const logins = messages.flatMap(message => (message.actor ? [message.actor.login] : []))
+  return {
+    threadKey: view.thread.key,
+    prKey: view.pr.key,
+    prNumber: view.pr.number,
+    place: placeOf(view.thread),
+    people: [...new Set(logins)],
+    resolved: view.thread.isResolved,
+    ...first,
+    count,
+  }
+}
+
+function searchItem({ item, reporter, prNumber }: SearchInput['items'][number], matcher: RegExp): ItemResult | null {
+  const titleSpans = matchSpans(item.title, matcher)
+  const lines = matchLines(item.text, matcher)
+  const count = titleSpans.length + spanCount(lines)
+  if (count === 0) return null
+
+  return {
+    prKey: item.prKey,
+    prNumber,
+    key: item.key,
+    title: { text: item.title, spans: titleSpans },
+    snippet: lines[0] ? snippetOf(lines[0]) : null,
+    reporter,
+    answered: isSettled(item),
+    count,
+  }
+}
+
+/** Every match of the term in the PR's files, threads and agent items, in their order. Null below two characters. */
+export function searchPr({ term, options, scope, threads, items, files }: SearchInput): PrSearchResults | null {
+  if (term.trim().length < MIN_TERM_LENGTH) return null
+  const matcher = textMatcher(term, options)!
+
+  const fileResults = files.flatMap(file => searchFile(file, scope, matcher) ?? [])
+  const threadResults = threads.flatMap(view => searchThread(view, matcher) ?? [])
+  const itemResults = items.flatMap(entry => searchItem(entry, matcher) ?? [])
+
+  return {
+    files: fileResults,
+    fileMatches: sum(fileResults.map(file => file.nameSpans.length + sum(file.hits.map(hit => hit.spans.length)))),
+    threads: threadResults,
+    threadMatches: sum(threadResults.map(thread => thread.count)),
+    items: itemResults,
+    itemMatches: sum(itemResults.map(entry => entry.count)),
+  }
+}
+
+/** The rows of one group in order, a folded file without its hits. The list draws them and the keys step through them. */
+export function searchRows(results: PrSearchResults, group: SearchGroup, folded: ReadonlySet<string>): SearchRow[] {
+  if (group === 'conversation') return results.threads.map(thread => ({ kind: 'thread', thread }))
+  if (group === 'agent') return results.items.map(item => ({ kind: 'item', item }))
+
+  return results.files.flatMap(file => {
+    const isFolded = folded.has(file.path)
+    const header: SearchRow = { kind: 'file', file, folded: isFolded }
+    if (isFolded) return [header]
+
+    return [header, ...file.hits.map(hit => ({ kind: 'hit' as const, path: file.path, hit }))]
+  })
+}
