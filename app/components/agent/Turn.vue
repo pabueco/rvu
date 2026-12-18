@@ -19,6 +19,16 @@ const questionHtml = computed(() => renderLocally(props.turn.question))
 const answer = computed(() => props.turn.answer)
 const answered = computed(() => (answer.value ? shortAgo(answer.value.at, now.value) : ''))
 const answerHtml = computed(() => (answer.value ? renderLocally(answer.value.text) : ''))
+
+// An answer that comes in while it's shown is scrolled to, from its start, as it can be longer than the view.
+const answerCard = ref<{ $el: HTMLElement } | null>(null)
+watch(
+  () => Boolean(answer.value),
+  (hasAnswer, hadAnswer) => {
+    if (hasAnswer && !hadAnswer) answerCard.value?.$el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  },
+  { flush: 'post' },
+)
 /** The run's merge base and head, which its references to lines are read at. */
 const commits = computed(() => {
   const { base, head } = props.turn
@@ -84,7 +94,7 @@ async function stopRun() {
       <MarkdownBody :html="questionHtml" variant="comment" />
     </DetailMessageCard>
 
-    <DetailMessageCard v-if="answer">
+    <DetailMessageCard v-if="answer" ref="answerCard">
       <template #header>
         <header class="turn-header">
           <UAvatar :icon="AGENT_ICON" size="2xs" />
