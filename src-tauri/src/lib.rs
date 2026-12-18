@@ -103,6 +103,17 @@ async fn git_show_file(
 }
 
 #[tauri::command]
+async fn git_show_files(
+    checkout: String,
+    commit: String,
+    paths: Vec<String>,
+) -> Result<Option<Vec<Option<String>>>, String> {
+    tauri::async_runtime::spawn_blocking(move || tools::git_show_files(&checkout, &commit, &paths))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn git_worktrees(checkout: String) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || tools::git_worktrees(&checkout))
         .await
@@ -643,6 +654,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_rev_list,
         git_merge_file,
         git_show_file,
+        git_show_files,
         git_worktrees,
         git_worktree_status,
         agent_worktree_prepare,
@@ -707,6 +719,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         git_rev_list,
         git_merge_file,
         git_show_file,
+        git_show_files,
         git_worktrees,
         git_worktree_status,
         agent_worktree_prepare,

@@ -252,6 +252,12 @@ export function gitShowFile(checkout: string, commit: string, path: string): Pro
   return invoke<string | null>('git_show_file', { checkout, commit, path })
 }
 
+/** Many files' contents at a commit, read by one `git` process: one entry per path, null
+ *  when it isn't there or is binary. Null for the whole call when `git` fails. */
+export function gitShowFiles(checkout: string, commit: string, paths: string[]): Promise<(string | null)[] | null> {
+  return invoke<(string | null)[] | null>('git_show_files', { checkout, commit, paths })
+}
+
 /** `git worktree list --porcelain -z`, or null when `git` can't say. */
 export function gitWorktrees(checkout: string): Promise<string | null> {
   return invoke<string | null>('git_worktrees', { checkout })
