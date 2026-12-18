@@ -1,3 +1,4 @@
+import type { MentionableUser } from '@core/compose/editing'
 import type { Actor, Viewer } from '@core/domain/types'
 
 export const viewer: Viewer = { login: 'sam', teams: ['acme/web'] }
@@ -13,3 +14,13 @@ export const linearBot: Actor = { login: 'linear-code', kind: 'bot' }
 export const coderabbit: Actor = { login: 'coderabbitai', kind: 'bot' }
 /** A coding agent pushing fixes to the viewer's PR. */
 export const fixAgent: Actor = { login: 'fix-agent', kind: 'bot' }
+
+/** Who can be mentioned or asked to review in the repos. */
+export const mentionable: MentionableUser[] = [
+  { login: 'sam', name: 'Sam Rivera' },
+  { login: 'anna-k', name: 'Anna Kowalski' },
+  { login: 'jonas', name: 'Jonas Berg' },
+  { login: 'lee-wong', name: 'Lee Wong' },
+  { login: 'linus', name: null },
+  { login: 'lucy', name: 'Lucy Hart' },
+]

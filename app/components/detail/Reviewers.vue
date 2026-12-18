@@ -32,6 +32,7 @@ const badge = computed(() => {
     :repo="currentPr.repo"
     :chosen="commands.requestedReviewers.value"
     :exclude="currentPr.author ? [currentPr.author.login] : []"
+    :reviewed="list.people"
     @apply="commands.setReviewers"
   >
     <!-- A span, as the picker's trigger is the button. Focus, which it hands back as it closes, can't open the list. -->
