@@ -272,13 +272,17 @@ export const snapshotsWithRateLimitMerged: PullSnapshot[] = snapshots.map(s =>
     : s,
 )
 
-/** The session store after a round of feedback: jonas asked for changes, lee approved, and anna, who approved, is asked again. */
+/**
+ * The session store after a round of feedback: jonas asked for changes, lee approved, anna, who
+ * approved, is asked again, and CodeRabbit commented.
+ */
 export const sessionStoreReviewed: PullSnapshot = {
   ...snapshotOf.sessionStore,
   events: [
     ...snapshotOf.sessionStore.events,
     review(sessionStore, jonas, daysAgo(2), 'CHANGES_REQUESTED', 'The store should own the expiry too.'),
     review(sessionStore, lee, hoursAgo(5), 'APPROVED'),
+    review(sessionStore, coderabbit, hoursAgo(4), 'COMMENTED', 'Two nitpicks on the store.'),
   ],
   reviewRequestedAt: { [anna.login]: hoursAgo(1) },
   reviewRequestedBy: { [anna.login]: sam.login },
