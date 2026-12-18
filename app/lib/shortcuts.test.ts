@@ -30,6 +30,28 @@ describe('SHORTCUTS', () => {
   })
 })
 
+describe('the rules', () => {
+  it('jumps inside the PR or stack with T, and to pages with G', () => {
+    expect(shortcutKeys('goConversation')).toEqual(['T', 'C'])
+    expect(shortcutKeys('goFiles')).toEqual(['T', 'F'])
+    expect(shortcutKeys('goAgent')).toEqual(['T', 'A'])
+    expect(shortcutKeys('goMainThread')).toEqual(['T', 'M'])
+    expect(shortcutKeys('goStackPrs')).toEqual(['T', 'P'])
+    expect(shortcutKeys('goStack')).toEqual(['G', 'S'])
+    expect(shortcutKeys('goPrView')).toEqual(['G', 'P'])
+    expect(shortcutKeys('toggleDocumentMarks')).toBe('M')
+  })
+
+  it('groups each sequence under its prefix, and names the prefix in the group', () => {
+    for (const { keys, group } of SHORTCUTS) {
+      const sequence = steps(keys)
+      const prefix = Array.isArray(sequence) ? sequence[0] : null
+      const named = /· (\w)$/.exec(group)?.[1] ?? null
+      expect(named, group).toBe(prefix)
+    }
+  })
+})
+
 describe('findShortcut', () => {
   it('finds global and editor shortcuts', () => {
     expect(findShortcut('copyBranch')).toEqual({ label: 'Copy branch name', keys: ['C', 'B'] })

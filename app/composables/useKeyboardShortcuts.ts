@@ -97,7 +97,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
-  /** A stack page has Conversation and Files tabs too, so G C and G F work there. It has no Agent tab. */
+  /** A stack page has Conversation and Files tabs too, so T C and T F work there. It has no Agent tab. */
   function showTab(tab: PrTab) {
     if (selection.value.kind === 'stack') {
       if (isStackTab(tab)) stackTab.value = tab
@@ -106,12 +106,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     if (ensurePrView()) prTab.value = tab
   }
 
-  /** On a stack page, shows its PRs. Elsewhere opens the stack of the PR on screen, if it has one. */
+  /** Opens the stack of the PR on screen, if it has one. On the stack page itself, T P shows its PRs. */
   function goStack() {
-    if (selection.value.kind === 'stack') {
-      stackTab.value = 'prs'
-      return
-    }
+    if (selection.value.kind === 'stack') return
     if (currentPr.value && currentStack.value) stacks.page.openFrom(currentPr.value.key)
   }
 
@@ -197,6 +194,9 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     goFiles: () => showTab('files'),
     goAgent: () => showTab('agent'),
     goStack,
+    goStackPrs: () => {
+      if (selection.value.kind === 'stack') stackTab.value = 'prs'
+    },
     stackUp: () => stacks.stepPr('up'),
     stackDown: () => stacks.stepPr('down'),
     toggleSelecting: answerItemOr('dismiss', () => {

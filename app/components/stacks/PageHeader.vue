@@ -40,9 +40,8 @@ const tabs = computed(() => [
   {
     value: 'prs',
     label: 'PRs',
-    // Here G S shows the PRs, where elsewhere it opens the stack.
     tooltip: 'Show the stack’s PRs',
-    shortcut: 'goStack' as const,
+    shortcut: 'goStackPrs' as const,
     count: stack.value?.members.length,
   },
   {
