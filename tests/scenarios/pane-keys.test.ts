@@ -112,6 +112,28 @@ describe('moving between the list and the content', () => {
     expect(document.activeElement).toBe(field)
   })
 
+  it('passes Esc on to a dialog, which closes on it from the window', async () => {
+    await inboxWithPane()
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const button = document.createElement('button')
+    dialog.append(button)
+    document.body.append(dialog)
+    let reachedWindow = false
+    const listen = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') reachedWindow = true
+    }
+    window.addEventListener('keydown', listen)
+    onTestFinished(() => {
+      window.removeEventListener('keydown', listen)
+      dialog.remove()
+    })
+
+    button.focus()
+    press('Escape')
+    expect(reachedWindow).toBe(true)
+  })
+
   it('leaves Esc to an open menu', async () => {
     const { pane } = await inboxWithPane()
     const menu = document.createElement('div')

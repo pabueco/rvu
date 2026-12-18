@@ -326,6 +326,7 @@ export function useKeyboardShortcuts() {
     })),
   )
   // Taken only on their side, so in the content the arrows scroll it, and Esc in a field stays the field's.
+  // Passed on, so a menu or dialog that closes on Esc from the window still gets it.
   const sideKeys: UseHotkeyDefinition[] = SHORTCUTS.flatMap(({ id, sideKeys }) => {
     if (!sideKeys) return []
     const forContent = sideKeys.side === 'content'
@@ -336,7 +337,7 @@ export function useKeyboardShortcuts() {
         event.preventDefault()
         handlers[id]()
       },
-      options: { preventDefault: false, ignoreInputs: true },
+      options: { preventDefault: false, stopPropagation: false, ignoreInputs: true },
     }))
   })
 

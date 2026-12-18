@@ -81,8 +81,9 @@ function isAvailable(id: ShortcutId): boolean {
       return commands.canReview.value
     case 'goPrView':
       return (selection.value.kind === 'folder' || selection.value.kind === 'stack') && onScreen.thread.value !== null
+    // On the stack page itself, T P shows its PRs.
     case 'goStack':
-      return currentStack.value !== null || selectedStack.value !== null
+      return selection.value.kind !== 'stack' && currentStack.value !== null
     case 'stackUp':
     case 'stackDown':
       return selection.value.kind === 'pr' && currentStack.value !== null
