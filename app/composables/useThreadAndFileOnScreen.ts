@@ -19,14 +19,14 @@ const file = computed<FileChange | null>(() => {
   return files.shown.value ? files.selectedFile.value : null
 })
 
-/** The Files tab's scrolling pane while it's shown, for commands that read where the viewer is in the file. */
-const filePane = shallowRef<HTMLElement | null>(null)
+/** Reads the new file's line in the middle of the Files tab's pane, while it's shown. */
+const fileLineInView = shallowRef<(() => number | null) | null>(null)
 
 /** What's in front of the viewer: the Files tab's file, else the open thread if it's showing. */
 export function useThreadAndFileOnScreen(): {
   thread: ComputedRef<ThreadView | null>
   file: ComputedRef<FileChange | null>
-  filePane: ShallowRef<HTMLElement | null>
+  fileLineInView: ShallowRef<(() => number | null) | null>
 } {
-  return { thread, file, filePane }
+  return { thread, file, fileLineInView }
 }

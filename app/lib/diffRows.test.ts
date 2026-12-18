@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closestLine, drawnLines, expanderIn, findLine, lineBelowExpander, lineInMiddle } from './diffRows'
+import {
+  closestLine,
+  drawnLines,
+  expanderIn,
+  findLine,
+  holdingScroll,
+  lineBelowExpander,
+  lineInMiddle,
+} from './diffRows'
 
 // jsdom doesn't lay out, so each element sits where its `data-top` and `data-height` say.
 beforeEach(() => {
@@ -132,6 +140,12 @@ describe('lineBelowExpander', () => {
     expect(lineBelowExpander(buttonIn(root))).toMatchObject({ side: 'old', line: 20 })
   })
 
+  it('is the first line below for a whole gap shown from the up button, as shift-click does', () => {
+    const root = drawDiff(unified(row(3, 'context', 80) + separator('data-expand-up') + row(12, 'context', 130)))
+
+    expect(lineBelowExpander(buttonIn(root), { wholeGap: true })).toMatchObject({ side: 'new', line: 12 })
+  })
+
   it('is none after the last hunk', () => {
     const root = drawDiff(unified(row(3, 'context', 80) + separator('data-expand-all-button')))
 
@@ -235,5 +249,19 @@ describe('lineInMiddle', () => {
 
   it("is none without the file's diff", () => {
     expect(lineInMiddle(paneWith(row(30, 'context', 80), { fileDiff: false }))).toBeNull()
+  })
+})
+
+describe('holdingScroll', () => {
+  it('scrolls by as much as the held line moved', () => {
+    expect(holdingScroll({ heldTop: 300, rowTop: 400, paneTop: 100 })).toBe(100)
+  })
+
+  it('stops where the shown lines, which start where the held line was, would leave the pane', () => {
+    expect(holdingScroll({ heldTop: 300, rowTop: 700, paneTop: 100 })).toBe(200)
+  })
+
+  it('lets the lines push down a line held above the top of the pane', () => {
+    expect(holdingScroll({ heldTop: 90, rowTop: 500, paneTop: 100 })).toBe(0)
   })
 })

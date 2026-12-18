@@ -11,7 +11,7 @@
 import type { DiffSide } from '@core/domain/types'
 
 /** A line as drawn, with its number on its own side. */
-export interface DrawnLine {
+interface DrawnLine {
   side: DiffSide
   line: number
   element: HTMLElement
@@ -76,19 +76,28 @@ export function expanderIn(path: EventTarget[]): Element | null {
 }
 
 /**
- * The first line of the hunk below a separator, for a button that shows lines over that hunk.
- * None for lines under the hunk above, which grow away from it already, and after the last hunk.
+ * The first line of the hunk below a separator, for a button that shows lines over that hunk,
+ * or the whole gap. None for lines under the hunk above, which grow away from it already, and
+ * after the last hunk.
  */
-export function lineBelowExpander(button: Element): DrawnLine | null {
+export function lineBelowExpander(button: Element, { wholeGap = false } = {}): DrawnLine | null {
   const separator = button.closest('[data-separator]')
-  if (!separator || button.hasAttribute('data-expand-up')) return null
+  const root = button.getRootNode()
+  if (!separator || !(root instanceof ShadowRoot)) return null
+  if (button.hasAttribute('data-expand-up') && !wholeGap) return null
 
   const separatorBottom = separator.getBoundingClientRect().bottom
-  const below = drawnLines(button.getRootNode() as ParentNode).filter(
-    ({ element }) => element.getBoundingClientRect().top >= separatorBottom,
-  )
+  const below = drawnLines(root).filter(({ element }) => element.getBoundingClientRect().top >= separatorBottom)
 
   return closestLine(below, separatorBottom)
+}
+
+/**
+ * How far to scroll the pane to put a held line back after it moved from `heldTop` to `rowTop`.
+ * The shown lines start where the held line was, so it never scrolls them above the pane's top.
+ */
+export function holdingScroll({ heldTop, rowTop, paneTop }: { heldTop: number; rowTop: number; paneTop: number }) {
+  return Math.min(rowTop - heldTop, Math.max(0, heldTop - paneTop))
 }
 
 /**

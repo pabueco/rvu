@@ -13,7 +13,7 @@ import {
 } from '@pierre/diffs'
 import { diffOptions, diffStyleFor, shouldLoadUpFront } from '~/lib/codeDisplay'
 import { markCss, pierreSide, type LineMark } from '~/lib/diffMarks'
-import { expanderIn, findLine, lineBelowExpander } from '~/lib/diffRows'
+import { expanderIn, findLine, holdingScroll, lineBelowExpander } from '~/lib/diffRows'
 import { errorText } from '~/lib/errorText'
 import { scrollingPane } from '~/lib/scrollingPane'
 
@@ -106,6 +106,8 @@ function loaderOf(loadContents: LoadContents): FileDiffContentsLoader {
     try {
       return loadedFiles(diff, await loadContents())
     } catch (e) {
+      // No lines will be shown, so the pane is the viewer's again.
+      held = null
       toast.add({
         title: `Couldn’t load the file to show more lines: ${errorText(e)}`,
         color: 'error',
@@ -187,17 +189,18 @@ watch(
 const drawnDiff = () => host.value?.querySelector('diffs-container')?.shadowRoot ?? null
 
 /**
- * The line under a pressed "show lines" button, and where it was on screen. Lines shown over
+ * The line under a clicked "show lines" button, and where it was on screen. Lines shown over
  * the hunk below would push it down, so it's put back after each render until they're drawn.
  * The first time, that waits for both versions to load.
  */
 let held: { side: DiffSide; line: number; top: number } | null = null
 
-function holdLineBelow(event: PointerEvent) {
+/** On click, as Pierre shows the lines then, and shift-click shows the whole gap. */
+function holdLineBelow(event: MouseEvent) {
   const expander = expanderIn(event.composedPath())
   if (!expander) return
 
-  const below = lineBelowExpander(expander)
+  const below = lineBelowExpander(expander, { wholeGap: event.shiftKey })
   held = below && { side: below.side, line: below.line, top: below.element.getBoundingClientRect().top }
 }
 
@@ -206,7 +209,10 @@ function putHeldLineBack() {
   const root = drawnDiff()
   const row = root && findLine(root, held)
   const pane = row && scrollingPane(row)
-  if (row && pane) pane.scrollTop += row.getBoundingClientRect().top - held.top
+  if (row && pane) {
+    const paneTop = pane.getBoundingClientRect().top
+    pane.scrollTop += holdingScroll({ heldTop: held.top, rowTop: row.getBoundingClientRect().top, paneTop })
+  }
   if (!fileDiff.value?.isPartial) held = null
 }
 
@@ -283,11 +289,6 @@ function clearTintOnPlus(event: PointerEvent) {
   if (onPlus) instance?.setSelectedLines(null)
 }
 
-function onPointerDown(event: PointerEvent) {
-  clearTintOnPlus(event)
-  holdLineBelow(event)
-}
-
 onMounted(() => {
   instance = new FileDiff(options.value)
   render()
@@ -339,7 +340,7 @@ onBeforeUnmount(() => {
 <template>
   <figure class="rounded-md border border-default overflow-hidden" :aria-label="label">
     <slot />
-    <div ref="host" class="select-text" @pointerdown.capture="onPointerDown" />
+    <div ref="host" class="select-text" @pointerdown.capture="clearTintOnPlus" @click.capture="holdLineBelow" />
     <slot name="footer" />
     <Teleport v-for="[key, target] in targets" :key="key" :to="target">
       <slot name="annotation" :annotation-key="key" />

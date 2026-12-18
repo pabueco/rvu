@@ -76,7 +76,7 @@ export const WholeFile = meta.story({
   ],
 })
 
-/** Unchanged lines hidden before, between and after two hunks, shown 20 at a time. */
+/** Unchanged lines hidden before, between and after five hunks, shown 20 at a time. */
 export const HiddenLinesBetweenHunks = meta.story({
   decorators: [
     withWorkspace({ prFiles: longFileFixture.prFiles, files: longFileFixture.files }),

@@ -179,7 +179,7 @@ export function diffOptions<LAnnotation = undefined>(
     disableBackground: !display.backgrounds,
     disableLineNumbers: !display.lineNumbers,
     hunkSeparators: canExpand ? 'line-info' : 'simple',
-    // A few lines at a time. "Expand all" and shift-click still show the whole gap.
+    // A few lines at a time, and both ways from the hidden lines' count. Shift-click still shows the whole gap.
     expansionLineCount: 20,
     disableFileHeader: true,
   }

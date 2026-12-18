@@ -8,7 +8,6 @@ import type { PullRequest, ReviewVerdict } from '@core/domain/types'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import { withLabels, withoutPendingReview, withPrState, withReviewRequests, withTitle } from '@core/domain/unconfirmed'
 import { pendingFileComments, type FileComment } from '@core/views/fileComments'
-import { lineInMiddle } from '~/lib/diffRows'
 import { nowIso } from '~/lib/time'
 import { openExternal } from '~/platform/tauri'
 import { useAppDialogs } from './useAppDialogs'
@@ -136,12 +135,10 @@ export function usePrCommands() {
   async function openInEditor() {
     const pr = currentPr.value
     const target = editorTarget.value
+    // Read before waiting, as the viewer may move on meanwhile.
+    const line = (onScreen.file.value && onScreen.fileLineInView.value?.()) ?? target?.line
     const folder = pr && target ? await useWorktrees().folderOf(pr) : null
-    if (!folder || !target) return
-
-    const pane = onScreen.file.value && onScreen.filePane.value
-    const line = (pane && lineInMiddle(pane)) ?? target.line
-    await editor.open({ folder, file: target.path, line })
+    if (folder && target) await editor.open({ folder, file: target.path, line })
   }
 
   /** Looks again, as it may have just been checked out, and says so rather than open nothing. */
