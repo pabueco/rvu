@@ -6,7 +6,8 @@
 //
 // Hidden lines sit behind a `[data-separator]`, whose `[data-expand-button]` carries
 // `data-expand-up` for lines under the hunk above, `data-expand-down` for lines over the hunk
-// below, `data-expand-both` for a small gap at once, or `data-expand-all-button`.
+// below, `data-expand-both` for a small gap at once, or `data-expand-all-button`. Pressing the
+// `[data-unmodified-lines]` count shows lines on both sides.
 import type { DiffSide } from '@core/domain/types'
 
 /** A line as drawn, with its number on its own side. */
@@ -65,6 +66,13 @@ export function closestLine(lines: DrawnLine[], y: number): DrawnLine | null {
 /** The row of a line, found again after the diff was drawn anew. */
 export function findLine(root: ParentNode, at: Pick<DrawnLine, 'side' | 'line'>): HTMLElement | null {
   return root.querySelector<HTMLElement>(lineSelectors(at.side, at.line).join(', '))
+}
+
+const EXPANDER = '[data-expand-button], [data-unmodified-lines]'
+
+/** What shows hidden lines, among the elements a press went through. */
+export function expanderIn(path: EventTarget[]): Element | null {
+  return path.find((target): target is Element => target instanceof Element && target.matches(EXPANDER)) ?? null
 }
 
 /**

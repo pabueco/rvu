@@ -13,7 +13,9 @@ import {
 } from '@pierre/diffs'
 import { diffOptions, diffStyleFor, shouldLoadUpFront } from '~/lib/codeDisplay'
 import { markCss, pierreSide, type LineMark } from '~/lib/diffMarks'
+import { expanderIn, findLine, lineBelowExpander } from '~/lib/diffRows'
 import { errorText } from '~/lib/errorText'
+import { scrollingPane } from '~/lib/scrollingPane'
 
 type Contents = { old: string; new: string }
 type LoadContents = () => Promise<Contents>
@@ -181,14 +183,40 @@ watch(
   { flush: 'sync', immediate: true },
 )
 
+/** Pierre draws in a shadow root. */
+const drawnDiff = () => host.value?.querySelector('diffs-container')?.shadowRoot ?? null
+
+/**
+ * The line under a pressed "show lines" button, and where it was on screen. Lines shown over
+ * the hunk below would push it down, so it's put back after each render until they're drawn.
+ * The first time, that waits for both versions to load.
+ */
+let held: { side: DiffSide; line: number; top: number } | null = null
+
+function holdLineBelow(event: PointerEvent) {
+  const expander = expanderIn(event.composedPath())
+  if (!expander) return
+
+  const below = lineBelowExpander(expander)
+  held = below && { side: below.side, line: below.line, top: below.element.getBoundingClientRect().top }
+}
+
+function putHeldLineBack() {
+  if (!held) return
+  const root = drawnDiff()
+  const row = root && findLine(root, held)
+  const pane = row && scrollingPane(row)
+  if (row && pane) pane.scrollTop += row.getBoundingClientRect().top - held.top
+  if (!fileDiff.value?.isPartial) held = null
+}
+
 function afterRender() {
   readTargets()
+  putHeldLineBack()
   if (!revealFirstChange || fileDiff.value?.isPartial) return
   revealFirstChange = false
-  // Pierre draws in a shadow root, and marks each row with what changed on it.
-  const firstChange = host.value
-    ?.querySelector('diffs-container')
-    ?.shadowRoot?.querySelector<HTMLElement>('[data-line-type^="change-"]')
+  // Pierre marks each row with what changed on it.
+  const firstChange = drawnDiff()?.querySelector<HTMLElement>('[data-line-type^="change-"]')
   if (firstChange) emit('wholeFileShown', firstChange)
 }
 
@@ -255,6 +283,11 @@ function clearTintOnPlus(event: PointerEvent) {
   if (onPlus) instance?.setSelectedLines(null)
 }
 
+function onPointerDown(event: PointerEvent) {
+  clearTintOnPlus(event)
+  holdLineBelow(event)
+}
+
 onMounted(() => {
   instance = new FileDiff(options.value)
   render()
@@ -306,7 +339,7 @@ onBeforeUnmount(() => {
 <template>
   <figure class="rounded-md border border-default overflow-hidden" :aria-label="label">
     <slot />
-    <div ref="host" class="select-text" @pointerdown.capture="clearTintOnPlus" />
+    <div ref="host" class="select-text" @pointerdown.capture="onPointerDown" />
     <slot name="footer" />
     <Teleport v-for="[key, target] in targets" :key="key" :to="target">
       <slot name="annotation" :annotation-key="key" />

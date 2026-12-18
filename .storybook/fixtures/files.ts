@@ -265,3 +265,45 @@ export const fileTextsAt = (head: string): Record<string, string> =>
   )
 
 export const fileTexts = fileTextsAt(pr.headOid)
+
+const LONG_FILE = 'server/limits.ts'
+const longOld = Array.from({ length: 260 }, (_, i) => `export const limit${i + 1} = ${i + 1}`)
+/** Every 50th line from line 10 changes, so 43 unchanged lines sit between hunks, and the diff is taller than the pane. */
+const LONG_CHANGES = [10, 60, 110, 160, 210]
+const longNew = longOld.map((line, i) => (LONG_CHANGES.includes(i + 1) ? `${line} * 2` : line))
+
+/** A hunk around the one changed line `at`, with three lines of context on each side. */
+function longHunk(at: number): string {
+  const context = (from: number, to: number) => longOld.slice(from - 1, to).map(line => ` ${line}`)
+  return [
+    `@@ -${at - 3},7 +${at - 3},7 @@`,
+    ...context(at - 3, at - 1),
+    `-${longOld[at - 1]}`,
+    `+${longNew[at - 1]}`,
+    ...context(at + 1, at + 3),
+  ].join('\n')
+}
+
+const longFile = sample(
+  LONG_FILE,
+  'modified',
+  `${longOld.join('\n')}\n`,
+  `${longNew.join('\n')}\n`,
+  LONG_CHANGES.map(longHunk).join('\n'),
+  LONG_CHANGES.length,
+  LONG_CHANGES.length,
+)
+
+/** The Files state and file texts with a long file added, whose hunks have hidden lines between them to show. */
+export const longFileFixture = {
+  path: LONG_FILE,
+  prFiles: {
+    ...prFiles,
+    remote: { status: 'ready', value: [...samples, longFile].map(s => s.change) },
+  } satisfies PrFiles,
+  files: {
+    ...fileTexts,
+    [`${pr.baseOid}:${LONG_FILE}`]: longFile.old,
+    [`${pr.headOid}:${LONG_FILE}`]: longFile.new,
+  },
+}

@@ -77,6 +77,7 @@ describe('diffOptions', () => {
       disableBackground: true,
       disableLineNumbers: true,
       hunkSeparators: 'line-info',
+      expansionLineCount: 20,
     })
   })
 

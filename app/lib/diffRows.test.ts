@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closestLine, drawnLines, findLine, lineBelowExpander } from './diffRows'
+import { closestLine, drawnLines, expanderIn, findLine, lineBelowExpander } from './diffRows'
 
 // jsdom doesn't lay out, so each element sits where its `data-top` and `data-height` say.
 beforeEach(() => {
@@ -136,6 +136,43 @@ describe('lineBelowExpander', () => {
     const root = drawDiff(unified(row(3, 'context', 80) + separator('data-expand-all-button')))
 
     expect(lineBelowExpander(buttonIn(root))).toBeNull()
+  })
+})
+
+describe('expanderIn', () => {
+  const root = () =>
+    drawDiff(
+      unified(
+        row(3, 'context', 80) +
+          '<div data-separator="line-info" data-expand-index="1" data-top="100" data-height="30"><div data-separator-wrapper>' +
+          '<div role="button" data-expand-button data-expand-down data-top="100"><svg data-icon></svg></div>' +
+          '<div data-separator-content><span data-unmodified-lines data-top="100">43 unmodified lines</span></div>' +
+          '</div></div>' +
+          row(57, 'context', 130),
+      ),
+    )
+  /** What a press goes through, from the pressed element up, as `composedPath` gives it. */
+  const pathFrom = (element: Element) => {
+    const path: Element[] = []
+    for (let node: Element | null = element; node; node = node.parentElement) path.push(node)
+    return path
+  }
+
+  it("is the button pressed, through the button's icon", () => {
+    const icon = root().querySelector('[data-icon]')!
+
+    expect(expanderIn(pathFrom(icon))?.hasAttribute('data-expand-down')).toBe(true)
+  })
+
+  it("is the hidden lines' count, which shows lines on both sides, so the hunk below is held", () => {
+    const count = root().querySelector('[data-unmodified-lines]')!
+
+    expect(expanderIn(pathFrom(count))).toBe(count)
+    expect(lineBelowExpander(count)).toMatchObject({ side: 'new', line: 57 })
+  })
+
+  it('is none for a press on the code', () => {
+    expect(expanderIn(pathFrom(root().querySelector('[data-line]')!))).toBeNull()
   })
 })
 

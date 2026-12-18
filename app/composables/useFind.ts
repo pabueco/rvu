@@ -8,6 +8,7 @@ import {
   openShadowRoots,
   selectionToFind,
 } from '~/lib/findText'
+import { scrollingPane } from '~/lib/scrollingPane'
 
 const MATCH_HIGHLIGHT = 'find-match'
 const CURRENT_HIGHLIGHT = 'find-current'
@@ -123,25 +124,6 @@ async function scrollToCurrent() {
 
   // Only reveals a match scrolled sideways in a code column; the pane already shows its line.
   element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-}
-
-/** The nearest element from `element` up that scrolls vertically, climbing out of shadow roots. */
-function scrollingPane(element: Element): Element | null {
-  for (let node: Element | null = element; node; node = parentInFlatTree(node)) {
-    const { overflowY } = getComputedStyle(node)
-
-    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node
-  }
-
-  return null
-}
-
-function parentInFlatTree(element: Element): Element | null {
-  if (element.parentElement) return element.parentElement
-
-  const root = element.getRootNode()
-
-  return root instanceof ShadowRoot ? root.host : null
 }
 
 // Older WebKit and jsdom don't have the CSS Custom Highlight API. Find still counts and scrolls there.

@@ -7,6 +7,7 @@ import {
   itemChat,
   items,
   fileTexts,
+  longFileFixture,
   parentPushMissing,
   prFiles,
   prFilesHistory,
@@ -72,6 +73,14 @@ export const WholeFile = meta.story({
   decorators: [
     withWorkspace({ setup: () => void (useFiles().wholeFiles.value = new Set(['server/export.ts'])) }),
     picked('server/export.ts'),
+  ],
+})
+
+/** Unchanged lines hidden before, between and after two hunks, shown 20 at a time. */
+export const HiddenLinesBetweenHunks = meta.story({
+  decorators: [
+    withWorkspace({ prFiles: longFileFixture.prFiles, files: longFileFixture.files }),
+    picked(longFileFixture.path),
   ],
 })
 
