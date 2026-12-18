@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { filePatch, isGenerated, type FileChange } from '@core/domain/prFiles'
+import type { SideLine } from '@core/domain/codeLocation'
 import { plural } from '@core/domain/words'
 import { itemsSince, type DiffItem } from '@core/views/diffItems'
 import type { AgentPanel } from '~/composables/useAgentQuestions'
@@ -7,7 +8,13 @@ import { AGENT_ICON, STARTING_POINT_BADGES } from '~/lib/badges'
 import { lineInMiddle } from '~/lib/diffRows'
 import { shortcutKeys } from '~/lib/shortcuts'
 
-const props = defineProps<{ file: FileChange }>()
+const props = defineProps<{
+  file: FileChange
+  /** The PR's whole change, whatever starting point is set, as a search's results are from it. */
+  wholeChange?: boolean
+  /** A line to bring into view and tint. */
+  reveal?: SideLine | null
+}>()
 
 const files = useFiles()
 const commands = usePrCommands()
@@ -18,7 +25,7 @@ const { panel, panelSubject } = useAgentQuestions()
 const file = toRef(props, 'file')
 const seen = computed(() => files.seenOf(file.value))
 
-const { shown: sinceShown } = useDiffSince(file)
+const { shown: sinceShown } = useDiffSince(() => (props.wholeChange ? null : file.value))
 const since = computed(() => (sinceShown.value?.kind === 'since' ? sinceShown.value : null))
 /** The file as the diff shows it: since the starting point where it can, else its whole change. */
 const diffFile = computed(() => since.value?.file ?? file.value)
@@ -77,7 +84,10 @@ const differenceNote = computed(() => {
 
 /** Generated files the user asked to see anyway, for as long as the app runs. */
 const shownGenerated = ref(new Set<string>())
-const folded = computed(() => isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path))
+/** Not while a line of it is asked for. */
+const folded = computed(
+  () => !props.reveal && isGenerated(file.value.path) && !shownGenerated.value.has(file.value.path),
+)
 
 const hiddenComments = computed(() => files.hiddenThreadCount(file.value.path))
 const hiddenCommentsNote = computed(() => {
@@ -329,6 +339,7 @@ async function toggleSeen() {
           :whole-file="whole"
           :new-side-only="newSideOnly"
           :scroller="scroller"
+          :reveal="reveal"
         />
       </div>
 

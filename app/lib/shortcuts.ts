@@ -22,6 +22,7 @@ export type ShortcutId =
   | 'goConversation'
   | 'goFiles'
   | 'goAgent'
+  | 'goSearch'
   | 'goStack'
   | 'goStackPrs'
   | 'stackUp'
@@ -66,6 +67,7 @@ export type ShortcutId =
   | 'contentTextSmaller'
   | 'commandBar'
   | 'find'
+  | 'searchPr'
   | 'showShortcuts'
   | 'openSettings'
   | 'refreshPr'
@@ -171,6 +173,7 @@ export const SHORTCUTS: Shortcut[] = [
     label: 'Show what agents reported on the PR',
     group: 'In this PR or stack · T',
   },
+  { id: 'goSearch', keys: ['T', 'S'], label: 'Show the search', group: 'In this PR or stack · T' },
   { id: 'goMainThread', keys: ['T', 'M'], label: 'Go to the PR’s main thread', group: 'In this PR or stack · T' },
   { id: 'goStackPrs', keys: ['T', 'P'], label: 'Show the stack’s PRs', group: 'In this PR or stack · T' },
 
@@ -271,6 +274,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   { id: 'commandBar', keys: 'Mod+K', label: 'Open the command bar', group: 'App' },
   { id: 'find', keys: 'Mod+F', label: 'Find on the page', group: 'App' },
+  { id: 'searchPr', keys: 'Mod+Shift+F', label: 'Search this PR or stack', group: 'App' },
   { id: 'showShortcuts', keys: '?', label: 'Show keyboard shortcuts', group: 'App' },
   { id: 'openSettings', keys: 'Mod+,', label: 'Open settings', group: 'App' },
   // As in a browser: what's on screen, or with Shift, everything.
@@ -317,6 +321,8 @@ export const PR_COMMANDS: ShortcutId[] = [
   'goConversation',
   'goFiles',
   'goAgent',
+  'goSearch',
+  'searchPr',
   'goStack',
   'stackUp',
   'stackDown',

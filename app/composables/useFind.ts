@@ -8,6 +8,7 @@ import {
   openShadowRoots,
   selectionToFind,
 } from '~/lib/findText'
+import { FIND_OPTIONS, type MatchOptions } from '@core/views/textMatch'
 import { scrollingPane } from '~/lib/scrollingPane'
 
 const MATCH_HIGHLIGHT = 'find-match'
@@ -25,8 +26,27 @@ const currentIndex = ref(-1)
 const total = computed(() => ranges.value.length)
 const currentRange = computed(() => ranges.value[currentIndex.value] ?? null)
 
-/** The query being searched for: none while the bar is closed. */
-const activeQuery = computed(() => (open.value ? query.value.trim() : ''))
+/** A term to mark within `root` while the bar is closed, such as the PR search's beside its results. */
+export interface TermMarks {
+  term: string
+  options: MatchOptions
+  root: HTMLElement
+}
+
+const marks = shallowRef<TermMarks | null>(null)
+
+/**
+ * What's searched for and painted: the bar's query over the whole page while it's open, else the
+ * marks. Only the bar's own search has a current match and scrolls to it.
+ */
+const active = computed<TermMarks | null>(() => {
+  if (open.value) {
+    const term = query.value.trim()
+    return term ? { term, options: FIND_OPTIONS, root: document.body } : null
+  }
+
+  return marks.value?.term.trim() ? marks.value : null
+})
 
 /** The elements holding a match, marked so WebKit paints each highlight where its match is. */
 let hits = new Set<Element>()
@@ -42,7 +62,7 @@ let startFrom: Range | null = null
 /** Opens on the selected text when there is some, as in a browser. */
 function openFind() {
   const selected = selectionToFind(document.getSelection(), openShadowRoots(document.body))
-  const previousQuery = activeQuery.value
+  const previous = active.value
 
   if (selected) {
     query.value = selected.text
@@ -52,8 +72,8 @@ function openFind() {
   open.value = true
   focusRequests.value++
 
-  // The same search is already showing, so the query watcher won't start it from the selection.
-  if (selected && activeQuery.value === previousQuery) search()
+  // The same search is already showing, so the watcher won't start it from the selection.
+  if (selected && active.value === previous) search()
 }
 
 function close() {
@@ -70,7 +90,16 @@ function step(direction: 1 | -1) {
 
 /** A new query starts at the selected text it came from, or else at what the viewer is looking at. */
 function search() {
-  const found = findRanges(document.body, query.value)
+  const current = active.value
+  if (!current) return
+
+  const found = findRanges(current.root, current.term, current.options)
+  if (!open.value) {
+    show(found, -1)
+    watchPage()
+    return
+  }
+
   const fromSelection = startFrom ? indexFrom(found, startFrom) : -1
   startFrom = null
 
@@ -84,10 +113,13 @@ function search() {
  * so the page stays put while the viewer reads.
  */
 function refresh() {
-  const found = findRanges(document.body, query.value)
+  const current = active.value
+  if (!current) return
+
+  const found = findRanges(current.root, current.term, current.options)
   const previous = currentRange.value ? { range: currentRange.value, index: currentIndex.value } : null
 
-  show(found, followingIndex(found, previous))
+  show(found, open.value ? followingIndex(found, previous) : -1)
   watchPage()
 }
 
@@ -208,10 +240,14 @@ function onPageChange(records: MutationRecord[]) {
   })
 }
 
-watch(activeQuery, active => {
-  if (active) search()
+watch(active, current => {
+  if (current) search()
   else clear()
 })
+
+function markTerm(next: TermMarks | null) {
+  marks.value = next
+}
 
 /** Find on the page, shared by the bar and the shortcut that opens it. */
 export function useFind() {
@@ -224,5 +260,6 @@ export function useFind() {
     openFind,
     close,
     step,
+    markTerm,
   }
 }

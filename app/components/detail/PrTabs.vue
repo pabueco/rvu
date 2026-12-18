@@ -6,6 +6,7 @@ const files = useFiles()
 // On every tab of a PR page, so arriving at one records the heads seen, for "Since you looked".
 usePrSummary()
 const counts = usePrTabCounts()
+const search = useSearch()
 
 const tabs = computed(() => [
   {
@@ -26,12 +27,14 @@ const tabs = computed(() => [
     shortcut: 'goAgent' as const,
     count: counts.agent.value,
   },
+  ...(search.tab.value ? [search.tab.value] : []),
 ])
 
 // Local and Difference have no pushes to compare, so there the pill has nothing to offer.
-// The agent's answers are about the PR as it is, which "since" doesn't narrow.
+// The agent's answers and the search's results are about the PR as it is, which "since" doesn't narrow.
 const pickerDisabled = computed(
-  () => prTab.value === 'agent' || (prTab.value === 'files' && files.source.value !== 'remote'),
+  () =>
+    prTab.value === 'agent' || prTab.value === 'search' || (prTab.value === 'files' && files.source.value !== 'remote'),
 )
 
 function showTab(value: string | number) {
@@ -64,6 +67,7 @@ function showTab(value: string | number) {
       </template>
       <template #trailing="{ item }">
         <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
+        <SearchCloseButton v-if="item.value === 'search'" />
       </template>
     </UTabs>
 

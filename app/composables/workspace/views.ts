@@ -26,7 +26,7 @@ import type { ActivityStack } from '@core/views/activity'
 import { type FilterableFolder, folderById, isFilterable, isThreadFolder } from '@core/views/folders'
 import { buildOverviewItems, groupByTurn, type OverviewItem } from '@core/views/overview'
 import { filterByRole, roleCounts, type RoleCounts } from '@core/views/roleFilter'
-import { isPage } from '@core/views/selection'
+import { isPage, type PrTab, type StackTab } from '@core/views/selection'
 import { buildSidebarRepo, type SidebarInput, type SidebarRepo, stackMembership } from '@core/views/sidebar'
 import { stackComparison, stackLookKey } from '@core/views/stackReferences'
 import { buildStackViews, type StackView } from '@core/views/stacks'
@@ -56,6 +56,7 @@ import {
   selection,
   snapshots,
   stackTab,
+  prTab,
   syncStates,
   viewer,
 } from './state'
@@ -310,13 +311,27 @@ export function findThread(threadKey: string | null | undefined): ThreadView | n
 
 export const selectedThread = computed(() => findThread(selectedThreadKey.value))
 
+/** The tab of the PR or stack page on screen. Null elsewhere. */
+export const pageTab = computed<PrTab | StackTab | null>(() => {
+  const current = selection.value
+  if (current.kind === 'pr') return prTab.value
+  if (current.kind === 'stack') return stackTab.value
+  return null
+})
+
+/** Shows a tab both pages have, on the PR or stack page on screen. */
+export function showPageTab(tab: PrTab & StackTab) {
+  if (selection.value.kind === 'stack') stackTab.value = tab
+  else prTab.value = tab
+}
+
 /** The PR the panes are about: the selected one, or the one the open thread is on. */
 export const currentPr = computed<PullRequest | null>(() => {
   const current = selection.value
   if (current.kind === 'pr') return snapshots.value.get(current.prKey)?.pr ?? null
   if (isPage(current)) return null
-  // Only Conversation has a PR on screen, the open thread's.
-  if (current.kind === 'stack' && stackTab.value !== 'conversation') return null
+  // Only Conversation and Search have a PR on screen, the open thread's.
+  if (current.kind === 'stack' && stackTab.value !== 'conversation' && stackTab.value !== 'search') return null
   return selectedThread.value?.pr ?? null
 })
 

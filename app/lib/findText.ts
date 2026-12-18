@@ -1,3 +1,5 @@
+import { FIND_OPTIONS, matchSpans, textMatcher, type MatchOptions } from '@core/views/textMatch'
+
 // A match may span formatting but not blocks, so only these tags keep their text in the parent's block.
 const INLINE_TAGS = new Set([
   'A',
@@ -118,7 +120,7 @@ function textRuns(root: Node, visible: Visible): TextRun[] {
   return runs
 }
 
-function rangesInRun(run: TextRun, needle: string): Range[] {
+function rangesInRun(run: TextRun, matcher: RegExp): Range[] {
   const starts: number[] = []
   let joined = ''
 
@@ -127,7 +129,6 @@ function rangesInRun(run: TextRun, needle: string): Range[] {
     joined += node.data
   }
 
-  const haystack = joined.toLowerCase()
   const ranges: Range[] = []
 
   // The node holding `offset`; an end offset on a node's edge belongs to that node, not the next.
@@ -137,9 +138,9 @@ function rangesInRun(run: TextRun, needle: string): Range[] {
     return { node: run.nodes[index]!, offset: offset - starts[index]! }
   }
 
-  for (let hit = haystack.indexOf(needle); hit !== -1; hit = haystack.indexOf(needle, hit + needle.length)) {
-    const start = locate(hit, false)
-    const end = locate(hit + needle.length, true)
+  for (const span of matchSpans(joined, matcher)) {
+    const start = locate(span.start, false)
+    const end = locate(span.end, true)
     const range = document.createRange()
 
     range.setStart(start.node, start.offset)
@@ -176,13 +177,18 @@ function inScreenOrder(matches: Match[]): Range[] {
   return stretches.flatMap(stretch => (stretch.length > 1 ? byPosition(stretch) : stretch)).map(({ range }) => range)
 }
 
-export function findRanges(root: Node, query: string, visible: Visible = isVisible): Range[] {
-  const needle = query.trim().toLowerCase()
+export function findRanges(
+  root: Node,
+  query: string,
+  options: MatchOptions = FIND_OPTIONS,
+  visible: Visible = isVisible,
+): Range[] {
+  const matcher = textMatcher(query, options)
 
-  if (!needle) return []
+  if (!matcher) return []
 
   const matches = textRuns(root, visible).flatMap(run =>
-    rangesInRun(run, needle).map(range => ({ range, splitDiff: run.splitDiff })),
+    rangesInRun(run, matcher).map(range => ({ range, splitDiff: run.splitDiff })),
   )
 
   return inScreenOrder(matches)

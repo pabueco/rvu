@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SideLine } from '@core/domain/codeLocation'
 import type { DiffSide } from '@core/domain/types'
 import {
   FileDiff,
@@ -21,7 +22,7 @@ type Contents = { old: string; new: string }
 type LoadContents = () => Promise<Contents>
 type LineRange = { side: DiffSide; start: number; end: number }
 type Annotation = { key: string }
-type Annotated = { key: string; side: DiffSide; line: number }
+type Annotated = SideLine & { key: string }
 
 const props = defineProps<{
   /** Names the code for screen readers. */
@@ -42,6 +43,8 @@ const props = defineProps<{
   commenting?: boolean
   /** One column whatever the layout setting, for a few lines in a card, where a split would only repeat them. */
   unified?: boolean
+  /** A line to show, unfolding the unchanged lines around it if it's among them. Needs `loadContents` for those. */
+  reveal?: SideLine | null
 }>()
 const emit = defineEmits<{
   comment: [range: LineRange]
@@ -49,6 +52,8 @@ const emit = defineEmits<{
   annotationsRendered: [targets: Map<string, HTMLElement>]
   /** The whole file is drawn, with its first changed row, to bring into view. */
   wholeFileShown: [firstChange: HTMLElement]
+  /** The line `reveal` asked for is drawn, to bring into view. */
+  revealed: [line: HTMLElement]
 }>()
 defineSlots<{
   /** Above the code. */
@@ -193,7 +198,7 @@ const drawnDiff = () => host.value?.querySelector('diffs-container')?.shadowRoot
  * the hunk below would push it down, so it's put back after each render until they're drawn.
  * The first time, that waits for both versions to load.
  */
-let held: { side: DiffSide; line: number; top: number } | null = null
+let held: (SideLine & { top: number }) | null = null
 
 /** On click, as Pierre shows the lines then, and shift-click shows the whole gap. */
 function holdLineBelow(event: MouseEvent) {
@@ -216,9 +221,34 @@ function putHeldLineBack() {
   if (!fileDiff.value?.isPartial) held = null
 }
 
+/** The line asked for, until a render has drawn it. */
+let revealing: SideLine | null = null
+
+/**
+ * Unfolds the gap holding the line asked for. Pierre unfolds nothing in a diff whose files
+ * aren't loaded yet, so a partial diff waits for them: loading them asks again.
+ */
+function revealAsked() {
+  const target = props.reveal
+  revealing = target ?? null
+  if (!target || !instance || (fileDiff.value?.isPartial && props.loadContents)) return
+
+  instance.revealLine(target.line, pierreSide(target.side))
+  emitRevealed()
+}
+
+function emitRevealed() {
+  const root = drawnDiff()
+  const row = revealing && root && findLine(root, revealing)
+  if (!row) return
+  revealing = null
+  emit('revealed', row)
+}
+
 function afterRender() {
   readTargets()
   putHeldLineBack()
+  emitRevealed()
   if (!revealFirstChange || fileDiff.value?.isPartial) return
   revealFirstChange = false
   // Pierre marks each row with what changed on it.
@@ -292,6 +322,7 @@ function clearTintOnPlus(event: PointerEvent) {
 onMounted(() => {
   instance = new FileDiff(options.value)
   render()
+  revealAsked()
 })
 
 watch(options, next => {
@@ -299,10 +330,11 @@ watch(options, next => {
   rerender()
 })
 watch(fileDiff, render)
+watch(() => props.reveal, revealAsked, { flush: 'post' })
 watch(
-  [fileDiff, () => props.wholeFile],
+  [fileDiff, () => props.wholeFile, () => props.reveal],
   async ([diff]) => {
-    if (!diff || !props.loadContents || !(shouldLoadUpFront(diff) || props.wholeFile)) return
+    if (!diff || !props.loadContents || !(shouldLoadUpFront(diff) || props.wholeFile || props.reveal)) return
     let contents: Contents
     try {
       contents = await props.loadContents()
@@ -315,6 +347,7 @@ watch(
     if (fileDiff.value !== diff || !diff.isPartial) return
     hydratePartialDiff('merge', diff, loadedFiles(diff, contents))
     rerender({ rehighlight: true })
+    revealAsked()
   },
   { immediate: true },
 )

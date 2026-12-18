@@ -32,6 +32,7 @@ import { resetPrSummary } from '~/composables/usePrSummary'
 import { useFiles } from '~/composables/useFiles'
 import { setReports, useReports } from '~/composables/useReports'
 import { useRunPanel } from '~/composables/useRunPanel'
+import { useSearch } from '~/composables/useSearch'
 import { useWorktrees } from '~/composables/useWorktrees'
 import { state as prFilesState, type PrFiles } from '~/composables/files/load'
 import { stackFiles } from '~/composables/files/stack'
@@ -104,6 +105,7 @@ export async function resetPreferences() {
     preferences.runPanelOpenPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,
+    preferences.searchOptionsPreference,
     preferences.stackNameStylePreference,
   ]
   for (const preference of loadedByFeatures) await preference.load()
@@ -172,6 +174,7 @@ export function resetWorkspace() {
   resetDocumentComments()
   resetCommentWriting()
   useFiles().wholeFiles.value = new Set()
+  useSearch().clear()
   const activity = useActivityPage()
   activity.earlierDays.value = 0
   activity.cursor.value = null

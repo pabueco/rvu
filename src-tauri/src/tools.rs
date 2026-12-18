@@ -123,12 +123,28 @@ pub fn gh_token() -> Result<String, String> {
 }
 
 /// Runs a command, giving up after a timeout, so a stuck CLI can't hang a poll.
-pub(crate) fn output_within(mut cmd: Command, timeout: Duration) -> Option<Output> {
+pub(crate) fn output_within(cmd: Command, timeout: Duration) -> Option<Output> {
+    output_fed(cmd, None, timeout)
+}
+
+/// `output_within`, with `input` on stdin when there is some. Writing happens on its
+/// own thread, so a child that stops reading can't block the timeout.
+fn output_fed(mut cmd: Command, input: Option<Vec<u8>>, timeout: Duration) -> Option<Output> {
+    if input.is_some() {
+        cmd.stdin(Stdio::piped());
+    }
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .ok()?;
+
+    if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
+        thread::spawn(move || {
+            // A child that exits early closes the pipe, which isn't an error here.
+            let _ = stdin.write_all(&input);
+        });
+    }
 
     // Read as the command writes: a full pipe would stall it until the timeout.
     let stdout = drain(child.stdout.take());
@@ -476,17 +492,62 @@ pub fn git_worktrees(checkout: &str) -> Option<String> {
     )
 }
 
-/// A file's content at a commit, as stored: `cat-file` applies no textconv or filters.
-/// None when the file isn't there, or `git` can't read it.
-pub fn git_show_file(checkout: &str, commit: &str, path: &str) -> Option<String> {
+/// Many files' contents at a commit, as stored (`cat-file` applies no textconv or filters),
+/// read by one `git cat-file --batch`. One entry per
+/// path, in order: None when the file isn't there or is binary (a NUL in its first
+/// 8,000 bytes, git's own rule). None for the whole call if `git` fails.
+pub fn git_show_files(
+    checkout: &str,
+    commit: &str,
+    paths: &[String],
+) -> Option<Vec<Option<String>>> {
     if !is_commit_id(commit) {
         return None;
     }
-    git_in(
-        checkout,
-        &["cat-file", "blob", &format!("{commit}:{path}")],
-        GIT_DIFF_TIMEOUT,
-    )
+    // NUL-separated (`-z`, git 2.38), so a newline in a path doesn't split its request in two.
+    let input: String = paths
+        .iter()
+        .map(|path| format!("{commit}:{path}\0"))
+        .collect();
+    let mut cmd = git_command(checkout);
+    cmd.args(["cat-file", "--batch", "--buffer", "-z"]);
+    let out = output_fed(cmd, Some(input.into_bytes()), GIT_DIFF_TIMEOUT)?;
+    if !out.status.success() {
+        return None;
+    }
+    read_batch(&out.stdout, paths.len())
+}
+
+/// Splits `cat-file --batch` output into one text per object asked for. Each answer is
+/// `<oid> <type> <size>`, a newline, the object and a newline, or one line saying
+/// why there's none (`<name> missing`).
+fn read_batch(mut out: &[u8], count: usize) -> Option<Vec<Option<String>>> {
+    let mut texts = Vec::with_capacity(count);
+    for _ in 0..count {
+        let header_end = out.iter().position(|&byte| byte == b'\n')?;
+        let header = String::from_utf8_lossy(&out[..header_end]);
+        out = &out[header_end + 1..];
+
+        let fields: Vec<&str> = header.split(' ').collect();
+        let [oid, kind, size] = fields[..] else {
+            texts.push(None);
+            continue;
+        };
+        // `<name> missing` has three fields too when the name has a space in it.
+        if !is_commit_id(oid) {
+            texts.push(None);
+            continue;
+        }
+
+        let size: usize = size.parse().ok()?;
+        let content = out.get(..size)?;
+        out = out.get(size + 1..)?;
+        let binary = content.iter().take(8000).any(|&byte| byte == 0);
+        texts.push(
+            (kind == "blob" && !binary).then(|| String::from_utf8_lossy(content).into_owned()),
+        );
+    }
+    Some(texts)
 }
 
 /// Which of `commits` the checkout doesn't have. None if `git` can't say, or an id isn't one.
@@ -922,19 +983,47 @@ mod tests {
     }
 
     #[test]
-    fn shows_a_file_at_a_commit() {
-        let checkout = repo("show");
+    fn shows_many_files_at_a_commit() {
+        let checkout = repo("show-many");
+        fs::write(Path::new(&checkout).join("bin.dat"), [0u8, 1, 2]).unwrap();
+        fs::write(Path::new(&checkout).join("new\nline.txt"), "split\n").unwrap();
+        let git = |args: &[&str]| {
+            let ok = Command::new("git")
+                .args(["-C", &checkout, "-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(["-c", "commit.gpgsign=false"])
+                .args(args)
+                .status()
+                .unwrap()
+                .success();
+            assert!(ok, "git {args:?}");
+        };
+        git(&["add", "bin.dat", "new\nline.txt"]);
+        git(&["commit", "-q", "--amend", "--no-edit"]);
         let (main, tip) = (rev(&checkout, "main"), rev(&checkout, "feature"));
+
+        let paths = ["a.txt", "*.txt", "missing.txt", "bin.dat"].map(String::from);
         assert_eq!(
-            git_show_file(&checkout, &main, "a.txt").as_deref(),
-            Some("one\n")
+            git_show_files(&checkout, &tip, &paths),
+            Some(vec![
+                Some("two\n".into()),
+                Some("star\n".into()),
+                None,
+                None
+            ])
         );
         assert_eq!(
-            git_show_file(&checkout, &tip, "*.txt").as_deref(),
-            Some("star\n")
+            git_show_files(&checkout, &main, &["a.txt".into()]),
+            Some(vec![Some("one\n".into())])
         );
-        assert!(git_show_file(&checkout, &main, "*.txt").is_none());
-        assert!(git_show_file(&checkout, "main", "a.txt").is_none());
+        assert!(git_show_files(&checkout, "main", &["a.txt".into()]).is_none());
+        assert_eq!(git_show_files(&checkout, &tip, &[]), Some(vec![]));
+
+        // A newline in a path doesn't split its request in two.
+        let split = ["new\nline.txt", "a.txt"].map(String::from);
+        assert_eq!(
+            git_show_files(&checkout, &tip, &split),
+            Some(vec![Some("split\n".into()), Some("two\n".into())])
+        );
     }
 
     #[test]

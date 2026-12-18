@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { FIND_OPTIONS } from '@core/views/textMatch'
 import {
   findRanges,
   firstOnScreen,
@@ -114,10 +115,16 @@ describe('findRanges', () => {
   it("skips what isn't visible", () => {
     document.body.innerHTML = '<p class="folded">retry</p><p id="shown">retry</p>'
 
-    const ranges = findRanges(document.body, 'retry', element => !element.closest('.folded'))
+    const ranges = findRanges(document.body, 'retry', FIND_OPTIONS, element => !element.closest('.folded'))
 
     expect(ranges).toHaveLength(1)
     expect(ranges[0]!.startContainer.parentElement?.id).toBe('shown')
+  })
+
+  it('finds whole words when asked', () => {
+    document.body.innerHTML = '<p>retry retryCount</p>'
+
+    expect(texts(findRanges(document.body, 'retry', { wholeWord: true, matchCase: false }))).toEqual(['retry'])
   })
 
   it('returns nothing for a blank query', () => {

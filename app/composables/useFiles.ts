@@ -4,7 +4,6 @@ import { collapseKeys } from '@core/views/collapseKeys'
 import { changedFiles, filesOf, seenProgress, sinceTree, treeRows, type FileTreeNode } from '@core/views/fileTree'
 import { changedSince } from '@core/views/filesSince'
 import { nextMatching, stepItem } from '@core/views/navigation'
-import { gitShowFile } from '~/platform/tauri'
 import { filesSourcePreference } from './preferences/settings'
 import {
   canComment,
@@ -36,6 +35,7 @@ import {
   ensureRemoteLoaded,
   localDiffers,
   localVersion,
+  needed,
   reload,
   setSource,
   shown,
@@ -110,6 +110,12 @@ const shownFiles = computed<ShownFiles | null>(() => {
 const shownList = computed(() => {
   const loaded = shownFiles.value?.files
   return loaded?.status === 'ready' ? loaded.value : []
+})
+
+/** Whether the shown files are still on their way. */
+const filesLoading = computed(() => {
+  const loaded = shownFiles.value?.files
+  return !loaded || loaded.status === 'loading'
 })
 
 function folderKey(path: string) {
@@ -248,9 +254,9 @@ async function toggleSeen(file: FileChange, { advance }: { advance: boolean }) {
   await setSeen(file, !seen)
 }
 
-/** Where both versions of a file come from: a commit to read each at, and how to read one. */
+/** Where both versions of a file come from: the repo whose checkout reads them, and a commit for each. */
 interface Versions {
-  read: (commit: string, path: string) => Promise<string | null>
+  repo: string
   from: string
   to: string
 }
@@ -258,13 +264,11 @@ interface Versions {
 async function versionsOf(pr: PullRequest, from: FileSource): Promise<Versions> {
   if (from === 'remote') {
     const { base, head } = await commitsOf(pr)
-    return { read: (commit, path) => historyOf(pr.repo).fileText(commit, path), from: base, to: head }
+    return { repo: pr.repo, from: base, to: head }
   }
   const local = localVersion.value
-  const checkout = usePreferences().checkouts.value[pr.repo]
-  if (!local || !checkout) throw new Error('The local branch isn’t loaded.')
-  const read = (commit: string, path: string) => gitShowFile(checkout, commit, path)
-  return from === 'local' ? { read, from: local.mergeBase, to: local.tip } : { read, from: pr.headOid, to: local.tip }
+  if (!local) throw new Error('The local branch isn’t loaded.')
+  return { repo: pr.repo, from: from === 'local' ? local.mergeBase : pr.headOid, to: local.tip }
 }
 
 /** A stack's combined diff reads both versions in the checkout it was diffed in. */
@@ -273,10 +277,10 @@ function stackVersions(): Versions {
   const diff = stackDiff.value
   if (!subject || !diff) throw new Error('This stack’s files are no longer open.')
 
-  const history = historyOf(subject.stack.repo)
-  return { read: (commit, path) => history.fileText(commit, path), from: diff.base, to: diff.head }
+  return { repo: subject.stack.repo, from: diff.base, to: diff.head }
 }
 
+/** The repo and the two commits the shown files are compared at. */
 async function versionsOnScreen(): Promise<Versions> {
   if (stackSubject.value) return stackVersions()
 
@@ -287,9 +291,10 @@ async function versionsOnScreen(): Promise<Versions> {
 
 /** Both versions of a changed file in full, for the version on screen, so its diff can show the lines around the changes. */
 async function loadContents(file: FileChange): Promise<{ old: string; new: string }> {
-  const { read, from, to } = await versionsOnScreen()
+  const { repo, from, to } = await versionsOnScreen()
+  const history = historyOf(repo)
   const oldPath = file.previousPath ?? file.path
-  const [old, next] = await Promise.all([read(from, oldPath), read(to, file.path)])
+  const [old, next] = await Promise.all([history.fileText(from, oldPath), history.fileText(to, file.path)])
   if (old === null) throw new Error(`${oldPath} isn’t at ${from.slice(0, 7)}.`)
   if (next === null) throw new Error(`${file.path} isn’t at ${to.slice(0, 7)}.`)
   return { old, new: next }
@@ -334,13 +339,13 @@ function init() {
     const { checkouts } = usePreferences()
     watch(
       [
-        shown,
+        needed,
         () => currentPr.value?.key,
         () => currentPr.value?.headOid,
         () => checkouts.value[currentPr.value?.repo ?? ''],
       ],
-      ([isShown]) => {
-        if (isShown) reload()
+      ([isNeeded]) => {
+        if (isNeeded) reload()
       },
       { immediate: true },
     )
@@ -362,6 +367,9 @@ export function useFiles() {
     setSource,
     sourceFiles,
     shownFiles,
+    shownList,
+    versionsOnScreen,
+    filesLoading,
     localVersion,
     differing,
     localDiffers,

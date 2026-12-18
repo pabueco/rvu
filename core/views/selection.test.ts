@@ -84,6 +84,10 @@ describe('isPrTab', () => {
   it('knows the Agent tab', () => {
     expect(isPrTab('agent')).toBe(true)
   })
+
+  it('knows the Search tab', () => {
+    expect(isPrTab('search')).toBe(true)
+  })
 })
 
 describe('isStackTab', () => {
@@ -91,6 +95,7 @@ describe('isStackTab', () => {
     expect(isStackTab('prs')).toBe(true)
     expect(isStackTab('conversation')).toBe(true)
     expect(isStackTab('files')).toBe(true)
+    expect(isStackTab('search')).toBe(true)
     expect(isStackTab('threads')).toBe(false)
     expect(isStackTab(undefined)).toBe(false)
   })

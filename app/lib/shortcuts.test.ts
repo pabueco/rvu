@@ -57,4 +57,9 @@ describe('findShortcut', () => {
     expect(findShortcut('copyBranch')).toEqual({ label: 'Copy branch name', keys: ['C', 'B'] })
     expect(findShortcut('send')).toEqual({ label: 'Send, or add to your review', keys: 'Mod+Enter' })
   })
+
+  it('finds the search and its tab', () => {
+    expect(findShortcut('searchPr').keys).toBe('Mod+Shift+F')
+    expect(findShortcut('goSearch').keys).toEqual(['T', 'S'])
+  })
 })

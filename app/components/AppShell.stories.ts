@@ -6,6 +6,7 @@ import {
   agents,
   fileTexts,
   items,
+  prFiles,
   prs,
   pushedStack,
   questions,
@@ -29,6 +30,7 @@ import { stackLookKey } from '@core/views/stackReferences'
 import { agentsPreference } from '~/composables/preferences/settings'
 import { agentSelection } from '~/composables/agentSelection'
 import { useFiles } from '~/composables/useFiles'
+import { useSearch } from '~/composables/useSearch'
 import { useWorkspace } from '~/composables/useWorkspace'
 import AppShell from './AppShell.vue'
 
@@ -214,6 +216,26 @@ export const AgentQuestion = meta.story({
           prKey: prs.rateLimit.key,
           entry: { kind: 'question', id: questions.answeredOnThread.id },
         }
+      },
+    }),
+  ],
+})
+
+/** A search on #12's Search tab: the results beside the line picked, unfolded in its file. */
+export const SearchOpen = meta.story({
+  decorators: [
+    withWorkspace({
+      ...busySeed,
+      selection: { kind: 'pr', prKey: prs.rateLimit.key },
+      prTab: 'files',
+      prFiles,
+      history: questionsHistory,
+      files: fileTexts,
+      setup: () => {
+        const search = useSearch()
+        search.start()
+        search.term.value = 'limit'
+        search.pick({ kind: 'file', path: 'server/export.ts', side: 'new', line: 5 })
       },
     }),
   ],

@@ -1,4 +1,5 @@
-import { getSharedHighlighter } from '@pierre/diffs'
+import { getFiletypeFromFileName, getSharedHighlighter } from '@pierre/diffs'
+import type { Span } from '@core/views/textMatch'
 import { CODE_HIGHLIGHTER } from '~/lib/codeDisplay'
 
 const icon = (shapes: string) =>
@@ -76,6 +77,24 @@ export async function highlightCodeBlocks(root: Element, theme: string) {
     pre.style.setProperty('--code-theme-fg', highlighted.style.color)
     pre.style.setProperty('--code-theme-bg', highlighted.style.backgroundColor)
   }
+}
+
+/** One line of a file, colored as code in the file's language is everywhere, with `spans` in `<mark>`s. */
+export async function codeLineHtml(text: string, path: string, theme: string, spans: Span[]): Promise<string> {
+  const lang = getFiletypeFromFileName(path)
+  const highlighter = await getSharedHighlighter({
+    themes: [theme],
+    langs: [lang],
+    preferredHighlighter: CODE_HIGHLIGHTER,
+  })
+
+  const template = document.createElement('template')
+  template.innerHTML = highlighter.codeToHtml(text, { lang, theme })
+  const line = template.content.querySelector('.line') ?? template.content.querySelector('code')!
+
+  const mark = document.createElement('mark')
+  for (const { start, end } of spans) restoreMark(line, { element: mark, start, end })
+  return line.innerHTML
 }
 
 /** A comment's mark in a block's code, as text offsets that outlast the elements around it. */

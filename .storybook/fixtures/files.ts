@@ -307,3 +307,26 @@ export const longFileFixture = {
     [`${pr.headOid}:${LONG_FILE}`]: longFile.new,
   },
 }
+
+const MANY_LINES = Array.from(
+  { length: 3000 },
+  (_, i) => `export const limit${i + 1} = rateLimit({ perMinute: ${i + 1} })`,
+)
+const manyLimits = sample(
+  'server/limits.generated.ts',
+  'added',
+  '',
+  `${MANY_LINES.join('\n')}\n`,
+  [`@@ -0,0 +1,${MANY_LINES.length} @@`, ...MANY_LINES.map(line => `+${line}`)].join('\n'),
+  MANY_LINES.length,
+  0,
+)
+
+/** The Files state and file texts with a generated file of 3,000 limits, each line a match for `limit`. */
+export const manyMatchesFixture = {
+  prFiles: {
+    ...prFiles,
+    remote: { status: 'ready', value: [...samples, manyLimits].map(s => s.change) },
+  } satisfies PrFiles,
+  files: { ...fileTexts, [`${pr.headOid}:${manyLimits.change.path}`]: manyLimits.new },
+}

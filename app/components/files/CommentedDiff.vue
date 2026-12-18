@@ -2,7 +2,7 @@
 import { awaitsYou } from '@core/agents/reports'
 import type { FileChange } from '@core/domain/prFiles'
 import type { CommentPlace, PullRequest } from '@core/domain/types'
-import type { SideLines } from '@core/domain/codeLocation'
+import type { SideLine, SideLines } from '@core/domain/codeLocation'
 import { isCollapsed, settledOf } from '@core/views/commentCollapse'
 import { commentItems, drawnComments, type CommentItem } from '@core/views/diffComments'
 import type { DiffItem } from '@core/views/diffItems'
@@ -26,6 +26,8 @@ const props = defineProps<{
   newSideOnly?: boolean
   /** What scrolls the diff, to bring lines into view. */
   scroller: HTMLElement | null
+  /** A line to bring into view and tint, such as a search result's. */
+  reveal?: SideLine | null
 }>()
 
 const files = useFiles()
@@ -147,7 +149,8 @@ const writing = ref<string | null>(null)
 const picked = ref<string | null>(null)
 const highlight = computed<SideLines | null>(() => {
   const key = hovered.value ?? focused.value ?? picked.value
-  return (key && itemOf.value.get(key)?.lines) || null
+  const revealed = props.reveal && { side: props.reveal.side, start: props.reveal.line, end: props.reveal.line }
+  return (key && itemOf.value.get(key)?.lines) || revealed || null
 })
 
 /** Sets or clears `current`'s card, leaving another card's alone. */
@@ -248,10 +251,12 @@ defineExpose({ startComment })
       :annotations="annotations"
       :marks="marks"
       :highlight="highlight"
+      :reveal="reveal"
       :commenting="commenting"
       @comment="onComment"
       @annotations-rendered="onRendered"
       @whole-file-shown="scrollTo"
+      @revealed="scrollTo"
     >
       <!-- Inside Pierre's code, which would otherwise lend it the code's font. -->
       <template #annotation="{ annotationKey }">

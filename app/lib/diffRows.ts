@@ -8,12 +8,11 @@
 // `data-expand-up` for lines under the hunk above, `data-expand-down` for lines over the hunk
 // below, `data-expand-both` for a small gap at once, or `data-expand-all-button`. Pressing the
 // `[data-unmodified-lines]` count shows lines on both sides.
+import type { SideLine } from '@core/domain/codeLocation'
 import type { DiffSide } from '@core/domain/types'
 
 /** A line as drawn, with its number on its own side. */
-interface DrawnLine {
-  side: DiffSide
-  line: number
+interface DrawnLine extends SideLine {
   element: HTMLElement
 }
 
@@ -64,7 +63,7 @@ export function closestLine(lines: DrawnLine[], y: number): DrawnLine | null {
 }
 
 /** The row of a line, found again after the diff was drawn anew. */
-export function findLine(root: ParentNode, at: Pick<DrawnLine, 'side' | 'line'>): HTMLElement | null {
+export function findLine(root: ParentNode, at: SideLine): HTMLElement | null {
   return root.querySelector<HTMLElement>(lineSelectors(at.side, at.line).join(', '))
 }
 

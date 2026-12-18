@@ -259,11 +259,10 @@ async function loadAll(pr: PullRequest, current: number) {
 }
 
 /** A PR's Files tab, or a stack page's. */
-export const shown = computed(() => {
-  const { selection, prTab, stackTab } = useWorkspace()
-  if (selection.value.kind === 'stack') return stackTab.value === 'files'
-  return selection.value.kind === 'pr' && prTab.value === 'files'
-})
+export const shown = computed(() => useWorkspace().pageTab.value === 'files')
+
+/** Whether the files are needed on screen: on the Files tab, and on the Search tab, which searches them. */
+export const needed = computed(() => shown.value || useWorkspace().pageTab.value === 'search')
 
 export const localVersion = computed(() => (state.value?.local.status === 'ready' ? state.value.local.value : null))
 
@@ -333,9 +332,14 @@ export function ensureRemoteLoaded() {
   })
 }
 
+/**
+ * A PR page's files. A stack page reads its combined diff from the checkout: the PR of a thread
+ * open on its Conversation or Search tab isn't what its files show.
+ */
 export function reload() {
-  const pr = useWorkspace().currentPr.value
-  if (shown.value && pr) void load(pr)
+  const { selection, currentPr } = useWorkspace()
+  const pr = currentPr.value
+  if (needed.value && pr && selection.value.kind === 'pr') void load(pr)
 }
 
 /** A stack's combined diff is only ever GitHub's heads, read from the checkout. */
