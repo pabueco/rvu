@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The search's content pane: the file at the line picked, the thread at the comment, or the agent item. */
-const { picked } = useSearch()
+const { picked, results, term, settings } = useSearch()
 const files = useFiles()
 const { itemOf } = useReports()
 
@@ -27,10 +27,21 @@ watch(
   },
   { immediate: true },
 )
+
+// The search's matches are marked in what's picked, and not in the list beside it.
+const root = useTemplateRef('root')
+const { markTerm } = useFind()
+/** Below two characters there's no search, and nothing to mark. */
+const searching = computed(() => results.value !== null)
+const marks = computed(() =>
+  root.value && searching.value ? { term: term.value.trim(), options: settings.value, root: root.value } : null,
+)
+watch(marks, markTerm, { immediate: true })
+onBeforeUnmount(() => markTerm(null))
 </script>
 
 <template>
-  <section class="h-full min-h-0 flex flex-col min-w-0" aria-label="Search result">
+  <section ref="root" class="h-full min-h-0 flex flex-col min-w-0" aria-label="Search result">
     <FilesFilePane v-if="file" :file="file.change" whole-change :target="file.target" />
     <AgentItem v-else-if="item" :item="item" />
     <div v-else-if="!showsThread" class="flex-1 flex items-center justify-center text-sm text-muted">
