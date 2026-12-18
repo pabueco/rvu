@@ -83,14 +83,14 @@ const list = computed(() => {
         <WorktreesPage v-else-if="selection.kind === 'worktrees'" />
         <ActivityPage v-else-if="selection.kind === 'activity'" />
         <DocumentsPage v-else-if="selection.kind === 'document'" :document-id="selection.id" />
-        <div v-else class="flex-1 min-h-0 flex">
+        <div v-else class="list-and-content flex-1 min-h-0 flex">
           <UDashboardPanel
             id="threads"
             resizable
             :default-size="380"
             :min-size="260"
             :max-size="680"
-            :ui="{ root: [root, 'shrink'] }"
+            :ui="{ root: [root, 'shrink', 'list-pane'] }"
           >
             <ActionsRunList v-if="list === 'runs'" />
             <ThreadsDraftsList v-else-if="list === 'drafts'" />
@@ -139,3 +139,16 @@ const list = computed(() => {
     <ConfirmDialog />
   </div>
 </template>
+
+<style scoped>
+/*
+ * The list beside the content shows its pick strongly while the user is on the list, and
+ * faded while they're in the content, as macOS lists do. Neutral, since blue means "needs you".
+ */
+.list-and-content :deep(.list-pane .list-item-selected) {
+  background-color: var(--ui-bg-accented);
+}
+.list-and-content:has([data-arrow-scroll]:focus-within) :deep(.list-pane .list-item-selected) {
+  background-color: color-mix(in oklab, var(--ui-bg-accented) 30%, transparent);
+}
+</style>

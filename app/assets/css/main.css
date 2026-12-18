@@ -60,12 +60,6 @@
   background-color: var(--color-yellow-400);
   color: var(--color-zinc-900);
 }
-/* The content pane the arrow keys scroll, once the user is in it (`contentPane.ts`). Every such pane, so it's global.
-   `:focus`, since a click puts the arrows there too, and WebKit doesn't reliably match `:focus-visible` for a pane focused from a key handler. */
-[data-arrow-scroll]:focus {
-  box-shadow: inset 0 0 0 1px var(--ui-border-accented);
-}
-
 /* WebKit paints a highlight only on selectable text, see `markHits` in `findText.ts`. */
 [data-find-hit] {
   -webkit-user-select: text;
