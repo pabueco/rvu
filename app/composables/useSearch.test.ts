@@ -118,8 +118,8 @@ describe('useSearch', () => {
     workspace.currentSubject.value = prSubject('o/r#2')
     await settle()
 
-    expect(search.active.value).toBe(false)
     expect(search.term.value).toBe('')
+    expect(workspace.prTab.value).toBe('search')
   })
 
   it('starts on the selected text, and asks for the field to take the focus', () => {
@@ -137,17 +137,17 @@ describe('useSearch', () => {
     text.remove()
   })
 
-  it("leaves the search tab when there's no search", async () => {
-    start()
+  it('opens an empty search, focused, on the Search tab', async () => {
+    const { search } = start()
+    await settle()
 
     workspace.prTab.value = 'search'
     await settle()
-    expect(workspace.prTab.value).toBe('conversation')
 
-    workspace.selection.value = { kind: 'stack', prKey: PR.key }
-    workspace.stackTab.value = 'search'
-    await settle()
-    expect(workspace.stackTab.value).toBe('prs')
+    expect(workspace.prTab.value).toBe('search')
+    expect(search.active.value).toBe(true)
+    expect(search.term.value).toBe('')
+    expect(search.focusPending.value).toBe(true)
   })
 
   it('reads texts once per head and ignores old ones', async () => {
@@ -209,7 +209,7 @@ describe('useSearch', () => {
     await settle()
     expect(search.readingFiles.value).toBe(false)
     expect(search.group.value).toBe('files')
-    expect(search.tab.value?.count).toBe('1')
+    expect(search.tab.value.count).toBe('1')
   })
 
   it('counts only the conversation while the files are read', async () => {
@@ -223,11 +223,11 @@ describe('useSearch', () => {
     search.term.value = 'retry'
     await settle()
     expect(search.readingFiles.value).toBe(true)
-    expect(search.tab.value?.count).toBe('1')
+    expect(search.tab.value.count).toBe('1')
 
     read.resolve(new Map([['a.ts', 'retry once']]))
     await settle()
-    expect(search.tab.value?.count).toBe('2')
+    expect(search.tab.value.count).toBe('2')
   })
 
   it('falls back once the files are read', async () => {

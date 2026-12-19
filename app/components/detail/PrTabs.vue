@@ -27,7 +27,7 @@ const tabs = computed(() => [
     shortcut: 'goAgent' as const,
     count: counts.agent.value,
   },
-  ...(search.tab.value ? [search.tab.value] : []),
+  search.tab.value,
 ])
 
 // Local and Difference have no pushes to compare, so there the pill has nothing to offer.
@@ -67,7 +67,6 @@ function showTab(value: string | number) {
       </template>
       <template #trailing="{ item }">
         <span v-if="item.count" class="font-normal text-dimmed font-mono">{{ item.count }}</span>
-        <SearchCloseButton v-if="item.value === 'search'" />
       </template>
     </UTabs>
 

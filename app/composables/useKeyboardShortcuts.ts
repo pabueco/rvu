@@ -108,9 +108,8 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
     return true
   }
 
-  /** A stack page has Conversation and Files tabs too, so T C and T F work there. It has no Agent tab. Search is there while a search is. */
+  /** A stack page has Conversation, Files and Search tabs too, so T C, T F and T S work there. It has no Agent tab. */
   function showTab(tab: PrTab) {
-    if (tab === 'search' && !search.active.value) return
     if (selection.value.kind === 'stack') {
       if (isStackTab(tab)) stackTab.value = tab
       return

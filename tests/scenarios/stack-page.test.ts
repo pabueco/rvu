@@ -327,11 +327,13 @@ describe('stack pages', () => {
     expect(app.stackCursor()).toBe(3)
   })
 
-  it("t c and t p switch the stack page's tabs", async () => {
+  it("t c, t s and t p switch the stack page's tabs", async () => {
     const app = await boot(await worldWithStack())
     await app.openStackPage(1)
     await app.shortcut('goConversation')
     expect(app.stackTab()).toBe('conversation')
+    await app.shortcut('goSearch')
+    expect(app.stackTab()).toBe('search')
     await app.shortcut('goStackPrs')
     expect(app.stackTab()).toBe('prs')
     expect(app.place().kind).toBe('stack')

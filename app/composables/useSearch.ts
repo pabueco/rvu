@@ -1,6 +1,7 @@
 import { computed, effectScope, ref, shallowRef, watch } from 'vue'
 import { reporterName } from '@core/agents/reports'
 import { stepItem } from '@core/views/navigation'
+import type { PrTab, StackTab } from '@core/views/selection'
 import {
   pickFor,
   pickKey,
@@ -103,9 +104,8 @@ const groupCounts = computed<Record<SearchGroup, number | null>>(() => {
   }
 })
 
-/** The Search tab, as both page headers list it, while there's a search. */
+/** The Search tab, as both page headers list it, with the count once there's a search. */
 const tab = computed(() => {
-  if (!active.value) return null
   const counts = groupCounts.value
   const total = results.value ? (counts.files ?? 0) + (counts.conversation ?? 0) + (counts.agent ?? 0) : null
   return { value: 'search', label: 'Search', shortcut: 'goSearch' as const, count: String(total ?? '') }
@@ -141,26 +141,31 @@ function clear() {
   fallbackPending.value = false
 }
 
+type PageTab = PrTab | StackTab | null
+
 /** The group of the tab a search starts from. */
-function groupFromTab(): SearchGroup {
-  const pageTab = useWorkspace().pageTab.value
-  if (pageTab === 'files') return 'files'
-  if (pageTab === 'agent') return 'agent'
+function groupFromTab(tab: PageTab | undefined): SearchGroup {
+  if (tab === 'files') return 'files'
+  if (tab === 'agent') return 'agent'
   return 'conversation'
+}
+
+/** Makes an empty search the page's own, on the group of the tab it starts from. */
+function begin(fromTab: PageTab | undefined) {
+  const subject = useWorkspace().currentSubject.value
+  if (!subject) return
+
+  clear()
+  pageKey.value = subject.key
+  group.value = groupFromTab(fromTab)
+  fallbackPending.value = true
 }
 
 /** ⌘⇧F: starts or keeps the page's search, on the selected text when there's some, and shows it. */
 function start() {
-  const { currentSubject, showPageTab } = useWorkspace()
-  const subject = currentSubject.value
-  if (!subject) return
-
-  if (pageKey.value !== subject.key) {
-    clear()
-    pageKey.value = subject.key
-    group.value = groupFromTab()
-    fallbackPending.value = true
-  }
+  const { currentSubject, pageTab, showPageTab } = useWorkspace()
+  if (!currentSubject.value) return
+  if (!active.value) begin(pageTab.value)
 
   const selected = selectionToFind(document.getSelection(), openShadowRoots(document.body))
   if (selected) term.value = selected.text
@@ -218,7 +223,7 @@ function init() {
   initialized = true
   // For the app's life, not the first caller's.
   effectScope(true).run(() => {
-    const { currentSubject, selection, prTab, stackTab } = useWorkspace()
+    const { currentSubject, pageTab } = useWorkspace()
 
     watch(
       () => currentSubject.value?.key,
@@ -227,13 +232,13 @@ function init() {
       },
     )
 
-    // A saved place, or going back, can name the Search tab of a page with no search.
+    // The Search tab, clicked or kept while another page opens, shows the page's own search.
     watch(
-      [active, () => selection.value.kind, prTab, stackTab],
-      ([isActive, kind]) => {
-        if (isActive) return
-        if (kind === 'pr' && prTab.value === 'search') prTab.value = 'conversation'
-        if (kind === 'stack' && stackTab.value === 'search') stackTab.value = 'prs'
+      [pageTab, () => currentSubject.value?.key],
+      ([tab], [previousTab]) => {
+        if (tab !== 'search' || active.value) return
+        begin(previousTab)
+        focusPending.value = true
       },
       { immediate: true },
     )
