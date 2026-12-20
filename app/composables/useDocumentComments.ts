@@ -123,7 +123,11 @@ export function useDocumentComments() {
 
   /** Saves a comment with words just picked, and the text they're in. */
   async function savePicked(comment: DocumentComment, text: string) {
-    if (entryOf(comment.documentId)?.seenText !== text) await changeDocument(comment.documentId, { seenText: text })
+    // A document being commented on is one being worked on, so a temporary one joins the list.
+    const entry = entryOf(comment.documentId)
+    if (entry && (entry.seenText !== text || !entry.added)) {
+      await changeDocument(comment.documentId, { seenText: text, added: true })
+    }
     await save(comment)
   }
 

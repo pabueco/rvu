@@ -29,6 +29,9 @@ import { select, stepToDocument } from './workspace/navigation'
 import { services, whenReady } from './workspace/services'
 import { documentComments, documentRounds, documents, selection } from './workspace/state'
 
+/** Which documents the list shows: the ones added to it, or every one opened. */
+export type DocumentsView = 'added' | 'history'
+
 export type DocumentContent =
   { state: 'loading' } | { state: 'ready'; text: string; modifiedMs: number } | { state: 'error'; message: string }
 
@@ -37,6 +40,7 @@ type Attempt = ReturnType<typeof useAttempt>
 const openFailed = (message: string) => `Couldn’t open the document: ${message}`
 const revisionFailed = (message: string) => `Couldn’t save the document’s new text: ${message}`
 const removeFailed = (message: string) => `Couldn’t remove the document: ${message}`
+const addFailed = (message: string) => `Couldn’t add the document: ${message}`
 
 /**
  * How often the document on screen is read again. A file left alone this long is settled: an agent writes one in
@@ -58,18 +62,27 @@ const home = shallowRef<string | null>(null)
 const contentsOpen = ref(false)
 /** Whether the text shows what changed since the last round. Not saved, but kept from one document to the next. */
 const changesShown = ref(true)
+/** Not saved: the list opens on Added. */
+const view = ref<DocumentsView>('added')
 
 /** All of a document's comments, also the resolved ones. */
 export const commentsOn = (id: string) => documentComments.value.filter(comment => comment.documentId === id)
 
-const groups = computed(() => documentGroups(documents.value, commentsOn, heldId.value))
-const listed = computed(() => [...groups.value.changed, ...groups.value.others])
+const addedDocuments = computed(() => documents.value.filter(doc => doc.added))
+const groups = computed(() => documentGroups(addedDocuments.value, commentsOn, heldId.value))
+/** The rows of the view on screen, which stepping and the keys move through too. */
+const listed = computed(() =>
+  view.value === 'added' ? [...groups.value.changed, ...groups.value.others] : byOpened(documents.value),
+)
 const yourTurnCount = computed(() => documents.value.filter(doc => isYourTurn(doc, commentsOn(doc.id))).length)
 
-/** The last opened without one picked, not the list's first, which a change in the background can move. */
+/**
+ * The last opened of the view without one picked, not the list's first, which a change in the background can move.
+ * A picked one shows even when it isn't in the view, as a link followed beside the list opens a temporary one.
+ */
 const openDocumentId = computed(() => {
   const picked = documents.value.some(doc => doc.id === pickedId.value) ? pickedId.value : null
-  return picked ?? byOpened(documents.value)[0]?.id ?? null
+  return picked ?? byOpened(listed.value)[0]?.id ?? null
 })
 
 const shownDocumentId = computed(() => {
@@ -101,8 +114,9 @@ function step(direction: 1 | -1) {
   if (next) show(next.id)
 }
 
-async function openDocument(path: string, how: 'beside' | 'full') {
-  const { documents: next, id } = withOpened(documents.value, path, nowIso(), () => crypto.randomUUID(), true)
+/** `add` puts it in the list; otherwise it's temporary, unless it was added already. */
+async function openDocument(path: string, how: 'beside' | 'full', add: boolean) {
+  const { documents: next, id } = withOpened(documents.value, path, nowIso(), () => crypto.randomUUID(), add)
   // Before saving, as a revision taken meanwhile would otherwise be undone.
   documents.value = next
   await services().store.saveDocument(next.find(doc => doc.id === id)!)
@@ -204,7 +218,7 @@ export async function changeDocument(id: string, change: Partial<Omit<DocumentEn
 
 /** Files opened with rvu from Finder, or dropped on its Dock icon, open in full view. */
 async function openTaken() {
-  for (const path of await documentsTakeOpened()) await openDocument(path, 'full')
+  for (const path of await documentsTakeOpened()) await openDocument(path, 'full', true)
 }
 
 /** The user has the document on screen, in a window with the focus. */
@@ -271,6 +285,7 @@ export function resetDocuments() {
   heldId.value = null
   contentsOpen.value = false
   changesShown.value = true
+  view.value = 'added'
 }
 
 /** The markdown files in the Documents folder: opening, showing and removing them. */
@@ -279,14 +294,15 @@ export function useDocuments() {
   init(attempt)
   const editor = useEditor()
 
+  /** Opens it temporarily: only History lists it, unless it was added already. */
   async function open(path: string, how: 'beside' | 'full') {
-    await attempt(() => openDocument(path, how), openFailed)
+    await attempt(() => openDocument(path, how, false), openFailed)
   }
 
   async function chooseAndOpen() {
     await attempt(async () => {
       const path = await chooseDocument()
-      if (path) await openDocument(path, 'beside')
+      if (path) await openDocument(path, 'beside', true)
     }, openFailed)
   }
 
@@ -296,8 +312,12 @@ export function useDocuments() {
     const problem = await typedPathProblem(path)
     if (problem) return problem
 
-    await open(path, 'beside')
+    await attempt(() => openDocument(path, 'beside', true), openFailed)
     return null
+  }
+
+  async function add(id: string) {
+    await attempt(() => changeDocument(id, { added: true }), addFailed)
   }
 
   async function remove(id: string) {
@@ -310,10 +330,14 @@ export function useDocuments() {
   }
 
   return {
+    view,
+    /** The added ones' groups. */
     groups,
     yourTurnCount,
-    /** Both groups, as the list has them. */
+    /** The rows of the view on screen. */
     documents: listed,
+    /** Any document, in the view or not. */
+    entryOf: (id: string) => findDocument(id) ?? null,
     openDocumentId,
     shownDocumentId,
     contentsOpen,
@@ -322,6 +346,7 @@ export function useDocuments() {
     lastRoundOf,
     shortPathOf,
     open,
+    add,
     chooseAndOpen,
     openTypedPath,
     show,

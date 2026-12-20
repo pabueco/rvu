@@ -41,7 +41,7 @@ import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
 import { spellLogins } from '~/lib/reviewerPicker'
 import type { ShortcutId } from '~/lib/shortcuts'
-import type { DocumentContent } from '~/composables/useDocuments'
+import type { DocumentContent, DocumentsView } from '~/composables/useDocuments'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type ItemComponent from '~/components/agent/Item.vue'
 import type ReportComponent from '~/components/agent/Report.vue'
@@ -597,6 +597,14 @@ export interface App {
   openDocumentByPath(typed: string): Promise<string | null>
   /** Opens files with rvu from Finder while it runs. */
   openWithRvu(paths: string[]): Promise<void>
+  /** Picks Added or History above the Documents list. */
+  setDocumentsView(view: DocumentsView): Promise<void>
+  /** ⌘-click on a markdown path in a run's terminal: opens it in full view, temporarily. */
+  openDocumentFromTerminal(path: string): Promise<void>
+  /** Clicks a link to another markdown file in the document shown beside the list. */
+  followDocumentLink(path: string): Promise<void>
+  /** "Add to Documents" on the document shown. */
+  addShownDocument(): Promise<void>
   /** Clicks a document's row. */
   showDocument(path: string): Promise<void>
   /** J or K among the documents. */
@@ -1977,7 +1985,8 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
         title: doc.title,
       })),
     shownDocument() {
-      const shown = documents.documents.value.find(doc => doc.id === documents.shownDocumentId.value)
+      const id = documents.shownDocumentId.value
+      const shown = id ? documents.entryOf(id) : null
       return shown ? { path: shown.path, content: documents.contentOf(shown.id) } : null
     },
     documentsYourTurn: () => documents.groups.value.changed.map(doc => doc.path),
@@ -1997,6 +2006,22 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const handler = world.eventHandlers.get('documents-opened')
       if (!handler) throw new Error('The app is not listening for opened files')
       handler(null)
+      await settle()
+    },
+    async setDocumentsView(view) {
+      documents.view.value = view
+      await settle()
+    },
+    async openDocumentFromTerminal(path) {
+      await documents.open(path, 'full')
+      await settle()
+    },
+    async followDocumentLink(path) {
+      await documents.open(path, 'beside')
+      await settle()
+    },
+    async addShownDocument() {
+      await documents.add(shownDocumentId())
       await settle()
     },
     async showDocument(path) {

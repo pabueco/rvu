@@ -43,6 +43,87 @@ async function worldWithPlanShown(text = TEXT) {
   return { world, app }
 }
 
+describe('temporary documents', () => {
+  it('a file opened from the terminal shows in full view but only in History', async () => {
+    const app = await boot(await worldWithFiles())
+    await app.openDocumentFromTerminal(PLAN)
+
+    expect(app.place()).toMatchObject({ kind: 'document' })
+    expect(app.shownDocument()?.path).toBe(PLAN)
+    expect(app.documents()).toEqual([])
+
+    await app.setDocumentsView('history')
+    expect(app.documents().map(doc => doc.path)).toEqual([PLAN])
+  })
+
+  it('the picker, a typed path and Finder add', async () => {
+    const world = await worldWithFiles()
+    world.documents.files['/Users/you/finder.md'] = 'From Finder.'
+    const app = await boot(world)
+    await app.select('documents')
+
+    world.documents.chosen = PLAN
+    await app.openDocumentFromPicker()
+    await app.passTime(1000)
+    await app.openDocumentByPath(NOTES)
+    await app.passTime(1000)
+    await app.openWithRvu(['/Users/you/finder.md'])
+
+    expect(app.documents().map(doc => doc.path)).toEqual(['/Users/you/finder.md', NOTES, PLAN])
+  })
+
+  it('adding a temporary document puts it in Added', async () => {
+    const app = await boot(await worldWithFiles())
+    await app.openDocumentFromTerminal(PLAN)
+    await app.addShownDocument()
+
+    expect(app.documents().map(doc => doc.path)).toEqual([PLAN])
+  })
+
+  it('commenting on a temporary document adds it', async () => {
+    const app = await boot(await worldWithFiles())
+    await app.openDocumentFromTerminal(PLAN)
+    await app.commentOnDocument('Steps', 'Which ones?')
+
+    expect(app.documents().map(doc => doc.path)).toEqual([PLAN])
+  })
+
+  it('a linked document opened beside the list shows though it isn’t added', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.followDocumentLink(NOTES)
+
+    expect(app.shownDocument()?.path).toBe(NOTES)
+    expect(app.documents().map(doc => doc.path)).toEqual([PLAN])
+  })
+
+  it('stepping follows the view', async () => {
+    const { app } = await worldWithPlanShown()
+    await app.passTime(1000)
+    await app.followDocumentLink(NOTES)
+
+    await app.stepDocument('next')
+    expect(app.shownDocument()?.path).toBe(PLAN)
+
+    await app.setDocumentsView('history')
+    await app.showDocument(NOTES)
+    await app.stepDocument('next')
+    expect(app.shownDocument()?.path).toBe(PLAN)
+    await app.stepDocument('previous')
+    expect(app.shownDocument()?.path).toBe(NOTES)
+  })
+
+  it('keeps temporary documents temporary across a restart', async () => {
+    let app = await boot(await worldWithFiles())
+    await app.openDocumentFromTerminal(PLAN)
+
+    app = await app.restart()
+    await app.select('documents')
+    expect(app.documents()).toEqual([])
+    await app.setDocumentsView('history')
+    expect(app.documents().map(doc => doc.path)).toEqual([PLAN])
+  })
+})
+
 describe('opening documents', () => {
   it('opening one file twice through the picker lists it once, on top, and shows it', async () => {
     const world = await worldWithFiles()
