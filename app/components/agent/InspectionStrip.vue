@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { agentFor } from '@core/actions/action'
 import { defaultAgent } from '@core/agents/agent'
-import { inspectionActions, inspectionLine, inspectionOpening, stripState } from '@core/actions/inspection'
+import { endedEarly, inspectionActions, inspectionLine, inspectionOpening, stripState } from '@core/actions/inspection'
 import type { PullRequest } from '@core/domain/types'
 import type { ButtonProps } from '@nuxt/ui'
 
@@ -48,7 +48,9 @@ const inspectPr = () => void inspect(props.pr)
 
 /** What the strip says and offers in each state. */
 const content = computed<{ title: string; description?: string; actions: ButtonProps[] }>(() => {
-  const line = inspectionLine(branchesOf(props.pr.key))
+  const all = branchesOf(props.pr.key)
+  const line = inspectionLine(all)
+  const again = button('Inspect again', inspectPr)
 
   switch (state.value) {
     case 'notRun':
@@ -62,11 +64,11 @@ const content = computed<{ title: string; description?: string; actions: ButtonP
     case 'running':
       return { title: line, actions: [button('Stop', () => void stop(props.pr.key))] }
     case 'done':
-      return { title: line, actions: [button('Open', openInspection)] }
+      return { title: line, actions: [button('Open', openInspection), ...(endedEarly(all) ? [again] : [])] }
     case 'pushedSince':
       return {
         title: `${line} · read before the last push`,
-        actions: [button('Open', openInspection), button('Inspect again', inspectPr)],
+        actions: [button('Open', openInspection), again],
       }
   }
 })

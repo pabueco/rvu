@@ -3,6 +3,7 @@ import type { AgentResponse, Item, Report } from '../agents/reports'
 import { commandAction, item, newRun, pr, promptAction, report } from '../testing/builders'
 import {
   branches,
+  endedEarly,
   inspectionActions,
   inspectionLine,
   inspectionOpening,
@@ -168,6 +169,26 @@ describe('branches', () => {
     ).toBe('done')
   })
 
+  it('a report whose check failed or was cut off is failed, and keeps its items', () => {
+    const known = { runs: [succeeded('step')], reports: [reported], items: [itsItem] }
+    const failedCheck = ended('check', { status: 'failed', at: AT, exitCode: 1, error: null })
+    const interruptedCheck = ended('check', { status: 'interrupted', at: AT })
+
+    for (const check of [failedCheck, interruptedCheck]) {
+      const [branch] = branches(
+        inspectionWith('step', 'check'),
+        { reports: [reported], items: [itsItem], runs: [succeeded('step'), check] },
+        false,
+      )
+
+      expect(branch).toMatchObject({ phase: 'failed', problem: 'check failed', items: [itsItem] })
+      expect(branchStatus(branch!)).toBe('1, check failed')
+    }
+    expect(
+      phaseOf(inspectionWith('step', 'check'), { ...known, runs: [...known.runs, running('check')] }, true).phase,
+    ).toBe('checking')
+  })
+
   it('a run that responded to items counts as reporting them', () => {
     const responded = item({ runId: 'other', responses: [{ ...codexAgrees, runId: 'step' }] })
     const known = { runs: [succeeded('step')], reports: [report({ runId: 'other' })], items: [responded] }
@@ -327,5 +348,25 @@ describe('stripState', () => {
 
   it('says a push came in once the head isn’t the one it read', () => {
     expect(stripState(inspection, false, 'h2')).toBe('pushedSince')
+  })
+})
+
+describe('endedEarly', () => {
+  const branch = (phase: BranchPhase): Branch => ({
+    name: 'Behavior',
+    phase,
+    runId: null,
+    report: null,
+    items: [],
+    problem: null,
+  })
+
+  it('is true when a step was stopped or failed', () => {
+    expect(endedEarly([branch('done'), branch('stopped')])).toBe(true)
+    expect(endedEarly([branch('failed')])).toBe(true)
+  })
+
+  it('is false when every step finished', () => {
+    expect(endedEarly([branch('done'), branch('done')])).toBe(false)
   })
 })

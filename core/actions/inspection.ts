@@ -62,7 +62,7 @@ export interface Inspection {
   steps: InspectionStep[]
 }
 
-export type StripState = 'notRun' | 'running' | 'done' | 'pushedSince'
+type StripState = 'notRun' | 'running' | 'done' | 'pushedSince'
 
 /** What the strip says of the PR: no inspection yet, one going, or one that ended on the PR's head or before a push. */
 export function stripState(inspection: Inspection | null, going: boolean, headNow: string): StripState {
@@ -71,6 +71,10 @@ export function stripState(inspection: Inspection | null, going: boolean, headNo
 
   return inspection.head === headNow ? 'done' : 'pushedSince'
 }
+
+/** Whether a step was stopped or failed, which the user may want to start over. */
+export const endedEarly = (all: readonly Branch[]): boolean =>
+  all.some(({ phase }) => phase === 'stopped' || phase === 'failed')
 
 export type BranchPhase = 'waiting' | 'working' | 'checking' | 'done' | 'failed' | 'stopped'
 
@@ -144,11 +148,16 @@ function stateOf(
   return checkStateOf(checkRunId, runs, going)
 }
 
+const CHECK_FAILED = 'check failed'
+
 /** A check that hasn't started yet is coming while the inspection goes. */
 function checkStateOf(checkRunId: string | null, runs: readonly ActionRun[], going: boolean): BranchState {
   if (checkRunId === null) return state(going ? 'checking' : 'done')
 
   const check = runs.find(({ id }) => id === checkRunId)
+  const status = check?.end?.status
+  if (status === 'failed' || status === 'interrupted') return state('failed', CHECK_FAILED)
+
   return state(check && isRunning(check) ? 'checking' : 'done')
 }
 
@@ -160,7 +169,7 @@ export function branchStatus({ phase, items, problem }: Branch): string {
     case 'done':
       return String(items.length)
     case 'failed':
-      return problem ?? phase
+      return problem === CHECK_FAILED ? `${items.length}, ${problem}` : (problem ?? phase)
     case 'waiting':
     case 'working':
     case 'stopped':

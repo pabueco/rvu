@@ -1,6 +1,7 @@
 import preview from '../../../.storybook/preview'
 import { agents, inspected, inspectionFixtures, prs } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
+import { finishedRun } from '@core/testing/builders'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { actionsPreference, agentsPreference, inspectionPreference } from '~/composables/preferences/settings'
 import InspectionStrip from './InspectionStrip.vue'
@@ -59,4 +60,18 @@ export const Done = meta.story({ decorators: [withInspection()] })
 /** The PR got a commit after the inspection read it. */
 export const PushedSince = meta.story({
   decorators: [withInspection({ ...inspected.record, head: 'before-the-push' })],
+})
+
+/** The check ended failed, say on an expired login, so the strip offers to start over. */
+export const CheckFailed = meta.story({
+  decorators: [
+    withInspection(),
+    withWorkspace({
+      runs: [
+        finishedRun('run-check', new Date(Date.now() - 20 * 60_000).toISOString(), {
+          end: { status: 'failed', at: new Date(Date.now() - 19 * 60_000).toISOString(), exitCode: 1, error: null },
+        }),
+      ],
+    }),
+  ],
 })

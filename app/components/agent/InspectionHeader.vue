@@ -8,14 +8,15 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 const props = defineProps<{ pr: PullRequest; inspection: Inspection; branches: Branch[] }>()
 
 const { isGoing, inspect, stop } = useInspections()
-const now = useNow()
+const now = useNow(60_000)
 
 const going = computed(() => isGoing(props.inspection.prKey))
 const ago = computed(() => shortAgo(props.inspection.at, now.value))
 
+/** A step without a report, or one that ended failed, says how it stands. */
 const unreported = computed(() =>
   props.branches
-    .filter(({ report }) => !report)
+    .filter(({ report, phase }) => !report || phase === 'failed')
     .map(branch => ({ name: branch.name, runId: branch.runId, text: branchStatus(branch) })),
 )
 
