@@ -3,6 +3,7 @@ import { selectionId, type AgentSelection } from '@core/domain/agentSelection'
 import {
   agentEntries,
   firstToShow,
+  isReportOf,
   nextAwaiting,
   shownEntry,
   startsCollapsed,
@@ -46,18 +47,15 @@ const entries = computed<AgentEntry[]>(() => {
   return agentEntries(reportsOf(prKey), itemsOf(prKey), conversations, inspectedKeys.value)
 })
 
-const isInspected = (entry: AgentEntry) => entry.kind === 'report' && inspectedKeys.value.includes(entry.report.key)
-
 /** The newest inspection with its reports, which come first in `entries`. */
 const group = computed<{ inspection: Inspection; branches: Branch[]; entries: ReportEntry[] } | null>(() => {
   if (!inspected.value) return null
 
-  const reportEntries = entries.value.filter((entry): entry is ReportEntry => isInspected(entry))
-  return { ...inspected.value, entries: reportEntries }
+  return { ...inspected.value, entries: entries.value.filter(entry => isReportOf(entry, inspectedKeys.value)) }
 })
 
 /** What the list shows besides the group. */
-const others = computed(() => entries.value.filter(entry => !isInspected(entry)))
+const others = computed<AgentEntry[]>(() => entries.value.filter(entry => !isReportOf(entry, inspectedKeys.value)))
 
 /** What the tab shows beside its list. Null while it isn't on screen. */
 const selected = computed(() => {

@@ -22,8 +22,8 @@ const rows = computed(() =>
     </div>
 
     <div v-else class="space-y-1.5">
-      <div v-if="group" class="rounded-lg border border-accented p-1.5">
-        <AgentInspectionHeader :inspection="group.inspection" :branches="group.branches" />
+      <div v-if="group && currentPr" class="rounded-lg border border-accented p-1.5">
+        <AgentInspectionHeader :pr="currentPr" :inspection="group.inspection" :branches="group.branches" />
         <ul class="space-y-1.5">
           <li v-for="entry in group.entries" :key="entry.report.key">
             <AgentReportEntry :entry="entry" />

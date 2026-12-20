@@ -5,6 +5,8 @@ import {
   branches,
   inspectionActions,
   inspectionLine,
+  inspectionOpening,
+  branchStatus,
   inspectionNotification,
   newInspection,
   stripState,
@@ -238,12 +240,45 @@ describe('inspectionLine and inspectionNotification', () => {
     })
   })
 
+  describe('inspectionOpening', () => {
+    const reported = report({ key: 'r2' })
+
+    it('is the first report there is, not only the first step’s', () => {
+      const all = [
+        branch('Behavior', 'failed', { problem: 'failed' }),
+        branch('Problems', 'done', { report: reported }),
+      ]
+
+      expect(inspectionOpening('o/r#1', all)).toEqual({
+        kind: 'agent',
+        prKey: 'o/r#1',
+        entry: { kind: 'report', key: 'r2' },
+      })
+    })
+
+    it('is the first step’s run without any report, and nothing without a run', () => {
+      expect(inspectionOpening('o/r#1', [branch('Behavior', 'working')])).toEqual({
+        kind: 'run',
+        runId: 'Behavior-run',
+      })
+      expect(inspectionOpening('o/r#1', [branch('Behavior', 'waiting', { runId: null })])).toBeNull()
+    })
+  })
+
+  describe('branchStatus', () => {
+    it('is what follows the step’s name in the line', () => {
+      expect(branchStatus(branch('Behavior', 'checking', { items: itemsOf(3) }))).toBe('3, checking')
+      expect(branchStatus(branch('Behavior', 'failed', { problem: 'failed' }))).toBe('failed')
+      expect(branchStatus(branch('Behavior', 'stopped'))).toBe('stopped')
+    })
+  })
+
   describe('inspectionNotification', () => {
     const fixLogin = { key: 'o/r#1', number: 1, title: 'Fix login' }
     const reported = report({ key: 'r1' })
     const done = [branch('Behavior', 'done', { report: reported, items: itemsOf(9) }), branch('Problems', 'done')]
 
-    it('says how it went, and opens the first step’s report', () => {
+    it('says how it went, and opens the first report', () => {
       expect(inspectionNotification(fixLogin, done, 'always')).toEqual({
         title: 'Inspection of #1',
         body: 'Fix login · Behavior 9 · Problems 0',

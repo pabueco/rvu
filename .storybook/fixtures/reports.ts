@@ -321,13 +321,13 @@ export const draftedItem = withDraft(items.cutOff, itemDraft, items.cutOff.answe
 // The rate-limit PR's inspection: Behavior and Problems, with Codex's check on Behavior's items.
 
 const behavior = reportBy('r20', 'Behavior', 20, {
-  title: 'What the export does now',
+  title: 'Behavior',
   introduction: 'Rows go out as the query returns them [1], and a request over the limit answers 429.',
   references: [lines('server/export.ts', 9, 19)],
 })
 
 const problems = reportBy('r21', 'Problems', 19, {
-  title: 'Where the export can still go wrong',
+  title: 'Problems',
   introduction: 'One failure mode and one gap in the tests.',
   references: [],
 })

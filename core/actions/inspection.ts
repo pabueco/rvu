@@ -152,20 +152,23 @@ function checkStateOf(checkRunId: string | null, runs: readonly ActionRun[], goi
   return state(check && isRunning(check) ? 'checking' : 'done')
 }
 
-function branchText({ name, phase, items, problem }: Branch): string {
+/** How a step stands, after its name: "9", "9, checking", "working", or what went wrong. */
+export function branchStatus({ phase, items, problem }: Branch): string {
   switch (phase) {
     case 'checking':
-      return `${name} ${items.length}, checking`
+      return `${items.length}, checking`
     case 'done':
-      return `${name} ${items.length}`
+      return String(items.length)
     case 'failed':
-      return `${name} ${problem}`
+      return problem ?? phase
     case 'waiting':
     case 'working':
     case 'stopped':
-      return `${name} ${phase}`
+      return phase
   }
 }
+
+const branchText = (branch: Branch): string => `${branch.name} ${branchStatus(branch)}`
 
 const disagreementCount = (all: readonly Branch[]): number => all.flatMap(({ items }) => items).filter(disagrees).length
 
@@ -177,11 +180,16 @@ export function inspectionLine(all: readonly Branch[]): string {
   return (disagreements ? [...parts, plural(disagreements, 'disagreement')] : parts).join(' · ')
 }
 
-/** The first step's report on the Agent tab, else its run. */
-function targetOf(prKey: string, first: Branch | undefined): NotificationTarget {
-  if (first?.report) return { kind: 'agent', prKey, entry: { kind: 'report', key: first.report.key } }
+/** What opening the inspection shows: the first report of its steps on the Agent tab, else the first step's run. */
+export function inspectionOpening(
+  prKey: string,
+  all: readonly Branch[],
+): Extract<NotificationTarget, { kind: 'agent' | 'run' }> | null {
+  const reported = all.find(({ report }) => report)?.report
+  if (reported) return { kind: 'agent', prKey, entry: { kind: 'report', key: reported.key } }
 
-  return first?.runId ? { kind: 'run', runId: first.runId } : { kind: 'inbox' }
+  const runId = all[0]?.runId
+  return runId ? { kind: 'run', runId } : null
 }
 
 /**
@@ -201,6 +209,6 @@ export function inspectionNotification(
   return {
     title: `Inspection of #${pr.number}`,
     body: `${pr.title} · ${inspectionLine(all)}`,
-    target: targetOf(pr.key, all[0]),
+    target: inspectionOpening(pr.key, all) ?? { kind: 'inbox' },
   }
 }

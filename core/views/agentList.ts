@@ -15,6 +15,10 @@ export type AgentEntry = ReportEntry | QuestionEntry
 /** What the pane beside the list shows. */
 export type ShownEntry = AgentEntry | { kind: 'item'; item: Item; report: Report }
 
+/** Whether the entry is a report with one of these keys. */
+export const isReportOf = (entry: AgentEntry, keys: readonly string[]): entry is ReportEntry =>
+  entry.kind === 'report' && keys.includes(entry.report.key)
+
 /** An item's chat is shown with its item, not among the questions. */
 const isQuestion = ({ subject }: Conversation) => subject.kind !== 'item'
 
@@ -31,7 +35,7 @@ export function agentEntries(
   conversations: readonly Conversation[],
   inspected: readonly string[],
 ): AgentEntry[] {
-  const reportEntries = reports.map((report): AgentEntry => ({
+  const reportEntries = reports.map((report): ReportEntry => ({
     kind: 'report',
     report,
     items: items.filter(item => item.reportKey === report.key),
@@ -40,12 +44,9 @@ export function agentEntries(
     .filter(isQuestion)
     .map((conversation): AgentEntry => ({ kind: 'question', conversation }))
 
-  const isInspected = (entry: AgentEntry) => entry.kind === 'report' && inspected.includes(entry.report.key)
-  const first = inspected.flatMap(key =>
-    reportEntries.filter(entry => entry.kind === 'report' && entry.report.key === key),
-  )
+  const first = inspected.flatMap(key => reportEntries.filter(entry => entry.report.key === key))
   const rest = [...reportEntries, ...questionEntries]
-    .filter(entry => !isInspected(entry))
+    .filter(entry => !isReportOf(entry, inspected))
     .sort((a, b) => timeOf(b).localeCompare(timeOf(a)))
 
   return [...first, ...rest]
