@@ -181,10 +181,7 @@ export async function addSeenHeadsToDb(world: World, prKey: string, heads: SeenH
 }
 
 /** A document the person opened before this scenario starts, without comments. */
-export async function addDocumentToDb(
-  world: World,
-  document: Omit<DocumentEntry, keyof typeof NO_COMMENTS | 'added'>,
-) {
+export async function addDocumentToDb(world: World, document: Omit<DocumentEntry, keyof typeof NO_COMMENTS | 'added'>) {
   await migrate(world.db)
   await new SqliteStore(world.db).saveDocument({ ...document, ...NO_COMMENTS, added: true })
 }
