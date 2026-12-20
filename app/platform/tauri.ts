@@ -158,6 +158,11 @@ export function revealInFinder(path: string) {
   return revealItemInDir(path)
 }
 
+/** Whether an existing file, not a folder, is at the path. */
+export function pathIsFile(path: string): Promise<boolean> {
+  return invoke<boolean>('path_is_file', { path })
+}
+
 /** The home folder, without a trailing slash. */
 export async function homeFolder(): Promise<string> {
   return (await homeDir()).replace(/\/$/, '')
