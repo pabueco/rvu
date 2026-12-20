@@ -174,7 +174,10 @@ describe('itemDetail', () => {
   it('ends in the newest response while it has no answer', () => {
     const disagreed = { ...bug, responses: [said('disagree')] }
 
-    expect(itemDetail(disagreed, noThread, nameOf)).toEqual({ text: 'Bug · login.ts:41 · Codex disagrees', disagrees: true })
+    expect(itemDetail(disagreed, noThread, nameOf)).toEqual({
+      text: 'Bug · login.ts:41 · Codex disagrees',
+      disagrees: true,
+    })
     expect(itemDetail({ ...disagreed, answer: agreed }, noThread, nameOf)).toEqual({
       text: 'Bug · login.ts:41 · Agreed',
       disagrees: false,

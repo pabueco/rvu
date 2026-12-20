@@ -33,7 +33,10 @@ const PROBLEMS = readingPrompt('Problems', PROBLEMS_PROMPT, false)
 const CHECK = readingPrompt('Check', CHECK_PROMPT, true)
 
 /** What everyone gets once, to change or delete, and what Inspect runs from them. */
-export const INSPECTION_DEFAULTS: { steps: PresetPrompt[]; check: PresetPrompt } = { steps: [BEHAVIOR, PROBLEMS], check: CHECK }
+export const INSPECTION_DEFAULTS: { steps: PresetPrompt[]; check: PresetPrompt } = {
+  steps: [BEHAVIOR, PROBLEMS],
+  check: CHECK,
+}
 
 /**
  * Examples the action editor offers to start from. Picking one only copies its fields

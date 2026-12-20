@@ -44,12 +44,7 @@ const titleClass = computed(() => (awaits.value ? 'font-medium text-highlighted'
         <span v-if="item.important" class="font-semibold" role="img" aria-label="Important">!</span>
         <span class="line-clamp-2">{{ item.title }}</span>
       </span>
-      <span
-        v-if="detail.text"
-        class="mt-0.5 block truncate"
-        :class="detailClass"
-        >{{ detail.text }}</span
-      >
+      <span v-if="detail.text" class="mt-0.5 block truncate" :class="detailClass">{{ detail.text }}</span>
     </span>
   </button>
 </template>

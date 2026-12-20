@@ -17,7 +17,7 @@ const reading = (id: string, name: string, takesItems = false) =>
   promptAction({ id, name, prompt: `Run ${name}`, takesItems, mode: 'background' })
 
 /** What Inspect starts from, in Settings › Inspection, and one more to choose. */
-export const inspectionActions = {
+export const inspectionFixtures = {
   behavior: reading('behavior', 'Behavior'),
   problems: reading('problems', 'Problems'),
   check: reading('check', 'Check', true),

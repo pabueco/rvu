@@ -68,7 +68,7 @@ export interface World {
   notificationClicked: ((id: number | undefined) => void) | null
   /** What the app listens for from the shell, such as the app menu's items, by event name. */
   eventHandlers: Map<string, (payload: unknown) => void>
-  /** An earlier start added Review and Explain, so a scenario has only the actions it defines. Unset to have them come. */
+  /** An earlier start added Behavior, Problems and Check, so a scenario has only the actions it defines. Unset to have them come. */
   inspectionDefaultsAdded: boolean
 }
 

@@ -29,6 +29,9 @@ function move(index: number, by: -1 | 1) {
   return saveSteps(ids)
 }
 
+// Kept in place, hidden, so the rows' buttons line up.
+const isLast = (index: number) => index === current.value.steps.length - 1
+
 const remove = (id: string) => saveSteps(stepIds.value.filter(stepId => stepId !== id))
 const add = (id: string) => saveSteps([...stepIds.value, id])
 const setCheck = (id: string) => setInspection({ ...inspection.value, checkActionId: id })
@@ -36,11 +39,7 @@ const setCheck = (id: string) => setInspection({ ...inspection.value, checkActio
 
 <template>
   <SettingsSection label="Steps">
-    <div
-      v-for="(step, index) in current.steps"
-      :key="step.id"
-      class="flex items-center gap-2 px-3 py-1.5 text-sm"
-    >
+    <div v-for="(step, index) in current.steps" :key="step.id" class="flex items-center gap-2 px-3 py-1.5 text-sm">
       <span class="min-w-0 flex-1 truncate">
         <span class="font-medium text-highlighted">{{ step.name }}</span>
         <span v-if="index === 0" class="text-muted"> · </span>
@@ -51,6 +50,7 @@ const setCheck = (id: string) => setInspection({ ...inspection.value, checkActio
         variant="ghost"
         color="neutral"
         :disabled="index === 0"
+        :class="{ invisible: index === 0 }"
         :aria-label="`Move ${step.name} up`"
         @click="move(index, -1)"
       />
@@ -58,7 +58,8 @@ const setCheck = (id: string) => setInspection({ ...inspection.value, checkActio
         icon="i-lucide-arrow-down"
         variant="ghost"
         color="neutral"
-        :disabled="index === current.steps.length - 1"
+        :disabled="isLast(index)"
+        :class="{ invisible: isLast(index) }"
         :aria-label="`Move ${step.name} down`"
         @click="move(index, 1)"
       />

@@ -61,8 +61,7 @@ export const MAX_RUNS = 200
 
 /** What a run is in an inspection: a step, which after the first links to the first one's report, or the check. */
 export type InspectionPart =
-  | { kind: 'step'; name: string; map: { name: string; reportKey: string } | null }
-  | { kind: 'check' }
+  { kind: 'step'; name: string; map: { name: string; reportKey: string } | null } | { kind: 'check' }
 
 /** What the user starts an action with. */
 export interface StartOptions {

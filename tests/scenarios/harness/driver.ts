@@ -1699,7 +1699,9 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     commentBlocker: (number, key) => itemActions.commentBlocker(itemOf(number, key)),
     itemDraft: (number, key) => itemActions.draftOf(itemOf(number, key))?.threadKey ?? null,
     async itemLines(number, itemKey) {
-      const module = (await import('~/components/agent/MarkedItemLines.vue')) as { default: typeof MarkedItemLinesComponent }
+      const module = (await import('~/components/agent/MarkedItemLines.vue')) as {
+        default: typeof MarkedItemLinesComponent
+      }
       const lines = mount(module.default, {
         props: { prKey: snapshotOf(number).pr.key, place: { kind: 'item', itemKey } },
         shallow: true,

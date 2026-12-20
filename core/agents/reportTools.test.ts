@@ -75,7 +75,12 @@ describe('parseItem', () => {
 
 describe('parseResponse', () => {
   it('reads a response', () => {
-    const call = { item: 'i3', response: 'disagree', note: 'Still drops rows', references: [{ path: 'a.ts', start: 3 }] }
+    const call = {
+      item: 'i3',
+      response: 'disagree',
+      note: 'Still drops rows',
+      references: [{ path: 'a.ts', start: 3 }],
+    }
 
     expect(parseResponse(call)).toEqual({
       key: 'i3',

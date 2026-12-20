@@ -1,11 +1,11 @@
 import preview from '../../../.storybook/preview'
-import { API, WEB, inspectionActions } from '../../../.storybook/fixtures'
+import { API, WEB, inspectionFixtures } from '../../../.storybook/fixtures'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { actionsPreference, inspectionPreference } from '~/composables/preferences/settings'
 import { useAppDialogs } from '~/composables/useAppDialogs'
 import Dialog from './Dialog.vue'
 
-const { behavior, problems, check, skeptic } = inspectionActions
+const { behavior, problems, check, skeptic } = inspectionFixtures
 
 const meta = preview.meta({
   component: Dialog,
@@ -31,9 +31,7 @@ export const Defaults = meta.story({
 })
 
 export const NoSteps = meta.story({
-  decorators: [
-    withWorkspace({ setup: () => void inspectionPreference.set({ steps: [], checkActionId: check.id }) }),
-  ],
+  decorators: [withWorkspace({ setup: () => void inspectionPreference.set({ steps: [], checkActionId: check.id }) })],
 })
 
 export const CustomCheck = meta.story({

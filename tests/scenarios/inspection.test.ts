@@ -1,6 +1,6 @@
 import type { Agent } from '@core/agents/agent'
 import { promptAction } from '@core/testing/builders'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CHECKOUT, claude, openCommentedApp } from './harness/commentedPr'
 import type { App } from './harness/driver'
 
@@ -127,8 +127,8 @@ describe('an inspection', () => {
     expect(app.inspection(1)).toBeNull()
   })
 
-  it('a step that fails ends only its branch, the first one too', async () => {
-    const { app } = await openApp()
+  it('a step that fails ends only its branch, the first one too, and the others aren’t linked to it', async () => {
+    const { app, world } = await openApp()
     await app.inspect(1)
     const first = step(app, 'Behavior')
     await report(app, first, 'report', { title: 'Behavior', introduction: 'Two behaviors.' })
@@ -141,6 +141,8 @@ describe('an inspection', () => {
       { name: 'Behavior', phase: 'failed', report: 'r1', problem: 'failed' },
       { name: 'Problems', phase: 'working', report: null, problem: null },
     ])
+    const problemsRun = world.runs.startedPiped.find(({ runId }) => runId === step(app, 'Problems'))!
+    expect(problemsRun.stdin).not.toContain('list_reports: the map of the PR')
   })
 
   it('a step that ends without a report gets no check, and says so', async () => {
@@ -228,6 +230,41 @@ describe('stopping an inspection', () => {
 
     await reportAndEnd(app, 'Behavior', 0)
     expect(names(app).sort()).toEqual(['Behavior', 'Behavior', 'Problems'])
+  })
+
+  it('of two started at once, only the later goes on, and Stop stops it', async () => {
+    const { app, world } = await openApp()
+
+    await Promise.all([app.inspect(1), app.inspect(1)])
+
+    const running = () => app.runs().filter(({ status }) => status === 'running')
+    expect(running().map(({ name }) => name)).toEqual(['Behavior'])
+    expect(app.inspectionGoing(1)).toBe(true)
+    await reportAndEnd(app, 'Behavior', 0)
+    expect(names(app).filter(name => name === 'Problems')).toHaveLength(1)
+
+    await app.stopInspection(1)
+    await app.passTime(60_000)
+
+    expect(running()).toEqual([])
+    expect(names(app).filter(name => name === 'Problems')).toHaveLength(1)
+    expect(app.inspectionGoing(1)).toBe(false)
+    expect(world.notifications).toEqual([])
+  })
+
+  it('a failure ends it with a toast, and it isn’t going any more', async () => {
+    const { app, world } = await openApp()
+    const batch = world.db.batch.bind(world.db)
+    vi.spyOn(world.db, 'batch').mockImplementation(async statements => {
+      if (statements.some(({ sql }) => sql.includes('INTO agent_inspection'))) throw new Error('disk full')
+      await batch(statements)
+    })
+
+    await app.inspect(1)
+
+    expect(app.toastTitles()).toEqual(['Couldn’t finish the inspection of #1: disk full'])
+    expect(app.inspectionGoing(1)).toBe(false)
+    expect(app.runs()).toEqual([])
   })
 
   it('after a restart nothing resumes, and steps that never ran are stopped', async () => {

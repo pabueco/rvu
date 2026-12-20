@@ -866,14 +866,19 @@ describe('an inspection’s runs', () => {
     const { app, world } = await openChecking()
     const inspection = { kind: 'check' } as const
 
-    await app.runAction('check', 1, { inspection, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
-    await app.passTime(1000)
-    await app.runAction('check', 1, { inspection, readsIn: null, items: [{ kind: 'item', key: 'i2' }] })
+    const checking = (key: string) =>
+      app.runAction('check', 1, { inspection, readsIn: null, items: [{ kind: 'item', key }] })
 
-    expect(app.runs().map(({ name, items, folder }) => ({ name, items, folder }))).toEqual([
-      { name: 'Check', items: [{ kind: 'item', key: 'i2' }], folder: RVUS_COPY },
-      { name: 'Check', items: [{ kind: 'item', key: 'i1' }], folder: RVUS_COPY },
-    ])
+    await Promise.all([checking('i1'), checking('i2')])
+
+    const started = app.runs().map(({ name, items, folder, status }) => ({ name, items, folder, status }))
+    expect(started).toHaveLength(2)
+    expect(started).toEqual(
+      expect.arrayContaining([
+        { name: 'Check', items: [{ kind: 'item', key: 'i1' }], folder: RVUS_COPY, status: 'running' },
+        { name: 'Check', items: [{ kind: 'item', key: 'i2' }], folder: RVUS_COPY, status: 'running' },
+      ]),
+    )
     expect(world.runs.startedPiped).toHaveLength(2)
     expect(world.runs.startedPiped[0]!.stdin).toContain('Respond to each item below with respond_to_item, once each.')
     expect(app.choiceQuestion()).toBeNull()
@@ -881,7 +886,11 @@ describe('an inspection’s runs', () => {
 
   it('are quiet: no toast, and nothing when they end', async () => {
     const { app, world } = await openChecking()
-    await app.runAction('check', 1, { inspection: { kind: 'check' }, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
+    await app.runAction('check', 1, {
+      inspection: { kind: 'check' },
+      readsIn: null,
+      items: [{ kind: 'item', key: 'i1' }],
+    })
 
     world.runs.end(app.runs()[0]!.id, 0)
     await app.settle()
@@ -893,14 +902,22 @@ describe('an inspection’s runs', () => {
   it('give the check its items even when its action takes none', async () => {
     const { app, world } = await openChecking()
 
-    await app.runAction('check', 1, { inspection: { kind: 'check' }, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
+    await app.runAction('check', 1, {
+      inspection: { kind: 'check' },
+      readsIn: null,
+      items: [{ kind: 'item', key: 'i1' }],
+    })
 
     expect(world.runs.startedPiped[0]!.stdin).toContain('i1: Drops rows')
   })
 
   it('tell when one has ended, at once for one that already has', async () => {
     const { app, world } = await openChecking()
-    await app.runAction('check', 1, { inspection: { kind: 'check' }, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
+    await app.runAction('check', 1, {
+      inspection: { kind: 'check' },
+      readsIn: null,
+      items: [{ kind: 'item', key: 'i1' }],
+    })
     const runId = app.runs()[0]!.id
 
     const ended = app.whenRunEnded(runId)

@@ -100,7 +100,7 @@ function newRun(
   pr: PullRequest,
   { note, items }: Given,
   folder: string | null,
-  ofInspection: boolean,
+  inspection: InspectionPart | undefined,
 ): NewRun {
   return {
     actionId: action.id,
@@ -114,7 +114,7 @@ function newRun(
     note,
     items,
     code: null,
-    ofInspection,
+    ofInspection: inspection !== undefined,
   }
 }
 
@@ -335,7 +335,7 @@ export function usePrActions() {
     const meanwhile = runInstead(action, pr, given, options)
     if (meanwhile) return showGoing(meanwhile)
 
-    const run = newRun(action, program, pr, given, place.folder, options.inspection !== undefined)
+    const run = newRun(action, program, pr, given, place.folder, options.inspection)
     const sessionId = crypto.randomUUID()
     const knowsSession = usesVariable(program.command, 'RVU_SESSION_ID')
     return launch(run, pr, async begin => {
