@@ -24,7 +24,7 @@ import {
 const POINTING =
   'Point at code, comments and other items in references, and refer to them in the text as [1], [2], in the order you list them. For lines, at: head is the code as it is in your checkout, uncommitted changes too, and at: base is how it was at the merge base, before the PR.'
 
-const RESPONSE_KINDS: ResponseKind[] = ['agree', 'disagree', 'done']
+const RESPONSE_KINDS: readonly ResponseKind[] = ['agree', 'disagree', 'done']
 
 const REPORT_TOOL: McpTool = {
   name: 'report',
@@ -190,7 +190,7 @@ export function parseItem(args: unknown): ItemCall {
   return { kind: 'new', reportKey: report, fields }
 }
 
-const isResponseKind = (value: unknown): value is ResponseKind => RESPONSE_KINDS.includes(value as ResponseKind)
+const isResponseKind = (value: unknown): value is ResponseKind => RESPONSE_KINDS.some(kind => kind === value)
 
 export function parseResponse(args: unknown): {
   key: string

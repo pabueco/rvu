@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Item } from '@core/agents/reports'
+import type { AgentResponse, Item } from '@core/agents/reports'
 import { emptyLocalState, deriveThreadViews } from '@core/domain/threadView'
 import type { ConvEvent, ThreadRecord } from '@core/domain/types'
 import { anna, codeThread, comment, fileChange, item, pr, snapshot } from '@core/testing/builders'
@@ -162,6 +162,24 @@ describe('searchPr', () => {
 
     expect(answered('dismiss')).toBe(true)
     expect(answered('agree')).toBe(false)
+  })
+
+  it('shows how an item ended, whoever ended it', () => {
+    const outcome = (extra: Partial<Item>) =>
+      searchPr(input({ items: [agentItem({ title: 'retry', ...extra })] }))!.items[0]!.outcome
+    const doneByAgent: AgentResponse = {
+      agent: { id: null, name: 'Codex' },
+      kind: 'done',
+      note: '',
+      references: [],
+      code: null,
+      runId: 'run-2',
+      at: '2026',
+    }
+
+    expect(outcome({ answer: { kind: 'dismiss', note: '', at: '2026' } })).toBe('dismiss')
+    expect(outcome({ responses: [doneByAgent] })).toBe('done')
+    expect(outcome({})).toBeNull()
   })
 
   it('counts every match', () => {

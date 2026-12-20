@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { answerText, awaitsYou, type Item } from '@core/agents/reports'
+import { shownName } from '@core/agents/agent'
+import { awaitsYou, itemOutcome, itemStatus, type Item } from '@core/agents/reports'
 import { shortAgo } from '@core/domain/preview'
 import { plural } from '@core/domain/words'
 import { AGENT_ICON, ITEM_ANSWER_BADGES } from '~/lib/badges'
@@ -11,6 +12,7 @@ const emit = defineEmits<{ toggle: [] }>()
 
 const { snapshots } = useWorkspace()
 const { reportOf } = useReports()
+const { agents } = usePreferences()
 const { copyForAgent } = useItemActions()
 const { openPanel } = useAgentQuestions()
 const attempt = useAttempt()
@@ -20,9 +22,11 @@ const pr = computed(() => snapshots.value.get(props.item.prKey)?.pr ?? null)
 /** On a stack page, which PR the item is on. */
 const place = useStackPlace(() => props.item.prKey)
 
-const answer = computed(() => {
-  const { answer } = props.item
-  return answer && { label: answerText(answer), icon: ITEM_ANSWER_BADGES[answer.kind].icon }
+/** How it ended, as the Agent tab's row shows it. */
+const outcome = computed(() => {
+  const kind = itemOutcome(props.item)
+  const status = itemStatus(props.item, agent => shownName(agent, agents.value))
+  return kind && status && { label: status.text, icon: ITEM_ANSWER_BADGES[kind].icon }
 })
 
 const actionName = computed(() => reportOf(props.item.prKey, props.item.reportKey)?.actionName ?? 'Agent')
@@ -60,9 +64,9 @@ const menu = [
       <StackPlace v-if="place !== null && pr" :place="place" :pr="pr" />
       <UBadge v-if="awaitsYou(item)" label="Needs your decision" color="primary" variant="soft" class="shrink-0" />
       <UBadge
-        v-else-if="answer"
-        :label="answer.label"
-        :icon="answer.icon"
+        v-else-if="outcome"
+        :label="outcome.label"
+        :icon="outcome.icon"
         color="neutral"
         variant="soft"
         class="shrink-0"

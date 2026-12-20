@@ -210,16 +210,16 @@ export const TURN_BADGES = {
   interrupted: { icon: 'i-lucide-circle-alert', color: 'warning', text: 'text-warning' },
 } as const satisfies Partial<Record<TurnStatus, Badge>>
 
-/** What an agent said about an item. A disagreement is caution (orange) as a blocker is. */
-export const RESPONSE_BADGES = {
-  agree: { icon: 'i-lucide-check', color: 'neutral', text: 'text-muted' },
-  disagree: { icon: 'i-lucide-circle-alert', color: 'caution', text: 'text-caution' },
-  done: { icon: 'i-lucide-check-check', color: 'neutral', text: 'text-muted' },
-} as const satisfies Record<ResponseKind, Badge>
-
 /** The user's answer to an item of a report, or an agent's word that it's done. */
 export const ITEM_ANSWER_BADGES = {
   agree: { icon: 'i-lucide-check', color: 'neutral', text: 'text-muted' },
   done: { icon: 'i-lucide-check-check', color: 'neutral', text: 'text-muted' },
   dismiss: { icon: 'i-lucide-x', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<ItemAnswer['kind'], Badge>
+
+/** What an agent said about an item. A disagreement is caution (orange) as a blocker is. */
+export const RESPONSE_BADGES = {
+  agree: ITEM_ANSWER_BADGES.agree,
+  disagree: { icon: 'i-lucide-circle-alert', color: 'caution', text: 'text-caution' },
+  done: ITEM_ANSWER_BADGES.done,
+} as const satisfies Record<ResponseKind, Badge>

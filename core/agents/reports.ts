@@ -145,7 +145,7 @@ export function answerText({ kind }: ItemAnswer): string {
   }
 }
 
-function responseText({ kind, agent }: AgentResponse, nameOf: (agent: ResponseAgent) => string): string {
+export function responseText({ kind, agent }: AgentResponse, nameOf: (agent: ResponseAgent) => string): string {
   switch (kind) {
     case 'agree':
       return `${nameOf(agent)} agrees`

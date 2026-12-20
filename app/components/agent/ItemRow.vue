@@ -22,6 +22,7 @@ const rowClass = computed(() => [
   props.selected ? 'list-item-selected' : 'hover:bg-elevated/50',
   { 'opacity-60': outcome.value === 'dismiss' },
 ])
+const detailClass = computed(() => (detail.value.disagrees ? 'text-caution' : 'text-muted'))
 const titleClass = computed(() => (awaits.value ? 'font-medium text-highlighted' : 'text-toned'))
 </script>
 
@@ -46,7 +47,7 @@ const titleClass = computed(() => (awaits.value ? 'font-medium text-highlighted'
       <span
         v-if="detail.text"
         class="mt-0.5 block truncate"
-        :class="detail.disagrees ? 'text-caution' : 'text-muted'"
+        :class="detailClass"
         >{{ detail.text }}</span
       >
     </span>

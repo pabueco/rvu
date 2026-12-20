@@ -1,4 +1,12 @@
-import { newItem, withDraft, type AgentResponse, type Item, type ItemFields, type Report, type ReportFields } from '@core/agents/reports'
+import {
+  newItem,
+  withDraft,
+  type AgentResponse,
+  type Item,
+  type ItemFields,
+  type Report,
+  type ReportFields,
+} from '@core/agents/reports'
 import type { CodeVersion, ItemReference, Reference } from '@core/agents/references'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import { agents } from './agents'
@@ -221,24 +229,25 @@ export const items = {
     },
     { responses: [codexDisagrees] },
   ),
-  /** Marked on the item above, which it shows under. */
-  problemUnder: itemOf(
-    review,
-    'i12',
-    {
-      title: 'The app saves a cut-off file',
-      text: 'It saves whatever arrived before the failure [1].',
-      references: [{ kind: 'item', itemKey: 'i2', showHere: true }],
-      labels: ['Problems'],
-    },
-    { responses: [codexDisagrees] },
-  ),
   onItem: itemOf(address, 'i8', {
     title: 'The test for the limit is there',
     text: 'It makes eleven exports and expects the last one to wait, which settles [1].',
     references: [{ kind: 'item', itemKey: 'i6' }],
   }),
 }
+
+/** Marked on `items.cutOff`, which it shows under. Apart from `items`, so only the story that wants it has it. */
+export const problemUnder = itemOf(
+  review,
+  'i12',
+  {
+    title: 'The app saves a cut-off file',
+    text: 'It saves whatever arrived before the failure [1].',
+    references: [{ kind: 'item', itemKey: 'i2', showHere: true }],
+    labels: ['Problems'],
+  },
+  { responses: [codexDisagrees] },
+)
 
 // A long one: what Explain says about a bigger PR, with nothing to decide.
 

@@ -1,4 +1,4 @@
-import { isSettled, type Item, type ItemAnswer } from '@core/agents/reports'
+import { isSettled, itemOutcome, type Item, type ItemAnswer } from '@core/agents/reports'
 import type { SideLine } from '@core/domain/codeLocation'
 import { parseDiffHunk, type DiffLine } from '@core/domain/diffHunk'
 import type { FileChange, FileStatus } from '@core/domain/prFiles'
@@ -71,7 +71,7 @@ export interface ItemResult {
   reporter: string
   /** Dismissed or done. */
   answered: boolean
-  answer: ItemAnswer['kind'] | null
+  outcome: ItemAnswer['kind'] | null
   count: number
 }
 
@@ -253,7 +253,7 @@ function searchItem({ item, reporter, prNumber }: SearchInput['items'][number], 
     snippet: lines[0] ? snippetOf(lines[0]) : null,
     reporter,
     answered: isSettled(item),
-    answer: item.answer?.kind ?? null,
+    outcome: itemOutcome(item),
     count,
   }
 }

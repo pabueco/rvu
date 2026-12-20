@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import type { AgentResponse, Item } from '@core/agents/reports'
+import type { AgentResponse } from '@core/agents/reports'
 import { RESPONSE_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** An agent's disagreement with an item: its note and the code it points at, in a box of its own. */
-const props = defineProps<{ item: Item; response: AgentResponse; title: string }>()
+const props = defineProps<{ prKey: string; response: AgentResponse; title: string }>()
 
 const badge = RESPONSE_BADGES.disagree
 const noteHtml = computed(() => (props.response.note ? renderLocally(props.response.note) : null))
 
 const { changed } = useCodeChanged(() => ({
-  prKey: props.item.prKey,
+  prKey: props.prKey,
   code: props.response.code,
   references: props.response.references,
 }))
@@ -30,7 +30,7 @@ const { changed } = useCodeChanged(() => ({
     <AgentReferences
       v-if="response.references.length"
       :references="response.references"
-      :pr-key="item.prKey"
+      :pr-key="prKey"
       :code="response.code"
     />
   </div>

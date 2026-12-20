@@ -11,6 +11,7 @@ import {
   laterHistory,
   longLines,
   longLinesTexts,
+  problemUnder,
   prs,
   pushedLater,
   questionsHistory,
@@ -70,7 +71,7 @@ export const CheckerAgrees = meta.story(showing(items.checkerAgrees))
 export const CheckerDisagrees = meta.story(showing(items.checkerDisagrees))
 
 /** An item the agent marked on this one, with what Codex said about it. */
-export const WithProblemsUnder = meta.story(showing(items.cutOff))
+export const WithProblemsUnder = meta.story(showing(items.cutOff, { items: [items.cutOff, problemUnder] }))
 
 /** With the agent's note, which is only to be read. */
 export const DoneByAgent = meta.story(showing(items.doneByAgent))
