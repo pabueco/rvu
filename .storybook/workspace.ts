@@ -1,6 +1,7 @@
 // Puts a story's state into the app's own refs, so the real views derive from it.
 import type { Decorator } from '@storybook-vue/nuxt'
 import { h } from 'vue'
+import type { Inspection } from '@core/actions/inspection'
 import type { ActionRun } from '@core/actions/run'
 import type { RunState } from '@core/actions/runState'
 import type { Conversation } from '@core/agents/conversation'
@@ -26,6 +27,7 @@ import { resetDocumentComments } from '~/composables/useDocumentComments'
 import { resetDocuments } from '~/composables/useDocuments'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
+import { setInspections } from '~/composables/useInspections'
 import { resetPrActions } from '~/composables/usePrActions'
 import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
@@ -71,6 +73,9 @@ export interface WorkspaceSeed {
   /** Reports by agents, and their items. */
   reports?: Report[]
   items?: Item[]
+  /** The newest inspection of each PR, and the PRs whose inspection is going. */
+  inspections?: Inspection[]
+  inspecting?: string[]
   worktrees?: Record<string, LocalWorktree[]>
   prFiles?: PrFiles | null
   /** What the host suggests in onboarding. */
@@ -101,7 +106,7 @@ export async function resetPreferences() {
     preferences.codeDisplayPreference,
     preferences.notificationsPreference,
     preferences.actionsPreference,
-    preferences.defaultActionsAddedPreference,
+    preferences.inspectionDefaultsAddedPreference,
     preferences.runPanelOpenPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,
@@ -164,6 +169,7 @@ export function resetWorkspace() {
   setQuestions([])
   useAgentQuestions().closePanel()
   setReports([], [])
+  setInspections([])
   agentSelection.value = null
   collapsed.value = {}
   useWorktrees().worktrees.value = {}
@@ -262,6 +268,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
     const { reports, items } = useReports()
     setReports(seed.reports ?? reports.value, seed.items ?? items.value)
   }
+  if (seed.inspections) setInspections(seed.inspections, seed.inspecting)
   if (seed.worktrees) {
     useWorktrees().worktrees.value = seed.worktrees
     answerGitWith(seed.worktrees)

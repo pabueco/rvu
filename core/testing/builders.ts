@@ -135,6 +135,7 @@ export function newRun(extra: Partial<NewRun> = {}): NewRun {
     note: '',
     items: [],
     code: null,
+    ofInspection: false,
     ...extra,
   }
 }

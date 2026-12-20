@@ -1,7 +1,7 @@
 import type { BadgeProps } from '@nuxt/ui'
 import type { RunStatus } from '@core/actions/runState'
 import type { TurnStatus } from '@core/agents/conversation'
-import type { ItemAnswer } from '@core/agents/reports'
+import type { ItemAnswer, ResponseKind } from '@core/agents/reports'
 import type { CommentStatus } from '@core/documents/comments'
 import type { PrState, ReviewStatus } from '@core/domain/prStatus'
 import type { ReviewerState } from '@core/domain/reviewers'
@@ -216,3 +216,10 @@ export const ITEM_ANSWER_BADGES = {
   done: { icon: 'i-lucide-check-check', color: 'neutral', text: 'text-muted' },
   dismiss: { icon: 'i-lucide-x', color: 'neutral', text: 'text-muted' },
 } as const satisfies Record<ItemAnswer['kind'], Badge>
+
+/** What an agent said about an item. A disagreement is caution (orange) as a blocker is. */
+export const RESPONSE_BADGES = {
+  agree: ITEM_ANSWER_BADGES.agree,
+  disagree: { icon: 'i-lucide-circle-alert', color: 'caution', text: 'text-caution' },
+  done: ITEM_ANSWER_BADGES.done,
+} as const satisfies Record<ResponseKind, Badge>

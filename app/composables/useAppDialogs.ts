@@ -53,6 +53,7 @@ export type SettingsPane =
   | 'people'
   | 'links'
   | 'actions'
+  | 'inspection'
   | 'agents'
   | 'repos'
 

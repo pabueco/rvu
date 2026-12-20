@@ -1,4 +1,5 @@
 import { storedActions, type Action } from '@core/actions/action'
+import { NO_INSPECTION } from '@core/actions/inspection'
 import { storedAgents, type Agent } from '@core/agents/agent'
 import { DEFAULT_APPROVAL_RULES } from '@core/domain/approval'
 import type { LinkRule } from '@core/domain/commentLinks'
@@ -27,6 +28,10 @@ const DEFAULT_FOLDER_FILTERS: Record<FilterableFolder, RoleFilter> = { inbox: 'a
 
 // Loaded by the workspace as it starts, before anything is shown.
 
+/** What Inspect runs, by action id. */
+export const inspectionPreference = persistedSetting('inspection', NO_INSPECTION, {
+  fromStored: stored => ({ ...NO_INSPECTION, ...stored }),
+})
 export const checkoutsPreference = persistedSetting<Record<string, string>>('checkouts', {})
 /** Only what the viewer chose. A repo that isn't here is on auto. */
 export const providerModesPreference = persistedSetting<Record<string, Provider>>('providers', {})
@@ -97,6 +102,7 @@ export const agentsPreference = persistedSetting<Agent[]>('agents', [], { fromSt
 export const defaultAgentPreference = persistedSetting<string | null>('questionAgent', null)
 
 const workspacePreferences = [
+  inspectionPreference,
   checkoutsPreference,
   providerModesPreference,
   folderViewsPreference,
@@ -150,8 +156,8 @@ export const notificationsPreference = persistedSetting('notifications', DEFAULT
   fromStored: stored => ({ ...DEFAULT_NOTIFICATION_SETTINGS, ...stored }),
 })
 export const actionsPreference = persistedSetting<Action[]>('actions', [], { fromStored: storedActions })
-/** Review and Explain came once, so deleting them is for good. */
-export const defaultActionsAddedPreference = persistedSetting('defaultActionsAdded', false)
+/** Behavior, Problems and Check came once, so deleting them is for good. */
+export const inspectionDefaultsAddedPreference = persistedSetting('inspectionDefaultsAdded', false)
 /** Whether the run panel is open on every PR. A run in a terminal opens it for its PR on its own. */
 export const runPanelOpenPreference = persistedSetting('runPanelOpen', false)
 export const autoSendPreference = persistedSetting('autoSendAfterPush', false)

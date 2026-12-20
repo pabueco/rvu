@@ -1,5 +1,14 @@
-import { newItem, withDraft, type Item, type ItemFields, type Report, type ReportFields } from '@core/agents/reports'
+import {
+  newItem,
+  withDraft,
+  type AgentResponse,
+  type Item,
+  type ItemFields,
+  type Report,
+  type ReportFields,
+} from '@core/agents/reports'
 import type { CodeVersion, ItemReference, Reference } from '@core/agents/references'
+import type { Inspection } from '@core/actions/inspection'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import { agents } from './agents'
 import { prs, threads } from './prs'
@@ -72,6 +81,30 @@ const address = reportBy('r3', 'Address comments', 2, {
 
 export const reports = { explain, review, address }
 
+const codex = { id: null, name: 'Codex' }
+
+/** The checker read the same lines and finds the item right. */
+export const codexAgrees: AgentResponse = {
+  agent: codex,
+  kind: 'agree',
+  note: 'The route returns before the query runs, so the status is already sent.',
+  references: [],
+  code,
+  runId: 'run-check',
+  at: minutesAgo(5),
+}
+
+/** The checker read the code and finds the item wrong, with the lines that show it. */
+export const codexDisagrees: AgentResponse = {
+  agent: codex,
+  kind: 'disagree',
+  note: 'The handler awaits the first query before it writes the status, so a failure there still answers 500. Only a failure after the first row is cut off.',
+  references: [lines('server/export.ts', 10, 15)],
+  code,
+  runId: 'run-check',
+  at: minutesAgo(5),
+}
+
 export const items = {
   bucket: itemOf(explain, 'i1', {
     title: 'Each token has a bucket of its own',
@@ -127,13 +160,44 @@ export const items = {
       needsYou: true,
     },
     {
-      answer: {
-        kind: 'done',
-        note: 'One test is enough.',
-        at: minutesAgo(2),
-        by: { name: claude!.name, note: 'Added a test with eleven exports.' },
-      },
+      answer: { kind: 'agree', note: 'One test is enough.', at: minutesAgo(2) },
+      responses: [
+        {
+          agent: { id: claude!.id, name: claude!.name },
+          kind: 'done',
+          note: 'Added a test with eleven exports.',
+          references: [],
+          code: null,
+          runId: 'run-1',
+          at: minutesAgo(2),
+        },
+      ],
     },
+  ),
+
+  checkerAgrees: itemOf(
+    review,
+    'i10',
+    {
+      title: 'Exports no longer wait for the whole file',
+      text: 'Rows go out as the query returns them [1].',
+      references: [linesShown('server/export.ts', 16, 19)],
+      labels: ['Behavior'],
+      needsYou: true,
+    },
+    { responses: [codexAgrees] },
+  ),
+  checkerDisagrees: itemOf(
+    review,
+    'i11',
+    {
+      title: 'Every failure saves a cut-off file',
+      text: 'Whatever fails, the app saves what it got as if it were complete [1].',
+      references: [linesShown('server/export.ts', 16, 19)],
+      labels: ['Problems'],
+      needsYou: true,
+    },
+    { responses: [codexDisagrees] },
   ),
 
   onComment: itemOf(address, 'i7', {
@@ -155,12 +219,36 @@ export const items = {
     },
     { answer: { kind: 'agree', note: '', at: minutesAgo(1) } },
   ),
+  /** Marked on the comment, and checked by Codex, who finds it wrong. */
+  disagreedOnComment: itemOf(
+    review,
+    'i13',
+    {
+      title: 'A failed export leaves no file',
+      text: 'The answer to [1]: the download fails before the first row.',
+      references: [{ kind: 'comment', threadKey: threads.rateCode.key, showHere: true }],
+    },
+    { responses: [codexDisagrees] },
+  ),
   onItem: itemOf(address, 'i8', {
     title: 'The test for the limit is there',
     text: 'It makes eleven exports and expects the last one to wait, which settles [1].',
     references: [{ kind: 'item', itemKey: 'i6' }],
   }),
 }
+
+/** Marked on `items.cutOff`, which it shows under. Apart from `items`, so only the story that wants it has it. */
+export const problemUnder = itemOf(
+  review,
+  'i12',
+  {
+    title: 'The app saves a cut-off file',
+    text: 'It saves whatever arrived before the failure [1].',
+    references: [{ kind: 'item', itemKey: 'i2', showHere: true }],
+    labels: ['Problems'],
+  },
+  { responses: [codexDisagrees] },
+)
 
 // A long one: what Explain says about a bigger PR, with nothing to decide.
 
@@ -229,3 +317,58 @@ export const itemDraft: Draft = {
   body: 'A failure halfway saves a cut-off file. Rows go out with 200 before the query ends.',
 }
 export const draftedItem = withDraft(items.cutOff, itemDraft, items.cutOff.answer, minutesAgo(3))
+
+// The rate-limit PR's inspection: Behavior and Problems, with Codex's check on Behavior's items.
+
+const behavior = reportBy('r20', 'Behavior', 20, {
+  title: 'Behavior',
+  introduction: 'Rows go out as the query returns them [1], and a request over the limit answers 429.',
+  references: [lines('server/export.ts', 9, 19)],
+})
+
+const problems = reportBy('r21', 'Problems', 19, {
+  title: 'Problems',
+  introduction: 'One failure mode and one gap in the tests.',
+  references: [],
+})
+
+export const inspected = {
+  reports: [behavior, problems],
+  items: [
+    itemOf(
+      behavior,
+      'i30',
+      {
+        title: 'Exports no longer wait for the whole file',
+        text: 'Rows go out as the query returns them [1].',
+        needsYou: true,
+      },
+      { responses: [codexAgrees] },
+    ),
+    itemOf(
+      behavior,
+      'i31',
+      {
+        title: 'Every failure saves a cut-off file',
+        text: 'Whatever fails, the app saves what it got [1].',
+        needsYou: true,
+      },
+      { responses: [codexDisagrees] },
+    ),
+    itemOf(problems, 'i32', {
+      title: 'No test goes over the limit',
+      text: 'The tests make a single export, so the 429 is never reached [1].',
+      needsYou: true,
+    }),
+  ],
+  /** Both steps ran, and nothing is going. */
+  record: {
+    prKey,
+    at: minutesAgo(21),
+    head: headOid,
+    steps: [
+      { actionId: 'behavior', name: 'Behavior', runId: behavior.runId, checkRunId: 'run-check' },
+      { actionId: 'problems', name: 'Problems', runId: problems.runId, checkRunId: null },
+    ],
+  } satisfies Inspection,
+}

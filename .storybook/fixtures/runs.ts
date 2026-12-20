@@ -13,6 +13,17 @@ export const actions: Action[] = [
   promptAction(),
 ]
 
+const reading = (id: string, name: string, takesItems = false) =>
+  promptAction({ id, name, prompt: `Run ${name}`, takesItems, mode: 'background' })
+
+/** What Inspect starts from, in Settings › Inspection, and one more to choose. */
+export const inspectionFixtures = {
+  behavior: reading('behavior', 'Behavior'),
+  problems: reading('problems', 'Problems'),
+  check: reading('check', 'Check', true),
+  skeptic: reading('skeptic', 'Skeptic', true),
+}
+
 /** The viewer's own way to check a PR out, next to rvu's two. */
 export const checkOutAction: Action = promptAction({
   id: 'free',

@@ -1,24 +1,27 @@
 <script setup lang="ts">
-import { awaitsYou, type Item } from '@core/agents/reports'
+import { awaitsYou, itemOutcome, type Item } from '@core/agents/reports'
 import { itemDetail } from '@core/views/agentList'
-import { ITEM_ANSWER_BADGES } from '~/lib/badges'
+import { ITEM_ANSWER_BADGES, RESPONSE_BADGES } from '~/lib/badges'
 
 /** One item under its report: whether it awaits the user or how they answered, its title, and what and where it is. */
 const props = defineProps<{ item: Item; selected: boolean }>()
 
 const { findThread } = useWorkspace()
+const nameOf = useAgentName()
 
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.selected)
 
 const awaits = computed(() => awaitsYou(props.item))
-const badge = computed(() => props.item.answer && ITEM_ANSWER_BADGES[props.item.answer.kind])
-const detail = computed(() => itemDetail(props.item, findThread))
+const outcome = computed(() => itemOutcome(props.item))
+const badge = computed(() => outcome.value && ITEM_ANSWER_BADGES[outcome.value])
+const detail = computed(() => itemDetail(props.item, findThread, nameOf))
 
 const rowClass = computed(() => [
   props.selected ? 'list-item-selected' : 'hover:bg-elevated/50',
-  { 'opacity-60': props.item.answer?.kind === 'dismiss' },
+  { 'opacity-60': outcome.value === 'dismiss' },
 ])
+const detailClass = computed(() => (detail.value.disagrees ? RESPONSE_BADGES.disagree.text : 'text-muted'))
 const titleClass = computed(() => (awaits.value ? 'font-medium text-highlighted' : 'text-toned'))
 </script>
 
@@ -40,7 +43,7 @@ const titleClass = computed(() => (awaits.value ? 'font-medium text-highlighted'
         <span v-if="item.important" class="font-semibold" role="img" aria-label="Important">!</span>
         <span class="line-clamp-2">{{ item.title }}</span>
       </span>
-      <span v-if="detail" class="mt-0.5 block truncate text-muted">{{ detail }}</span>
+      <span v-if="detail.text" class="mt-0.5 block truncate" :class="detailClass">{{ detail.text }}</span>
     </span>
   </button>
 </template>

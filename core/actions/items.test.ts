@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ThreadState } from '../domain/threadState'
 import type { ThreadView } from '../domain/threadView'
 import type { ThreadKind } from '../domain/types'
-import type { Item } from '../agents/reports'
+import type { AgentResponse, Item, ResponseKind } from '../agents/reports'
 import { item as reported, report } from '../testing/builders'
 import { itemId, pickableItems } from './items'
 
@@ -26,7 +26,15 @@ function threadView(
 
 const agreed: Item['answer'] = { kind: 'agree', note: '', at: 't' }
 const dismissed: Item['answer'] = { kind: 'dismiss', note: '', at: 't' }
-const doneByAgent: Item['answer'] = { kind: 'done', note: '', at: 't', by: { name: 'Claude Code', note: '' } }
+const said = (kind: ResponseKind): AgentResponse => ({
+  agent: { id: 'codex', name: 'Codex' },
+  kind,
+  note: '',
+  references: [],
+  code: null,
+  runId: 'run-2',
+  at: 't',
+})
 
 describe('itemId', () => {
   it('tells a comment from an item with the same key', () => {
@@ -80,6 +88,15 @@ describe('pickableItems', () => {
     expect(agreedItem).toMatchObject({ section: 'agreed', ticked: true })
   })
 
+  it('ticks an agreed item even when an agent disagrees, and not one an agent finished', () => {
+    const items = [
+      itemOf('i1', { answer: agreed, responses: [said('disagree')] }),
+      itemOf('i2', { answer: agreed, responses: [said('done')] }),
+    ]
+
+    expect(pickableItems([], [report()], items).map(({ ref, ticked }) => [ref.key, ticked])).toEqual([['i1', true]])
+  })
+
   it('leaves out what is settled, the description, empty threads and items done or dismissed', () => {
     const views = [
       threadView('done', { state: 'done' }),
@@ -87,7 +104,7 @@ describe('pickableItems', () => {
       threadView('description', { kind: 'description' }),
       threadView('empty', { messages: [] }),
     ]
-    const items = [itemOf('i1', { answer: dismissed }), itemOf('i2', { answer: doneByAgent })]
+    const items = [itemOf('i1', { answer: dismissed }), itemOf('i2', { responses: [said('done')] })]
 
     expect(pickableItems(views, [report()], items)).toEqual([])
   })

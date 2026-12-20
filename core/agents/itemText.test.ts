@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { item } from '../testing/builders'
 import { commentTarget, itemForAgent, itemForGitHub, itemPlace } from './itemText'
 import type { CodeLines, ItemReference, LinesCode, Reference } from './references'
+import type { AgentResponse, ResponseKind } from './reports'
 
 const route: Reference = { kind: 'lines', path: 'server/export.ts', at: 'head', start: 20, end: 21 }
 const handler: Reference = { kind: 'lines', path: 'server/errors.ts', at: 'base', start: 2, end: 2 }
@@ -57,8 +58,31 @@ Rows go out with 200 before the query ends [1].
     expect(itemForAgent(noted, { number: 1 }, () => null)).toMatch(/\n\nThe developer's note: Only for v2\.$/)
   })
 
-  it("leaves out an agent's note, labels when there are none, and code that can't be read", () => {
-    const done = item({ answer: { kind: 'done', note: '', at: '', by: { name: 'Codex', note: 'Fixed' } } })
+  it('gives its responses after its references, with theirs', () => {
+    const said = (kind: ResponseKind, note: string, references: Reference[] = []): AgentResponse => ({
+      agent: { id: 'codex', name: 'Codex' },
+      kind,
+      note,
+      references,
+      code: null,
+      runId: 'run-2',
+      at: '',
+    })
+    const lines: Reference = { kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3 }
+    const responded = item({
+      answer: { kind: 'agree', note: 'Only for v2.', at: '' },
+      responses: [said('disagree', 'Still drops rows', [lines])],
+    })
+    const finished = item({ responses: [said('done', 'Fixed')] })
+
+    expect(itemForAgent(responded, { number: 1 }, () => null)).toMatch(
+      /`server\/export.ts:20`\n\nCodex disagrees: Still drops rows\n\[1\] `a.ts:3`\n\nThe developer's note: Only for v2\.$/,
+    )
+    expect(itemForAgent(finished, { number: 1 }, () => null)).toMatch(/\n\nCodex says it’s done: Fixed$/)
+  })
+
+  it("leaves out labels when there are none, and code that can't be read", () => {
+    const done = item()
 
     expect(itemForAgent(done, { number: 1 }, () => null)).toBe(
       'i1: Drops rows (PR #1, read at h1)\n\nThe last page is never sent [1].\n\n[1] `server/export.ts:20`',

@@ -1,4 +1,4 @@
-import type { Item } from '@core/agents/reports'
+import type { AgentResponse, Item } from '@core/agents/reports'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
@@ -183,13 +183,13 @@ describe('answering an item', () => {
     expect(app.agentSelection()).toBe('i1')
   })
 
-  it('so does an agent that marks it done', async () => {
+  it('so does an agent that responds done to it', async () => {
     const { app } = await openTab()
     await app.runAction('address', 1, { fresh: true })
 
-    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
+    await reportTool(app, 'respond_to_item', { item: 'i1', response: 'done', note: 'Fixed.' })
 
-    expect(item1(app).answer).toMatchObject({ kind: 'done', by: { name: 'Claude Code' } })
+    expect(item1(app).responses).toMatchObject([{ kind: 'done', agent: { name: 'Claude Code' } }])
     expect(app.agentSelection()).toBe('i1')
     expect(app.agentList()).toEqual(['r1', 'i1'])
   })
@@ -792,22 +792,21 @@ describe('the note', () => {
     })
   }
 
-  it('goes on being typed when an agent marks the item done meanwhile', async () => {
+  it('goes on being typed when an agent responds done to the item meanwhile', async () => {
     const noted = { ...agreed, note: 'Only the last page' }
     const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: noted })] }])
     const note = await mountNote(app)
     await note.get('textarea').setValue('Only the last page, with a test')
     await app.runAction('address', 1, { fresh: true })
 
-    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
+    await reportTool(app, 'respond_to_item', { item: 'i1', response: 'done', note: 'Fixed.' })
     await note.setProps({ item: item1(app) })
     await note.get('textarea').trigger('blur')
     await app.settle()
 
-    expect(item1(app).answer).toMatchObject({
-      kind: 'done',
-      note: 'Only the last page, with a test',
-      by: { note: 'Fixed.' },
+    expect(item1(app)).toMatchObject({
+      answer: { kind: 'agree', note: 'Only the last page, with a test' },
+      responses: [{ kind: 'done', note: 'Fixed.' }],
     })
     note.unmount()
   })
@@ -897,10 +896,39 @@ describe('references of an item', () => {
   })
 })
 
+describe('the lines under an item', () => {
+  it('an item marked on another item is a line under it, with its newest response', async () => {
+    const disagreement: AgentResponse = {
+      agent: { id: null, name: 'Codex' },
+      kind: 'disagree',
+      note: 'It saves fine.',
+      references: [],
+      code: null,
+      runId: 'run-check',
+      at: '2025-12-31T11:00:00Z',
+    }
+    const marked = told('i5', {
+      title: 'Pasting a table row style stops the chart from saving',
+      references: [{ kind: 'item', itemKey: 'i1', showHere: true }],
+      responses: [disagreement],
+    })
+    const { app } = await openReportedApp([{ report: reportBy({ actionName: 'Problems' }), items: [itemOn(), marked] }])
+
+    expect(await app.itemLines(1, 'i1')).toEqual([
+      'Problems · Pasting a table row style stops the chart from saving · Codex disagrees',
+    ])
+  })
+})
+
 describe('the lines under a comment', () => {
   async function mountLines(threadKey: string) {
     const module = (await import('~/components/agent/ThreadLines.vue')) as { default: typeof ThreadLinesComponent }
-    const list = mount(module.default, { props: { threadKey }, shallow: true })
+    const list = mount(module.default, {
+      props: { threadKey },
+      shallow: true,
+      // The items' lines are its own component's, which stays real.
+      global: { stubs: { AgentMarkedItemLines: false } },
+    })
     const lines = () =>
       list.findAllComponents<DefineComponent<{ lead: string; text: string }>>({ name: 'AgentThreadLine' })
     return { list, lines, texts: () => lines().map(line => [line.props('lead'), line.props('text')]) }

@@ -79,6 +79,12 @@ const groups = computed<{ label?: string; panes: PaneEntry[] }[]>(() => [
         count: actions.value.length,
       },
       {
+        id: 'inspection',
+        label: 'Inspection',
+        icon: 'i-lucide-scan-search',
+        description: 'What Inspect runs on a PR, and the action that checks it.',
+      },
+      {
         id: 'agents',
         label: 'Agents',
         icon: 'i-lucide-bot',
@@ -167,6 +173,7 @@ const current = computed(
             <SettingsPeoplePane v-else-if="settingsPane === 'people'" />
             <SettingsLinksPane v-else-if="settingsPane === 'links'" />
             <SettingsActionsPane v-else-if="settingsPane === 'actions'" />
+            <SettingsInspectionPane v-else-if="settingsPane === 'inspection'" />
             <SettingsAgentsPane v-else-if="settingsPane === 'agents'" />
             <SettingsReposPane v-else-if="settingsPane === 'repos'" />
           </div>

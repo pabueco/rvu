@@ -57,7 +57,8 @@ const menu = [
         :code="item.code"
       />
 
-      <AgentDoneByAgent :item="item" />
+      <AgentResponses :item="item" />
+      <AgentMarkedItemLines :pr-key="item.prKey" :place="{ kind: 'item', itemKey: item.key }" />
 
       <div v-if="chat" class="flex items-center gap-2 text-sm text-muted">
         <UIcon name="i-lucide-lock" class="size-3.5 shrink-0" />

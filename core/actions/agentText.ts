@@ -3,6 +3,7 @@ import type { CodeVersion } from '../agents/references'
 import { joinedForAgent } from '../domain/threadForAgent'
 import type { PullRequest } from '../domain/types'
 import type { ItemRef } from './items'
+import type { InspectionPart } from './run'
 
 /** A comment or an item an action was given, as it reads for an agent. */
 export interface PickedText {
@@ -20,7 +21,7 @@ export function itemsText(items: readonly PickedText[]): string {
   ].join('\n\n')
 }
 
-const MARK_DONE = 'Once you’ve done what an item asks, mark it done with mark_done.'
+const RESPOND_DONE = 'Once you’ve done what an item asks, respond done to it with respond_to_item.'
 
 const prLine = (pr: PullRequest) =>
   `PR #${pr.number}: ${pr.title} (${pr.repo}, branch ${pr.headRef} into ${pr.baseRef}) ${pr.url}`
@@ -37,20 +38,37 @@ interface Task {
   pr: PullRequest
   note: string
   items: readonly PickedText[]
+  inspection?: InspectionPart
 }
 
 const joinParts = (parts: readonly string[]) => parts.filter(part => part !== '').join('\n\n')
 
-/** The prompt, so a slash command in it works, then the PR, the note and the picked items. Comments can't be marked done. */
-function taskText({ prompt, pr, note, items }: Task): string {
+/** What an inspection's run is told besides its prompt. */
+function inspectionLines(part: InspectionPart): string {
+  if (part.kind === 'check') return 'Respond to each item below with respond_to_item, once each.'
+
+  const { name, map } = part
+  return joinParts([
+    `Start one report, titled "${name}", and put everything in it.`,
+    map
+      ? `${map.name} is ${map.reportKey} in list_reports: the map of the PR. Where an item of yours belongs to one of its items, add that item to your item’s references with show_here, so it shows under it.`
+      : '',
+  ])
+}
+
+/** The prompt, so a slash command in it works, then the PR, the note and the picked items. Comments can't be responded to. */
+function taskText({ prompt, pr, note, items, inspection }: Task): string {
   const trimmedNote = note.trim()
   const hasItems = items.some(({ ref }) => ref.kind === 'item')
+  // The check has its own line, which says how to respond.
+  const asksDone = hasItems && inspection?.kind !== 'check'
   return joinParts([
     prompt.trim(),
+    inspection ? inspectionLines(inspection) : '',
     prLine(pr),
     trimmedNote ? `Note: ${trimmedNote}` : '',
     itemsText(items),
-    hasItems ? MARK_DONE : '',
+    asksDone ? RESPOND_DONE : '',
   ])
 }
 

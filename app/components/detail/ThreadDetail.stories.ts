@@ -90,7 +90,7 @@ export const ItemsUnderAThread = meta.story({
   decorators: [
     withWorkspace({
       reports: Object.values(reports),
-      items: [items.onComment, items.answeredComment],
+      items: [items.onComment, items.answeredComment, items.disagreedOnComment],
       questions: [questions.answeredOnThread],
     }),
     opened(prs.rateLimit.key, threads.rateCode.key),

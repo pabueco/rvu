@@ -3,6 +3,7 @@ import { selectionId, type AgentSelection } from '@core/domain/agentSelection'
 import {
   agentEntries,
   firstToShow,
+  isReportOf,
   nextAwaiting,
   shownEntry,
   startsCollapsed,
@@ -10,11 +11,13 @@ import {
   type AgentEntry,
   type ReportEntry,
 } from '@core/views/agentList'
+import type { Branch, Inspection } from '@core/actions/inspection'
 import { collapseKeys } from '@core/views/collapseKeys'
 import { stepItem } from '@core/views/navigation'
 import { agentSelection, reportOnScreen, selectOnAgentTab } from './agentSelection'
 import { useAgentQuestions } from './useAgentQuestions'
 import { useCollapsed } from './useCollapsed'
+import { useInspections } from './useInspections'
 import { useReports } from './useReports'
 import { useWorkspace } from './useWorkspace'
 
@@ -25,14 +28,36 @@ const prOnTab = computed(() => {
   return onTab ? (currentPr.value?.key ?? null) : null
 })
 
+// Set by `init`, so that importing this file doesn't start the inspections.
+let inspections: ReturnType<typeof useInspections>
+
+/** The newest inspection of the PR on screen, and what its steps stand at. */
+const inspected = computed(() => {
+  const prKey = prOnTab.value
+  const inspection = prKey && inspections.inspectionOf(prKey)
+  return inspection ? { inspection, branches: inspections.branchesOf(prKey) } : null
+})
+
+const inspectedKeys = computed(() => inspected.value?.branches.flatMap(({ report }) => report?.key ?? []) ?? [])
+
 const entries = computed<AgentEntry[]>(() => {
   const prKey = prOnTab.value
   if (prKey === null) return []
 
   const { reportsOf, itemsOf } = useReports()
   const conversations = useAgentQuestions().conversations.value.filter(conversation => conversation.prKey === prKey)
-  return agentEntries(reportsOf(prKey), itemsOf(prKey), conversations)
+  return agentEntries(reportsOf(prKey), itemsOf(prKey), conversations, inspectedKeys.value)
 })
+
+/** The newest inspection with its reports, which come first in `entries`. */
+const group = computed<{ inspection: Inspection; branches: Branch[]; entries: ReportEntry[] } | null>(() => {
+  if (!inspected.value) return null
+
+  return { ...inspected.value, entries: entries.value.filter(entry => isReportOf(entry, inspectedKeys.value)) }
+})
+
+/** What the list shows besides the group. */
+const others = computed<AgentEntry[]>(() => entries.value.filter(entry => !isReportOf(entry, inspectedKeys.value)))
 
 /** What the tab shows beside its list. Null while it isn't on screen. */
 const selected = computed(() => {
@@ -45,6 +70,11 @@ const shownReport = computed(() => {
   const shown = selected.value
   return shown && shown.kind !== 'question' ? shown.report : null
 })
+
+const isSelected = (entry: AgentSelection): boolean =>
+  selected.value !== null &&
+  agentSelection.value !== null &&
+  selectionId(agentSelection.value.entry) === selectionId(entry)
 
 const collapseArgs = ({ report, items }: ReportEntry) =>
   [collapseKeys.report(report.key, report.prKey), startsCollapsed(items)] as const
@@ -92,6 +122,7 @@ function init() {
   // Here and not only in `entries`, which would otherwise start them while it's being computed.
   useReports()
   useAgentQuestions()
+  inspections = useInspections()
   // For the app's life, not the first caller's.
   effectScope(true).run(() => {
     watch(
@@ -117,5 +148,5 @@ function init() {
 /** The Agent tab of the PR on screen: what agents reported and the user asked, and which of it shows. */
 export function useAgentTab() {
   init()
-  return { entries, selected, select, step, selectNextAwaiting, isCollapsed, toggle }
+  return { entries, group, others, selected, isSelected, select, step, selectNextAwaiting, isCollapsed, toggle }
 }

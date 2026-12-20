@@ -8,7 +8,7 @@ import {
   type QuestionSubject,
 } from '../agents/conversation'
 import type { Reference } from '../agents/references'
-import type { Item } from '../agents/reports'
+import type { AgentResponse, Item, ResponseAgent, ResponseKind } from '../agents/reports'
 import type { ThreadView } from '../domain/threadView'
 import { item, report } from '../testing/builders'
 import {
@@ -32,7 +32,7 @@ const conversation = (id: string, askedAt: string, subject: QuestionSubject = li
 
 const at = (time: string) => `2026-12-12T${time}:00Z`
 const agreed: Item['answer'] = { kind: 'agree', note: '', at: at('11:00') }
-const done: Item['answer'] = { kind: 'done', note: '', at: at('11:00'), by: null }
+const done: Item['answer'] = { kind: 'done', note: '', at: at('11:00') }
 const dismissed: Item['answer'] = { kind: 'dismiss', note: '', at: at('11:00') }
 
 const answered = (asked: Conversation, answeredAt: string): Conversation => {
@@ -46,7 +46,7 @@ describe('agentEntries', () => {
     const reports = [report({ key: 'r1', at: at('10:00') }), report({ key: 'r2', at: at('12:00') })]
     const questions = [answered(conversation('old', at('09:00')), at('13:00')), conversation('new', at('11:00'))]
 
-    const entries = agentEntries(reports, [], questions)
+    const entries = agentEntries(reports, [], questions, [])
 
     expect(entries.map(entry => (entry.kind === 'report' ? entry.report.key : entry.conversation.id))).toEqual([
       'old',
@@ -59,15 +59,33 @@ describe('agentEntries', () => {
   it('gives each report its items, in the order they were reported', () => {
     const items = [item({ key: 'i1' }), item({ key: 'i2', reportKey: 'r2' }), item({ key: 'i3' })]
 
-    const [entry] = agentEntries([report()], items, [])
+    const [entry] = agentEntries([report()], items, [], [])
 
     expect(entry).toMatchObject({ kind: 'report', items: [{ key: 'i1' }, { key: 'i3' }] })
+  })
+
+  it('puts the inspected reports first, in step order', () => {
+    const reports = [
+      report({ key: 'r1', at: at('10:00') }),
+      report({ key: 'r2', at: at('12:00') }),
+      report({ key: 'r3', at: at('11:00') }),
+    ]
+    const questions = [conversation('new', at('13:00'))]
+
+    const entries = agentEntries(reports, [], questions, ['r1', 'r3'])
+
+    expect(entries.map(entry => (entry.kind === 'report' ? entry.report.key : entry.conversation.id))).toEqual([
+      'r1',
+      'r3',
+      'new',
+      'r2',
+    ])
   })
 
   it("leaves out an item's chat", () => {
     const chat = conversation('i', at('10:00'), { kind: 'item', itemKey: 'i1' })
 
-    expect(agentEntries([], [], [chat])).toEqual([])
+    expect(agentEntries([], [], [chat], [])).toEqual([])
   })
 })
 
@@ -84,6 +102,7 @@ describe('visibleRows', () => {
     [report({ key: 'r1', at: at('12:00') }), report({ key: 'r2', at: at('11:00') })],
     [item({ key: 'i1' }), item({ key: 'i2', reportKey: 'r2', needsYou: false }), item({ key: 'i3', reportKey: 'r2' })],
     [conversation('c', at('10:00'))],
+    [],
   )
   const isCollapsed = (...keys: string[]) => {
     return (entry: (typeof entries)[number]) => entry.kind === 'report' && keys.includes(entry.report.key)
@@ -142,6 +161,16 @@ describe('reportHeading', () => {
 })
 
 describe('itemDetail', () => {
+  const nameOf = (agent: ResponseAgent) => agent.name
+  const said = (kind: ResponseKind): AgentResponse => ({
+    agent: { id: 'codex', name: 'Codex' },
+    kind,
+    note: '',
+    references: [],
+    code: null,
+    runId: 'run-2',
+    at: at('11:30'),
+  })
   const noThread = () => null
   const onLogin: Reference = { kind: 'lines', path: 'auth/login.ts', at: 'head', start: 41, end: 41 }
   const bug = item({ labels: ['Bug'], references: [onLogin] })
@@ -152,32 +181,46 @@ describe('itemDetail', () => {
   } as unknown as ThreadView
   const onComment = item({ references: [onLogin, { kind: 'comment', threadKey: 'T1' }] })
 
+  const text = (...args: [Item, (key: string) => ThreadView | null]) => itemDetail(...args, nameOf).text
+
   it('says what it is and where', () => {
-    expect(itemDetail(bug, noThread)).toBe('Bug · login.ts:41')
-    expect(itemDetail({ ...bug, answer: agreed }, noThread)).toBe('Bug · login.ts:41 · Agreed')
-    expect(itemDetail(item({ labels: ['Bug', 'Export'], references: [] }), noThread)).toBe('Bug, Export')
-    expect(itemDetail(item({ references: [{ kind: 'file', path: 'auth/login.ts' }] }), noThread)).toBe('login.ts')
+    expect(text(bug, noThread)).toBe('Bug · login.ts:41')
+    expect(text({ ...bug, answer: agreed }, noThread)).toBe('Bug · login.ts:41 · Agreed')
+    expect(text(item({ labels: ['Bug', 'Export'], references: [] }), noThread)).toBe('Bug, Export')
+    expect(text(item({ references: [{ kind: 'file', path: 'auth/login.ts' }] }), noThread)).toBe('login.ts')
+  })
+
+  it('ends in the newest response while it has no answer', () => {
+    const disagreed = { ...bug, responses: [said('disagree')] }
+
+    expect(itemDetail(disagreed, noThread, nameOf)).toEqual({
+      text: 'Bug · login.ts:41 · Codex disagrees',
+      disagrees: true,
+    })
+    expect(itemDetail({ ...disagreed, answer: agreed }, noThread, nameOf)).toEqual({
+      text: 'Bug · login.ts:41 · Agreed',
+      disagrees: false,
+    })
   })
 
   it('names the comment it is about', () => {
-    expect(itemDetail(onComment, () => thread)).toBe('jonas · session.ts:24')
-    expect(itemDetail(onComment, noThread)).toBe('login.ts:41')
+    expect(text(onComment, () => thread)).toBe('jonas · session.ts:24')
+    expect(text(onComment, noThread)).toBe('login.ts:41')
   })
 
   it('names the marked lines rather than a comment that isn’t marked', () => {
     const [lines, comment] = onComment.references
 
-    expect(itemDetail({ ...onComment, references: [{ ...lines!, showHere: true }, comment!] }, () => thread)).toBe(
+    expect(text({ ...onComment, references: [{ ...lines!, showHere: true }, comment!] }, () => thread)).toBe(
       'login.ts:41',
     )
   })
 
   it('says only how it was settled, and by whom if not the user', () => {
-    expect(itemDetail({ ...bug, answer: { ...done, by: { name: 'Claude Code', note: '' } } }, noThread)).toBe(
-      'Done by Claude Code',
-    )
-    expect(itemDetail({ ...bug, answer: done }, noThread)).toBe('Done')
-    expect(itemDetail({ ...bug, answer: dismissed }, noThread)).toBe('Dismissed')
+    expect(text({ ...bug, responses: [said('done')] }, noThread)).toBe('Done by Codex')
+    expect(text({ ...bug, answer: agreed, responses: [said('done')] }, noThread)).toBe('Done by Codex')
+    expect(text({ ...bug, answer: done }, noThread)).toBe('Done')
+    expect(text({ ...bug, answer: dismissed }, noThread)).toBe('Dismissed')
   })
 })
 

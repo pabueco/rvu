@@ -39,6 +39,8 @@ export interface ActionRun {
   readAt: string | null
   /** Hidden from the panel. It stays in the history. */
   dismissed: boolean
+  /** Part of an inspection, which says what it has to say itself. */
+  ofInspection: boolean
 }
 
 /** How the process ended, as the host reports it. A signal means there's no exit code. */
@@ -57,6 +59,10 @@ export interface LiveRun extends RunExit {
 
 export const MAX_RUNS = 200
 
+/** What a run is in an inspection: a step, which after the first links to the first one's report, or the check. */
+export type InspectionPart =
+  { kind: 'step'; name: string; map: { name: string; reportKey: string } | null } | { kind: 'check' }
+
 /** What the user starts an action with. */
 export interface StartOptions {
   note?: string
@@ -66,6 +72,10 @@ export interface StartOptions {
   fresh?: boolean
   /** Starts there, wherever the PR is checked out. */
   folder?: string
+  /** For a prompt in the background: where it reads the PR, settled already. Null is rvu's copy. */
+  readsIn?: string | null
+  /** Starts an inspection's run, which is always a new one and has no one to ask. */
+  inspection?: InspectionPart
 }
 
 /** What a run starts from: all of it but what happens as it goes. */
@@ -113,8 +123,9 @@ function endTitle(name: string, end: Extract<RunEnd, { status: 'succeeded' | 'fa
 
 /**
  * What to say when a run ends, or null when there's nothing to say: the user
- * cancelled it, it's still going, or Settings asks for quiet. Each gets its own,
- * because each answers something the user started. It opens the run's report if it has one.
+ * cancelled it, it's still going, it's part of an inspection (which speaks for
+ * itself), or Settings asks for quiet. Each gets its own, because each answers
+ * something the user started. It opens the run's report if it has one.
  */
 export function runNotification(
   run: ActionRun,
@@ -123,7 +134,7 @@ export function runNotification(
   runs: NotificationSettings['runs'],
 ): NotificationContent | null {
   const end = run.end
-  if (!end || end.status === 'cancelled' || end.status === 'interrupted') return null
+  if (run.ofInspection || !end || end.status === 'cancelled' || end.status === 'interrupted') return null
   if (runs === 'never' || (runs === 'failures' && end.status === 'succeeded')) return null
 
   return {

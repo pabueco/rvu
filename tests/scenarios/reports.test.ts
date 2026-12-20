@@ -180,10 +180,12 @@ describe('reporting', () => {
     // A command has no agent of rvu's, so the session its agent names is nothing to continue.
     await report(app, runId, 'report', aReport, inSession('thread-1'))
     await report(app, runId, 'report_item', anItem, inSession('thread-1'))
-    await report(app, runId, 'mark_done', { item: 'i1', note: 'Fixed' }, inSession('thread-1'))
+    await report(app, runId, 'respond_to_item', { item: 'i1', response: 'done', note: 'Fixed' }, inSession('thread-1'))
 
     expect(app.reports(1)).toMatchObject([{ key: 'r1', actionName: count.name, agent: null }])
-    expect(app.items(1)).toMatchObject([{ key: 'i1', answer: { kind: 'done', by: { name: count.name } } }])
+    expect(app.items(1)).toMatchObject([
+      { key: 'i1', responses: [{ agent: { id: null, name: count.name }, kind: 'done', note: 'Fixed' }] },
+    ])
     expect(runOf(app, runId).agent).toBeNull()
   })
 
@@ -234,32 +236,48 @@ describe("the user's answers", () => {
     return { ...opened, runId }
   }
 
-  it('another agent marks an item done, with a note beside the user’s, and the item says who', async () => {
+  it('another agent responds done, with a note beside the user’s, and the item says who', async () => {
     const { app } = await openReported()
     await app.defineAgents([codex])
     await app.answerItem(1, 'i1', 'agree', 'With a test')
     const other = await start(app)
 
-    await report(app, other, 'mark_done', { item: 'i1', note: 'Every tab logs out now' })
+    await report(app, other, 'respond_to_item', { item: 'i1', response: 'done', note: 'Every tab logs out now' })
 
     expect(app.items(1)).toMatchObject([
       {
         key: 'i1',
-        answer: { kind: 'done', note: 'With a test', by: { name: 'Codex', note: 'Every tab logs out now' } },
+        answer: { kind: 'agree', note: 'With a test' },
+        responses: [{ agent: { id: 'codex', name: 'Codex' }, kind: 'done', note: 'Every tab logs out now' }],
       },
     ])
   })
 
-  it('an agent can’t mark a dismissed item done', async () => {
+  it('an agent can’t respond done to a dismissed item', async () => {
     const { app } = await openReported()
     await app.answerItem(1, 'i1', 'dismiss', 'On purpose')
     const other = await start(app)
 
-    expect(await call(app, other, 'mark_done', { item: 'i1', note: 'Fixed' })).toEqual(
+    expect(await call(app, other, 'respond_to_item', { item: 'i1', response: 'done', note: 'Fixed' })).toEqual(
       refusal('The developer dismissed i1. Leave it as it is.'),
     )
 
-    expect(app.items(1)).toMatchObject([{ answer: { kind: 'dismiss', note: 'On purpose' } }])
+    expect(app.items(1)).toMatchObject([{ answer: { kind: 'dismiss', note: 'On purpose' }, responses: [] }])
+  })
+
+  it('a disagreement counts on the Agent tab until the user answers', async () => {
+    const { app } = await openApp()
+    const runId = await start(app)
+    await report(app, runId, 'report', aReport)
+    await report(app, runId, 'report_item', anItem)
+    const other = await start(app)
+    await app.openPr(1)
+
+    await report(app, other, 'respond_to_item', { item: 'i1', response: 'disagree', note: 'It doesn’t' })
+    expect(app.agentTabCount()).toBe(1)
+
+    await app.answerItem(1, 'i1', 'dismiss')
+    expect(app.agentTabCount()).toBe(0)
   })
 
   it("another agent's change keeps the user's answer and note", async () => {
@@ -455,7 +473,7 @@ describe('what agents can read', () => {
       { id: waiting.key, path: 'b.ts' },
     ])
     expect(await read(app, other, 'list_reports')).toMatchObject([
-      { id: 'r1', items: [{ id: 'i1', answer: { kind: 'dismiss', note: 'On purpose', by: 'the developer' } }] },
+      { id: 'r1', items: [{ id: 'i1', answer: { kind: 'dismiss', note: 'On purpose' } }] },
     ])
   })
 

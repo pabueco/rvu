@@ -14,8 +14,8 @@ const byline = computed(() =>
     .join(' · '),
 )
 
-/** How the user answered it, as the Agent tab shows, or the agent's mark while it's open. */
-const icon = computed(() => (props.item.answer ? ITEM_ANSWER_BADGES[props.item.answer].icon : AGENT_ICON))
+/** How it ended, as the Agent tab shows, or the agent's mark while it's open. */
+const icon = computed(() => (props.item.outcome ? ITEM_ANSWER_BADGES[props.item.outcome].icon : AGENT_ICON))
 
 const rowClass = computed(() => [
   props.selected ? 'list-item-selected' : 'hover:bg-elevated/50',

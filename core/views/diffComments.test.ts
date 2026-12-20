@@ -181,12 +181,7 @@ const placedItem = (key: string, answer: 'agree' | 'done' | 'dismiss' | null, ex
     key: `item:${prKey}:${key}:0`,
     item: item({
       key,
-      answer:
-        answer === null
-          ? null
-          : answer === 'done'
-            ? { kind: answer, note: '', at, by: null }
-            : { kind: answer, note: '', at },
+      answer: answer === null ? null : { kind: answer, note: '', at },
     }),
     path: 'a.ts',
     place: onLine3,

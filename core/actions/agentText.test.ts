@@ -44,12 +44,12 @@ describe('promptText', () => {
     )
   })
 
-  it('asks to mark items done, if it got any besides comments', () => {
-    const markDone = 'Once you’ve done what an item asks, mark it done with mark_done.'
+  it('asks to respond done to picked items, if it got any besides comments', () => {
+    const respondDone = 'Once you’ve done what an item asks, respond done to it with respond_to_item.'
     const given = (items: PickedText[]) => promptText({ prompt: 'Fix it', pr: pullRequest, note: '', items })
 
-    expect(given([comment('one'), item('two')])).toContain(`one\n\n---\n\ntwo\n\n${markDone}\n\n`)
-    expect(given([comment('one')])).not.toContain('mark_done')
+    expect(given([comment('one'), item('two')])).toContain(`one\n\n---\n\ntwo\n\n${respondDone}\n\n`)
+    expect(given([comment('one')])).not.toContain('respond_to_item')
   })
 
   it('leaves out the note and the items when there are none', () => {
@@ -95,5 +95,32 @@ describe('backgroundPromptText', () => {
 
   it('ends with how to say something, as nobody reads the output', () => {
     expect(backgroundPromptText(input)).toMatch(/Nobody reads what you print.*rvu's tools.*$/)
+  })
+
+  describe('of an inspection', () => {
+    const step = (map: { name: string; reportKey: string } | null) =>
+      backgroundPromptText({ ...input, items: [], inspection: { kind: 'step', name: 'Problems', map } })
+
+    it('has a step report once, under its name', () => {
+      expect(step(null)).toContain('Start one report, titled "Problems", and put everything in it.')
+      expect(step(null)).not.toContain('list_reports')
+    })
+
+    it('has a later step link its items to the first step’s', () => {
+      expect(step({ name: 'Behavior', reportKey: 'r7' })).toContain(
+        'Behavior is r7 in list_reports: the map of the PR. Where an item of yours belongs to one of its items, add that item to your item’s references with show_here, so it shows under it.',
+      )
+    })
+
+    it('has the check respond to each item, without the line about done', () => {
+      const text = backgroundPromptText({ ...input, items: [item('two')], inspection: { kind: 'check' } })
+
+      expect(text).toContain('Respond to each item below with respond_to_item, once each.')
+      expect(text).not.toContain('respond done to it')
+    })
+
+    it('says nothing more for a run that is no part of one', () => {
+      expect(backgroundPromptText(input)).not.toContain('Start one report')
+    })
   })
 })

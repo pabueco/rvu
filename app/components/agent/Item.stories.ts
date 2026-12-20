@@ -11,6 +11,7 @@ import {
   laterHistory,
   longLines,
   longLinesTexts,
+  problemUnder,
   prs,
   pushedLater,
   questionsHistory,
@@ -63,8 +64,17 @@ export const CodeChanged = meta.story(
 /** Its comment is written, and waits to be sent. */
 export const Drafted = meta.story(showing(draftedItem, { drafts: [itemDraft] }))
 
+/** Codex read the same lines and agrees. */
+export const CheckerAgrees = meta.story(showing(items.checkerAgrees))
+
+/** Codex disagrees, with its note and the lines that show it. */
+export const CheckerDisagrees = meta.story(showing(items.checkerDisagrees))
+
+/** An item the agent marked on this one, with what Codex said about it. */
+export const WithProblemsUnder = meta.story(showing(items.cutOff, { items: [items.cutOff, problemUnder] }))
+
 /** With the agent's note, which is only to be read. */
-export const DoneByAnAgent = meta.story(showing(items.doneByAgent))
+export const DoneByAgent = meta.story(showing(items.doneByAgent))
 
 export const Dismissed = meta.story(showing(items.dismissed))
 

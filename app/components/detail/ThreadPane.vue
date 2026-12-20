@@ -19,6 +19,7 @@ const { replyPlacement } = usePreferences()
 const { panelOfThread } = useAgentQuestions()
 
 const isDescription = computed(() => props.view.thread.kind === 'description')
+const hasInspectionStrip = computed(() => isDescription.value || props.view.thread.kind === 'main')
 
 // The description can't be answered or marked done, nor can a thread only the user sees, so they have no reply box at all.
 const hasReplyBox = computed(() => !isDescription.value && props.view.state !== 'pending')
@@ -119,6 +120,8 @@ const { onLoad, stopFollowing } = useFollowMessage(scroller, timeline, () => pro
             </CodeNote>
             <DetailDiffHunk :hunk="view.thread.diffHunk" :path="view.thread.path" :range="linesInHunk(view.thread)" />
           </div>
+
+          <AgentInspectionStrip v-if="hasInspectionStrip" :pr="view.pr" class="mx-auto max-w-(--content-max-width)" />
 
           <!-- One per thread, so writing on one PR doesn't carry over to the next. -->
           <DetailNewDescription

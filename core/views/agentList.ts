@@ -2,7 +2,7 @@
 import { isUnread, lastActivity, type Conversation } from '../agents/conversation'
 import { itemPlace } from '../agents/itemText'
 import { markedFirst, type ItemReference } from '../agents/references'
-import { awaitsYou, isSettled, type Item, type ItemAnswer, type Report } from '../agents/reports'
+import { awaitsYou, isSettled, itemStatus, type Item, type Report, type ResponseAgent } from '../agents/reports'
 import { subjectLabel, subjectPlace } from '../agents/subject'
 import { selectionId, type AgentSelection } from '../domain/agentSelection'
 import type { ThreadView } from '../domain/threadView'
@@ -15,19 +15,27 @@ export type AgentEntry = ReportEntry | QuestionEntry
 /** What the pane beside the list shows. */
 export type ShownEntry = AgentEntry | { kind: 'item'; item: Item; report: Report }
 
+/** Whether the entry is a report with one of these keys. */
+export const isReportOf = (entry: AgentEntry, keys: readonly string[]): entry is ReportEntry =>
+  entry.kind === 'report' && keys.includes(entry.report.key)
+
 /** An item's chat is shown with its item, not among the questions. */
 const isQuestion = ({ subject }: Conversation) => subject.kind !== 'item'
 
 const timeOf = (entry: AgentEntry): string =>
   entry.kind === 'report' ? entry.report.at : lastActivity(entry.conversation)
 
-/** Newest first: a report by when it started, a question by its last message. */
+/**
+ * The reports with the `inspected` keys first, in that order, then the rest newest first: a report by when it
+ * started, a question by its last message.
+ */
 export function agentEntries(
   reports: readonly Report[],
   items: readonly Item[],
   conversations: readonly Conversation[],
+  inspected: readonly string[],
 ): AgentEntry[] {
-  const reportEntries = reports.map((report): AgentEntry => ({
+  const reportEntries = reports.map((report): ReportEntry => ({
     kind: 'report',
     report,
     items: items.filter(item => item.reportKey === report.key),
@@ -36,7 +44,12 @@ export function agentEntries(
     .filter(isQuestion)
     .map((conversation): AgentEntry => ({ kind: 'question', conversation }))
 
-  return [...reportEntries, ...questionEntries].sort((a, b) => timeOf(b).localeCompare(timeOf(a)))
+  const first = inspected.flatMap(key => reportEntries.filter(entry => entry.report.key === key))
+  const rest = [...reportEntries, ...questionEntries]
+    .filter(entry => !isReportOf(entry, inspected))
+    .sort((a, b) => timeOf(b).localeCompare(timeOf(a)))
+
+  return [...first, ...rest]
 }
 
 /** With nothing in it that awaits the user. */
@@ -106,17 +119,6 @@ export function reportHeading(items: readonly Item[], collapsed: boolean): { nee
   }
 }
 
-export function answerText(answer: ItemAnswer): string {
-  switch (answer.kind) {
-    case 'agree':
-      return 'Agreed'
-    case 'dismiss':
-      return 'Dismissed'
-    case 'done':
-      return answer.by === null ? 'Done' : `Done by ${answer.by.name}`
-  }
-}
-
 /** "jonas · session.ts:24", or only the author for a thread not on code. Null once the comment is gone. */
 function commentPlace(
   references: readonly ItemReference[],
@@ -131,16 +133,24 @@ function commentPlace(
   return place ? `${author} · ${place}` : author
 }
 
-/** "Bug · login.ts:41 · Agreed", "jonas · session.ts:24", "Done by Claude Code". */
-export function itemDetail(item: Item, threadOf: (key: string) => ThreadView | null): string {
-  const answer = item.answer && answerText(item.answer)
-  if (isSettled(item)) return answer ?? ''
+/**
+ * "Bug · login.ts:41 · Agreed", "jonas · session.ts:24", "Done by Claude Code". `disagrees` is whether it ends in an
+ * agent's disagreement.
+ */
+export function itemDetail(
+  item: Item,
+  threadOf: (key: string) => ThreadView | null,
+  nameOf: (agent: ResponseAgent) => string,
+): { text: string; disagrees: boolean } {
+  const status = itemStatus(item, nameOf)
+  if (isSettled(item)) return { text: status?.text ?? '', disagrees: false }
 
   const place = markedFirst(
     item.references,
     references => commentPlace(references, threadOf) ?? itemPlace({ references }),
   )
-  return [item.labels.join(', '), place, answer].filter(part => part).join(' · ')
+  const text = [item.labels.join(', '), place, status?.text].filter(part => part).join(' · ')
+  return { text, disagrees: status?.disagrees ?? false }
 }
 
 export interface QuestionRow {

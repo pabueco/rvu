@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { item, report } from '../testing/builders'
-import { parseDone, parseItem, parseReport, REPORTING_TOOLS, reportsText } from './reportTools'
+import type { AgentResponse } from './reports'
+import { parseItem, parseReport, parseResponse, REPORTING_TOOLS, reportsText } from './reportTools'
 
 describe('parseReport', () => {
   const full = { title: 'Review', introduction: 'Exports stream now [1].', references: [{ path: 'a.ts' }] }
@@ -72,13 +73,28 @@ describe('parseItem', () => {
   })
 })
 
-describe('parseDone', () => {
-  it('needs the item and a note', () => {
-    expect(parseDone({ item: 'i1', note: 'Fixed in a1b2c3d' })).toEqual({
-      key: 'i1',
-      note: 'Fixed in a1b2c3d',
+describe('parseResponse', () => {
+  it('reads a response', () => {
+    const call = {
+      item: 'i3',
+      response: 'disagree',
+      note: 'Still drops rows',
+      references: [{ path: 'a.ts', start: 3 }],
+    }
+
+    expect(parseResponse(call)).toEqual({
+      key: 'i3',
+      kind: 'disagree',
+      note: 'Still drops rows',
+      references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3 }],
     })
-    expect(() => parseDone({})).toThrow('item is missing.\nnote is missing.')
+  })
+
+  it('says what’s missing or wrong', () => {
+    expect(() => parseResponse({ item: 'i3' })).toThrow('response is missing.\nnote is missing.')
+    expect(() => parseResponse({ item: 'i3', response: 'maybe', note: 'x' })).toThrow(
+      'response must be agree, disagree or done.',
+    )
   })
 })
 
@@ -140,20 +156,40 @@ describe('reportsText', () => {
     expect(schemaOf('report')).not.toContain('show_here')
   })
 
-  it('says who answered each item, and how', () => {
+  it('lists each item’s answer as the developer’s, and its responses with who gave them', () => {
     const at = '2026-12-12T11:00:00Z'
+    const response: AgentResponse = {
+      agent: { id: 'codex', name: 'Codex' },
+      kind: 'disagree',
+      note: 'Still drops rows',
+      references: [{ kind: 'lines', path: 'a.ts', at: 'head', start: 3, end: 3 }],
+      code: null,
+      runId: 'run-2',
+      at,
+    }
     const items = [
       item({ key: 'i1', answer: { kind: 'dismiss', note: 'On purpose', at } }),
-      item({ key: 'i2', answer: { kind: 'done', note: 'With a test', at, by: { name: 'Codex', note: 'Fixed' } } }),
-      item({ key: 'i3', answer: { kind: 'done', note: '', at, by: null } }),
+      item({ key: 'i2', answer: { kind: 'agree', note: 'With a test', at }, responses: [response] }),
     ]
 
     expect(read([report()], items)).toMatchObject([
       {
         items: [
-          { id: 'i1', answer: { kind: 'dismiss', note: 'On purpose', by: 'the developer' } },
-          { id: 'i2', answer: { kind: 'done', note: 'Fixed', by: 'Codex', developer_note: 'With a test' } },
-          { id: 'i3', answer: { kind: 'done', note: '', by: 'the developer' } },
+          { id: 'i1', answer: { kind: 'dismiss', note: 'On purpose' }, responses: [] },
+          {
+            id: 'i2',
+            answer: { kind: 'agree', note: 'With a test' },
+            responses: [
+              {
+                by: 'Codex',
+                response: 'disagree',
+                note: 'Still drops rows',
+                references: [{ path: 'a.ts', start: 3, end: 3, at: 'head' }],
+                code: null,
+                at,
+              },
+            ],
+          },
         ],
       },
     ])

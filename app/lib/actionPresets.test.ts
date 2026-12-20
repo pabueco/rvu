@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { validateAction } from '@core/actions/action'
-import { ACTION_PRESETS, DEFAULT_ACTIONS } from './actionPresets'
+import { ACTION_PRESETS, INSPECTION_DEFAULTS } from './actionPresets'
 
-const [review, explain, address, test, checkOut] = ACTION_PRESETS.map(preset => preset.action)
+const [behavior, problems, check, address, test, checkOut] = ACTION_PRESETS.map(preset => preset.action)
 
 describe('ACTION_PRESETS', () => {
   it('offers these, and each can be saved as it is', () => {
     expect(ACTION_PRESETS.map(preset => preset.action.name)).toEqual([
-      'Review',
-      'Explain this PR',
+      'Behavior',
+      'Problems',
+      'Check',
       'Address comments',
       'Test',
       'Check out with Claude',
@@ -19,18 +20,19 @@ describe('ACTION_PRESETS', () => {
     }
   })
 
-  it('reviews and explains with the default agent, in the background, and gives everyone these two', () => {
-    for (const action of [review, explain]) {
-      expect(action).toMatchObject({
-        does: 'prompt',
-        mode: 'background',
-        takesItems: false,
-        agentId: null,
-        checksOutPr: false,
-      })
+  it('inspects with the default agent, in the background, and gives everyone these three', () => {
+    for (const action of [behavior, problems, check]) {
+      expect(action).toMatchObject({ does: 'prompt', mode: 'background', agentId: null, checksOutPr: false })
     }
 
-    expect(DEFAULT_ACTIONS).toEqual([review, explain])
+    expect(INSPECTION_DEFAULTS).toEqual({ steps: [behavior, problems], check })
+  })
+
+  it('gives the check the items, and the steps none', () => {
+    const { steps, check } = INSPECTION_DEFAULTS
+
+    expect(steps.map(step => step.takesItems)).toEqual([false, false])
+    expect(check.takesItems).toBe(true)
   })
 
   it('addresses the ticked comments with a prompt', () => {
@@ -50,7 +52,7 @@ describe('ACTION_PRESETS', () => {
   it('names no variable in a prompt', () => {
     const prompts = ACTION_PRESETS.flatMap(({ action }) => (action.does === 'prompt' ? [action.prompt] : []))
 
-    expect(prompts).toHaveLength(4)
+    expect(prompts).toHaveLength(5)
     for (const prompt of prompts) expect(prompt).not.toContain('RVU_')
   })
 })

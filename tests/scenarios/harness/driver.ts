@@ -7,6 +7,7 @@ import type { Agent, RunAgent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import type { CodeVersion } from '@core/agents/references'
 import type { Item, ItemAnswer, Report } from '@core/agents/reports'
+import type { Branch, BranchPhase } from '@core/actions/inspection'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
@@ -35,7 +36,7 @@ import { filesOf } from '@core/views/fileTree'
 import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, effectScope, watch } from 'vue'
+import { defineComponent, effectScope, watch, type DefineComponent } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
@@ -44,6 +45,7 @@ import type { ShortcutId } from '~/lib/shortcuts'
 import type { DocumentContent, DocumentsView } from '~/composables/useDocuments'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type ItemComponent from '~/components/agent/Item.vue'
+import type MarkedItemLinesComponent from '~/components/agent/MarkedItemLines.vue'
 import type ReportComponent from '~/components/agent/Report.vue'
 import type QuestionDetailComponent from '~/components/agent/QuestionDetail.vue'
 import { addSettingToDb, createWorld, setWorld, type World } from './world'
@@ -72,6 +74,7 @@ export type SettingName =
   | 'documentMarksHidden'
   | 'imageMaxWidth'
   | 'showInMenuBar'
+  | 'inspection'
 
 /** What a person picks in a PR's menus, header and shortcuts. */
 export type PrCommand =
@@ -338,6 +341,12 @@ export interface App {
   runAgain(runId: string): Promise<void>
   /** Whether the run's card and header offer Run again. */
   canRunAgain(runId: string): boolean
+  /** Inspect on PR `o/r#<number>`, which goes on by itself, or asks where it reads the PR first. */
+  inspect(number: number): Promise<void>
+  stopInspection(number: number): Promise<void>
+  /** The PR's newest inspection, step by step. Null without one. */
+  inspection(number: number): InspectedStep[] | null
+  inspectionGoing(number: number): boolean
   /** What an ended run's card and header offer for its session: "Continue in terminal", "Show session", or null. */
   runSession(runId: string): string | null
   /** Picks it. */
@@ -395,6 +404,8 @@ export interface App {
   questions(number: number): Conversation[]
   /** The rows of the open PR's Agent tab, in the list's order: the keys of reports and items, and the ids of questions. */
   agentList(): string[]
+  /** The report keys of the group the newest inspection has at the top of the open PR's Agent tab. */
+  agentGroup(): string[]
   /** The key or id of the row selected there. Null while the tab isn't on screen. */
   agentSelection(): string | null
   /** Clicks a row of the Agent tab. */
@@ -431,6 +442,8 @@ export interface App {
   itemDraft(number: number, key: string): string | null
   /** Whether an item says "Code changed since the report". */
   itemChanged(number: number, key: string): Promise<boolean>
+  /** The lines under the item in its detail pane, as lead and text. */
+  itemLines(number: number, itemKey: string): Promise<string[]>
   /** What a report offers for its session: "Continue in terminal", "Show session", or null. */
   reportSession(number: number, key: string): string | null
   /** Picks it. */
@@ -558,6 +571,10 @@ export interface App {
   checkForUpdatesFromMenu(): Promise<void>
   /** Clicks the button with this label on a toast. */
   chooseOnToast(label: string): Promise<void>
+  /** How the run stood when `whenEnded` resolved: running while it hasn't. */
+  whenRunEnded(runId: string): Promise<RunStatus>
+  /** The titles of the toasts on screen. */
+  toastTitles(): string[]
   /** The dialog that asks before stopping the runs that are going, or null when none is up. */
   stopRunsQuestion(): { running: number; reason: 'quit' | 'update' } | null
   /** Answers that dialog: its confirm button, or Cancel. Mirrors the dialog's update path only, where confirming doesn't wait for the install. */
@@ -683,6 +700,7 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type AgentTab = ReturnType<typeof import('~/composables/useAgentTab').useAgentTab>
+type Inspections = ReturnType<typeof import('~/composables/useInspections').useInspections>
 type OpenOnAgentTab = typeof import('~/composables/agentSelection').openOnAgentTab
 type ItemActions = ReturnType<typeof import('~/composables/useItemActions').useItemActions>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
@@ -729,6 +747,15 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
 
 const bulkStates = { ready: 'open', draft: 'draft' } as const
 
+/** One step of an inspection and its check, as they stand. */
+interface InspectedStep {
+  name: string
+  phase: BranchPhase
+  /** Its report's key. */
+  report: string | null
+  problem: Branch['problem']
+}
+
 /** The setter and the value a setting has, as the preferences hold them. */
 function settingOf(
   preferences: Preferences,
@@ -754,6 +781,7 @@ function settingOf(
     documentMarksHidden: [preferences.documentMarksHidden, preferences.setDocumentMarksHidden],
     imageMaxWidth: [preferences.imageMaxWidth, preferences.setImageMaxWidth],
     showInMenuBar: [preferences.showInMenuBar, preferences.setShowInMenuBar],
+    inspection: [preferences.inspection, preferences.setInspection],
   } as const
   const [ref, setter] = settings[name]
   return { read: () => ref.value, change: setter }
@@ -846,7 +874,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   // A fresh module graph, so module-level state starts over as it does when the app opens.
   vi.resetModules()
   setWorld(world)
-  if (world.defaultActionsAdded) await addSettingToDb(world, 'defaultActionsAdded', true)
+  if (world.inspectionDefaultsAdded) await addSettingToDb(world, 'inspectionDefaultsAdded', true)
 
   // The window outlives the module graph, so every listener the app adds, at boot or later,
   // is taken off again on shutdown. Restoring the spy forgets what it recorded, so this runs once.
@@ -873,6 +901,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
   let agentTab: AgentTab
+  let inspections: Inspections
   let itemActions: ItemActions
   let openOnAgentTab: OpenOnAgentTab
   let onboarding: Onboarding
@@ -913,6 +942,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     agentTab = (await import('~/composables/useAgentTab')).useAgentTab()
+    inspections = (await import('~/composables/useInspections')).useInspections()
     openOnAgentTab = (await import('~/composables/agentSelection')).openOnAgentTab
     itemActions = (await import('~/composables/useItemActions')).useItemActions()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
@@ -1486,6 +1516,27 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
+    async inspect(number) {
+      // Not awaited, as it goes on until its last run ends.
+      void inspections.inspect(snapshotOf(number).pr)
+      await settle()
+    },
+    async stopInspection(number) {
+      await inspections.stop(snapshotOf(number).pr.key)
+      await settle()
+    },
+    inspection(number) {
+      const { key } = snapshotOf(number).pr
+      if (!inspections.inspectionOf(key)) return null
+
+      return inspections.branchesOf(key).map(({ name, phase, report, problem }) => ({
+        name,
+        phase,
+        report: report?.key ?? null,
+        problem,
+      }))
+    },
+    inspectionGoing: number => inspections.isGoing(snapshotOf(number).pr.key),
     runSession: runId => sessionActions.runSession(runOf(runId))?.label ?? null,
     async continueRun(runId) {
       const action = sessionActions.runSession(runOf(runId))
@@ -1598,6 +1649,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     questions: number =>
       agentQuestions.conversations.value.filter(conversation => conversation.prKey === snapshotOf(number).pr.key),
     agentList: () => visibleRows(agentTab.entries.value, agentTab.isCollapsed).map(idOf),
+    agentGroup: () => agentTab.group.value?.entries.map(({ report }) => report.key) ?? [],
     agentSelection() {
       const shown = agentTab.selected.value
       if (!shown) return null
@@ -1660,6 +1712,20 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     commentBlocker: (number, key) => itemActions.commentBlocker(itemOf(number, key)),
     itemDraft: (number, key) => itemActions.draftOf(itemOf(number, key))?.threadKey ?? null,
+    async itemLines(number, itemKey) {
+      const module = (await import('~/components/agent/MarkedItemLines.vue')) as {
+        default: typeof MarkedItemLinesComponent
+      }
+      const lines = mount(module.default, {
+        props: { prKey: snapshotOf(number).pr.key, place: { kind: 'item', itemKey } },
+        shallow: true,
+      })
+      const texts = lines
+        .findAllComponents<DefineComponent<{ lead: string; text: string }>>({ name: 'AgentThreadLine' })
+        .map(line => `${line.props('lead')} · ${line.props('text')}`)
+      lines.unmount()
+      return texts
+    },
     async itemChanged(number, key) {
       // After boot, so it's the booted app's own module. The item's pane watches it, so it needs a scope.
       const { useCodeChanged } = await import('~/composables/useCodeChanged')
@@ -1922,6 +1988,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       action.onClick()
       await settle()
     },
+    whenRunEnded: async runId => {
+      const ended = await actionRuns.whenEnded(runId)
+      return runStatus(ended, actionRuns.states.value.get(runId))
+    },
+    toastTitles: () => world.toasts.map(toast => toast.title),
     stopRunsQuestion() {
       const request = dialogs.stopRunsRequest.value
       return request && { running: request.running, reason: request.reason }

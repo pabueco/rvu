@@ -1,10 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { Inspection } from '../../core/actions/inspection'
 import { endRun, startRun } from '../../core/actions/run'
 import { newComment, sentInRound, type DocumentComment } from '../../core/documents/comments'
 import { withOpened, type DocumentEntry } from '../../core/documents/documents'
 import { item, newRun, report } from '../../core/testing/builders'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
+import type { Item } from '../../core/agents/reports'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
@@ -450,6 +452,19 @@ describe('SqliteStore', () => {
   describe('reports and items', () => {
     const keysOf = (records: { prKey: string; key: string }[]) => records.map(({ prKey, key }) => `${prKey} ${key}`)
 
+    it('lists an item saved with an agent’s done answer as a response', async () => {
+      const old = item({ answer: { kind: 'done', note: 'soon', at: '2026-12-12T11:00:00Z' } })
+      const stored = { ...old, answer: { ...old.answer, by: { name: 'Codex', note: 'Fixed' } }, responses: undefined }
+      await store.saveItem(stored as unknown as Item)
+
+      expect(await store.listItems()).toMatchObject([
+        {
+          answer: { kind: 'agree', note: 'soon' },
+          responses: [{ agent: { id: null, name: 'Codex' }, kind: 'done', note: 'Fixed' }],
+        },
+      ])
+    })
+
     it('a report and an item come back as they were, and saving again replaces them', async () => {
       const savedItem = item({
         answer: { kind: 'agree', note: 'soon', at: '2026-12-12T11:00:00Z' },
@@ -535,6 +550,33 @@ describe('SqliteStore', () => {
       expect(keysOf(await store.listReports())).toEqual(['o/r#3 r1'])
       expect(keysOf(await store.listItems())).toEqual(['o/r#3 i1'])
       expect(keysOf(await store.listUsedKeys())).toEqual(['o/r#3 r2'])
+    })
+  })
+
+  describe('inspections', () => {
+    const inspectionOf = (prKey: string, runId: string | null = null): Inspection => ({
+      prKey,
+      at: '2026-12-20T10:00:00Z',
+      head: 'h1',
+      steps: [{ actionId: 'behavior', name: 'Behavior', runId, checkRunId: null }],
+    })
+
+    it('keeps the newest of each PR', async () => {
+      await store.saveInspection(inspectionOf('o/r#1'))
+      await store.saveInspection(inspectionOf('o/r#2'))
+      await store.saveInspection(inspectionOf('o/r#1', 'run-1'))
+
+      expect(await store.listInspections()).toEqual([inspectionOf('o/r#1', 'run-1'), inspectionOf('o/r#2')])
+    })
+
+    it("go with their repo's removal and a pruned closed PR", async () => {
+      await store.putSnapshots([closedSnapshot(1)])
+      for (const prKey of ['o/r#1', 'o/r#3', 'o/s#1']) await store.saveInspection(inspectionOf(prKey))
+
+      await store.pruneClosed('2026-06-01')
+      await store.removeRepo('o/s')
+
+      expect((await store.listInspections()).map(({ prKey }) => prKey)).toEqual(['o/r#3'])
     })
   })
 
@@ -627,6 +669,7 @@ describe('SqliteStore', () => {
         note: '',
         items: [],
         code: null,
+        ofInspection: false,
         startedAt: '2026-11-09T10:00:00Z',
         end: null,
         readAt: null,

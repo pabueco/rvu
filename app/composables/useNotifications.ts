@@ -90,12 +90,17 @@ async function check() {
   await notifyFresh()
 }
 
-function openClicked(id: number | undefined) {
-  const target = (id !== undefined && targets.get(id)) || lastTarget
-  void showMainWindow()
+/** Opens what a notification, or the inspection strip's Open, points at. */
+export function openTarget(target: NotificationTarget) {
   if (target.kind === 'run') void openRun(target.runId)
   else if (target.kind === 'agent') openOnAgentTab(target.prKey, target.entry)
   else void useWorkspace().openFromOutside(target.kind === 'thread' ? target.threadKey : null)
+}
+
+function openClicked(id: number | undefined) {
+  const target = (id !== undefined && targets.get(id)) || lastTarget
+  void showMainWindow()
+  openTarget(target)
 }
 
 async function setup() {
