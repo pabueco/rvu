@@ -101,6 +101,10 @@ With `gt` set up in a local checkout, rvu also shows your stacked branches that 
 
 You can install `apfel` with `brew install apfel` to name stacks from their PR titles. This requires macOS 26 or later, Apple Silicon, and Apple Intelligence. The model runs on your Mac and receives only PR titles. Choose the provider, customize the naming instructions, or turn naming off in **Settings > General**. [apfel](https://apfel.franzai.com)
 
+## Inspect
+
+**Inspect**, in the strip above a PR's description, has one agent read the PR by behavior, look for problems, and have another agent check every point. **Behavior** goes first and maps what the PR does. **Problems** follows and links what it finds to that map. Then **Check** tries to disprove each item and responds to it: it agrees, or it disagrees and says why. A disagreement shows in an orange box and needs your answer. The inspection is a group at the top of the **Agent** tab, and rvu notifies once when it ends. Pick the steps and the check in **Settings > Inspection**. Inspect needs only one agent in **Settings > Agents**. rvu checks nothing the agents say, so it shows both sides. [Inspection reference](docs/SPEC.md#inspection)
+
 ## Activity
 
 **Activity** (`g h`) shows what happened on your PRs by day, newest first: comments with their text, reviews, review requests, pushes, and PRs opened, merged, or closed. Activity on one PR or stack with nothing else in between reads as one entry. The page opens on today and the last day before it with activity. A button below the last day, such as **Show Thursday**, adds the day before it, up to two weeks back.
@@ -135,7 +139,7 @@ Open a worktree in your editor, reveal it in Finder, or copy its path. **Setting
 
 ## PR actions
 
-An action is a prompt for an AI agent or a shell command. Define it in **Settings > Actions** and run it from **Run** in the PR header or from the command bar. **Review** and **Explain this PR** are there to start with. An action runs in the folder the PR is checked out in. When there are several, rvu asks which one. When there's none, it asks how to check the PR out and starts the action after that. Turn on **Checks out the PR** for an action that does this itself. Prompts in the background don't need the PR checked out.
+An action is a prompt for an AI agent or a shell command. Define it in **Settings > Actions** and run it from **Run** in the PR header or from the command bar. **Behavior**, **Problems** and **Check** are there to start with, for Inspect (see [Inspect](#inspect)). An action runs in the folder the PR is checked out in. When there are several, rvu asks which one. When there's none, it asks how to check the PR out and starts the action after that. Turn on **Checks out the PR** for an action that does this itself. Prompts in the background don't need the PR checked out.
 
 Prompts go to an agent you set up in **Settings > Agents** (see [Agents](#agents)), in a terminal in rvu or in the background. In the **Run** menu you can add a note and pick which comments and reported items the agent gets. rvu shows when an agent needs you, and can continue its session after it ended.
 

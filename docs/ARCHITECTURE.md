@@ -95,7 +95,7 @@ What counts as a message was tuned against a real repo, and all of it is checked
 SQLite through a small `rusqlite` layer, not `tauri-plugin-sql`: that plugin uses a connection pool, so a `BEGIN` from the webview isn't guaranteed to stay on one connection, and sync needs atomic writes. `db_batch` runs a list of statements in one real transaction. Two tiers with different rules:
 
 - **Remote cache:** `pr_snapshot(repo, number, updated_at, head_oid, status, doc JSON)`, `sync_meta` (ETags). JSON documents, disposable: a shape change wipes and refetches, so no migrations.
-- **Local-only state:** `repo`, `draft`, `read_marker`, `state_override`, `sent_link`, `notified`, `file_seen`, `seen_head`, `action_run`, `agent_report`, `agent_item`, `agent_used_key`, `agent_conversation`, the `document` tables and `setting`. Relational, with real migrations, because it can't be refetched.
+- **Local-only state:** `repo`, `draft`, `read_marker`, `state_override`, `sent_link`, `notified`, `file_seen`, `seen_head`, `action_run`, `agent_inspection`, `agent_report`, `agent_item`, `agent_used_key`, `agent_conversation`, the `document` tables and `setting`. Relational, with real migrations, because it can't be refetched.
 
 Mentionable users are cached in `setting` per repo and refreshed daily. `notified` is the one stored piece of derived-adjacent state. Without it, every restart would notify again.
 
