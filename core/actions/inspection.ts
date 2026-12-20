@@ -87,6 +87,8 @@ export interface Branch {
   items: Item[]
   /** "failed" or "ended without a report", for a branch that ended early. */
   problem: string | null
+  /** The run to look at for the problem: the check's when that failed, else the step's. */
+  problemRunId: string | null
 }
 
 /** What the inspection knows of its runs and what they reported. */
@@ -119,7 +121,10 @@ function branchOf(step: InspectionStep, known: Known, going: boolean): Branch {
   const report = runId === null ? null : reportOfRun(runId, known.reports, known.items)
   const items = report ? known.items.filter(item => isIn(item, report)) : []
 
-  return { name, runId, report, items, ...stateOf(step, report, items, known.runs, going) }
+  const { phase, problem } = stateOf(step, report, items, known.runs, going)
+  const problemRunId = problem === CHECK_FAILED ? step.checkRunId : runId
+
+  return { name, runId, report, items, phase, problem, problemRunId }
 }
 
 type BranchState = Pick<Branch, 'phase' | 'problem'>

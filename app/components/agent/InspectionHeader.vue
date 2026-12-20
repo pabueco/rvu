@@ -17,7 +17,7 @@ const ago = computed(() => shortAgo(props.inspection.at, now.value))
 const unreported = computed(() =>
   props.branches
     .filter(({ report, phase }) => !report || phase === 'failed')
-    .map(branch => ({ name: branch.name, runId: branch.runId, text: branchStatus(branch) })),
+    .map(branch => ({ name: branch.name, runId: branch.problemRunId, text: branchStatus(branch) })),
 )
 
 const menu = computed<DropdownMenuItem[][]>(() => [

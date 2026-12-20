@@ -181,7 +181,12 @@ describe('branches', () => {
         false,
       )
 
-      expect(branch).toMatchObject({ phase: 'failed', problem: 'check failed', items: [itsItem] })
+      expect(branch).toMatchObject({
+        phase: 'failed',
+        problem: 'check failed',
+        items: [itsItem],
+        problemRunId: 'check',
+      })
       expect(branchStatus(branch!)).toBe('1, check failed')
     }
     expect(
@@ -201,7 +206,15 @@ describe('branches', () => {
     const known = { runs: [succeeded('step')], reports: [reported, report({ key: 'r2' })], items: [itsItem, elsewhere] }
 
     expect(branches(inspectionWith('step'), known, false)).toEqual([
-      { name: 'Behavior', phase: 'done', runId: 'step', report: reported, items: [itsItem], problem: null },
+      {
+        name: 'Behavior',
+        phase: 'done',
+        runId: 'step',
+        report: reported,
+        items: [itsItem],
+        problem: null,
+        problemRunId: 'step',
+      },
     ])
   })
 })
@@ -214,6 +227,7 @@ describe('inspectionLine and inspectionNotification', () => {
     report: null,
     items: [],
     problem: null,
+    problemRunId: `${name}-run`,
     ...extra,
   })
   const itemsOf = (count: number, disagreeing = 0): Item[] =>
@@ -359,6 +373,7 @@ describe('endedEarly', () => {
     report: null,
     items: [],
     problem: null,
+    problemRunId: null,
   })
 
   it('is true when a step was stopped or failed', () => {
