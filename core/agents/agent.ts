@@ -14,6 +14,10 @@ export interface Agent {
   terminalContinueCommand: string | null
 }
 
+/** The name to show for an agent that responded: the one it has in Settings now, else the one it was stored with. */
+export const shownName = (agent: { id: string | null; name: string }, agents: readonly Agent[]): string =>
+  agents.find(({ id }) => id === agent.id)?.name ?? agent.name
+
 /** The agent a run talks to. */
 export interface RunAgent {
   id: string

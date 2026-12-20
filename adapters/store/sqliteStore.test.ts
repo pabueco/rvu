@@ -5,6 +5,7 @@ import { newComment, sentInRound, type DocumentComment } from '../../core/docume
 import { withOpened, type DocumentEntry } from '../../core/documents/documents'
 import { item, newRun, report } from '../../core/testing/builders'
 import { newConversation, newTurn, type Conversation } from '../../core/agents/conversation'
+import type { Item } from '../../core/agents/reports'
 import { newCommentDraft, newDraft, newEditDraft } from '../../core/drafts/drafts'
 import { MARKED_UNREAD } from '../../core/domain/threadView'
 import type { PullSnapshot } from '../../core/domain/types'
@@ -449,6 +450,19 @@ describe('SqliteStore', () => {
 
   describe('reports and items', () => {
     const keysOf = (records: { prKey: string; key: string }[]) => records.map(({ prKey, key }) => `${prKey} ${key}`)
+
+    it('lists an item saved with an agent’s done answer as a response', async () => {
+      const old = item({ answer: { kind: 'done', note: 'soon', at: '2026-12-12T11:00:00Z' } })
+      const stored = { ...old, answer: { ...old.answer, by: { name: 'Codex', note: 'Fixed' } }, responses: undefined }
+      await store.saveItem(stored as unknown as Item)
+
+      expect(await store.listItems()).toMatchObject([
+        {
+          answer: { kind: 'agree', note: 'soon' },
+          responses: [{ agent: { id: null, name: 'Codex' }, kind: 'done', note: 'Fixed' }],
+        },
+      ])
+    })
 
     it('a report and an item come back as they were, and saving again replaces them', async () => {
       const savedItem = item({

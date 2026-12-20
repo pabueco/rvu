@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { awaitsYou, type Item } from '@core/agents/reports'
+import { shownName } from '@core/agents/agent'
+import { awaitsYou, itemOutcome, type Item } from '@core/agents/reports'
 import { itemDetail } from '@core/views/agentList'
 import { ITEM_ANSWER_BADGES } from '~/lib/badges'
 
@@ -7,17 +8,21 @@ import { ITEM_ANSWER_BADGES } from '~/lib/badges'
 const props = defineProps<{ item: Item; selected: boolean }>()
 
 const { findThread } = useWorkspace()
+const { agents } = usePreferences()
 
 const root = ref<HTMLElement | null>(null)
 useScrollIntoView(root, () => props.selected)
 
 const awaits = computed(() => awaitsYou(props.item))
-const badge = computed(() => props.item.answer && ITEM_ANSWER_BADGES[props.item.answer.kind])
-const detail = computed(() => itemDetail(props.item, findThread))
+const outcome = computed(() => itemOutcome(props.item))
+const badge = computed(() => outcome.value && ITEM_ANSWER_BADGES[outcome.value])
+const detail = computed(
+  () => itemDetail(props.item, findThread, agent => shownName(agent, agents.value)).text,
+)
 
 const rowClass = computed(() => [
   props.selected ? 'list-item-selected' : 'hover:bg-elevated/50',
-  { 'opacity-60': props.item.answer?.kind === 'dismiss' },
+  { 'opacity-60': outcome.value === 'dismiss' },
 ])
 const titleClass = computed(() => (awaits.value ? 'font-medium text-highlighted' : 'text-toned'))
 </script>

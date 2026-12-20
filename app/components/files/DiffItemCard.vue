@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { awaitsYou, type Item } from '@core/agents/reports'
+import { answerText, awaitsYou, type Item } from '@core/agents/reports'
 import { shortAgo } from '@core/domain/preview'
 import { plural } from '@core/domain/words'
-import { answerText } from '@core/views/agentList'
 import { AGENT_ICON, ITEM_ANSWER_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 

@@ -1,3 +1,4 @@
+import { itemOutcome } from '../agents/reports'
 import { isOutdated, type CommentContent, type DiffThread } from './diffComments'
 
 /** Why a card starts collapsed: its thread is settled one way or another, or its item is answered. Null for one that starts open. */
@@ -17,7 +18,7 @@ export function settledOf(content: CommentContent): Settled {
     case 'thread':
       return threadSettled(content.thread)
     case 'agent':
-      return content.placed.item.answer?.kind ?? null
+      return itemOutcome(content.placed.item)
   }
 }
 

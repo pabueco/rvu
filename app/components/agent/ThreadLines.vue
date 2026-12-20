@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { lastAnswer } from '@core/agents/conversation'
-import { isShownUnder } from '@core/agents/reports'
+import { answerText, isShownUnder } from '@core/agents/reports'
 import { previewOf } from '@core/domain/preview'
 import { prKeyOfThread } from '@core/domain/types'
-import { answerText } from '@core/views/agentList'
 import { AGENT_ICON } from '~/lib/badges'
 
 /** Under a thread's messages, a dashed line for the user's question about it, and one for each item an agent marked on it. */

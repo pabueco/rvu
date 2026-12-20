@@ -22,11 +22,32 @@ export interface Report extends ReportFields {
   at: string
 }
 
-/** `note` is always the user's, also when an agent did what they agreed with. */
-export type ItemAnswer =
-  | { kind: 'agree' | 'dismiss'; note: string; at: string }
-  /** `by` is the agent that marked it, with what it says happened, or null for the user. */
-  | { kind: 'done'; note: string; at: string; by: { name: string; note: string } | null }
+export type ResponseKind = 'agree' | 'disagree' | 'done'
+
+/** Who responded: an agent of rvu's by id, or by name for one rvu doesn't know, as a command's. */
+export interface ResponseAgent {
+  id: string | null
+  name: string
+}
+
+/** What an agent said about an item. It has one per item, its newest. */
+export interface AgentResponse {
+  agent: ResponseAgent
+  kind: ResponseKind
+  note: string
+  references: Reference[]
+  /** The code it read, as an item's `code`. */
+  code: CodeVersion | null
+  runId: string
+  at: string
+}
+
+/** The user's own. Agents respond instead. */
+export interface ItemAnswer {
+  kind: 'agree' | 'done' | 'dismiss'
+  note: string
+  at: string
+}
 
 export interface ItemFields {
   title: string
@@ -47,6 +68,7 @@ export interface Item extends ItemFields {
   /** When it was last reported. */
   at: string
   answer: ItemAnswer | null
+  responses: AgentResponse[]
   /** The comment or reply drafted from it. It may be sent or dropped since. */
   draft: DraftRef | null
 }
@@ -78,7 +100,7 @@ export function newItem(
   fields: ItemFields,
   from: Pick<Item, 'prKey' | 'key' | 'reportKey' | 'runId' | 'code' | 'at'>,
 ): Item {
-  return { ...fields, ...from, answer: null, draft: null }
+  return { ...fields, ...from, answer: null, responses: [], draft: null }
 }
 
 /** As `changedReport`, and the user's answer stays. */
@@ -86,11 +108,64 @@ export function changedItem(item: Item, fields: Partial<ItemFields>, by: Pick<It
   return { ...item, ...fields, ...by, code: codeAfter(item.code, fields.references, by.code) }
 }
 
-/** It needs the user, and has no answer. */
-export const awaitsYou = (item: Item): boolean => item.needsYou && item.answer === null
+/** An agent says it isn't right. */
+export const disagrees = ({ responses }: Item): boolean => responses.some(({ kind }) => kind === 'disagree')
 
-/** It's done or dismissed. */
-export const isSettled = ({ answer }: Item): boolean => answer?.kind === 'done' || answer?.kind === 'dismiss'
+/** It needs the user, or an agent disagrees, and it has no answer and isn't settled. */
+export const awaitsYou = (item: Item): boolean =>
+  (item.needsYou || disagrees(item)) && item.answer === null && !isSettled(item)
+
+/** The user answered done or dismiss, or an agent responded done. */
+export const isSettled = ({ answer, responses }: Item): boolean =>
+  answer?.kind === 'done' || answer?.kind === 'dismiss' || responses.some(({ kind }) => kind === 'done')
+
+export const newestResponse = ({ responses }: Item): AgentResponse | null =>
+  responses.reduce<AgentResponse | null>(
+    (newest, response) => (!newest || response.at > newest.at ? response : newest),
+    null,
+  )
+
+/** What the item's row shows it as: the user's done or dismiss, an agent's done, the user's agree. */
+export function itemOutcome(item: Item): ItemAnswer['kind'] | null {
+  const { answer } = item
+  if (answer?.kind === 'done' || answer?.kind === 'dismiss') return answer.kind
+  if (item.responses.some(({ kind }) => kind === 'done')) return 'done'
+
+  return answer?.kind ?? null
+}
+
+export function answerText({ kind }: ItemAnswer): string {
+  switch (kind) {
+    case 'agree':
+      return 'Agreed'
+    case 'dismiss':
+      return 'Dismissed'
+    case 'done':
+      return 'Done'
+  }
+}
+
+function responseText({ kind, agent }: AgentResponse, nameOf: (agent: ResponseAgent) => string): string {
+  switch (kind) {
+    case 'agree':
+      return `${nameOf(agent)} agrees`
+    case 'disagree':
+      return `${nameOf(agent)} disagrees`
+    case 'done':
+      return `Done by ${nameOf(agent)}`
+  }
+}
+
+/** The user's answer, else the newest response, as the row's last part and the line under a comment or item. */
+export function itemStatus(
+  item: Item,
+  nameOf: (agent: ResponseAgent) => string,
+): { text: string; disagrees: boolean } | null {
+  if (item.answer) return { text: answerText(item.answer), disagrees: false }
+
+  const response = newestResponse(item)
+  return response && { text: responseText(response, nameOf), disagrees: response.kind === 'disagree' }
+}
 
 /** Whether the agent marked it to show under this comment. */
 export const isShownUnder = ({ references }: Item, threadKey: string): boolean =>
@@ -104,7 +179,7 @@ export function toggleAnswer(item: Item, kind: ItemAnswer['kind'], at: string): 
   if (item.answer?.kind === kind) return { ...item, answer: null }
 
   const note = noteOf(item)
-  return { ...item, answer: kind === 'done' ? { kind, note, at, by: null } : { kind, note, at } }
+  return { ...item, answer: { kind, note, at } }
 }
 
 /** Sets the user's note. An item without an answer has none. */
@@ -119,31 +194,66 @@ export function withDraft(item: Item, { threadKey, createdAt }: DraftRef, before
   return { ...(agrees ? toggleAnswer(item, 'agree', at) : item), draft: { threadKey, createdAt } }
 }
 
-/**
- * An agent's word that it's done, which keeps the user's note. What the user marked done themselves stays theirs, and
- * what they dismissed is an error for the agent to read.
- */
-export function markDone(item: Item, { name, note, at }: { name: string; note: string; at: string }): Item {
-  const { answer } = item
-  if (answer?.kind === 'dismiss') throw new Error(`The developer dismissed ${item.key}. Leave it as it is.`)
-  if (answer?.kind === 'done' && answer.by === null) return item
+const isSameAgent = (a: ResponseAgent, b: ResponseAgent): boolean =>
+  a.id === null && b.id === null ? a.name === b.name : a.id === b.id
 
-  return { ...item, answer: { kind: 'done', note: noteOf(item), at, by: { name, note } } }
+/** An agent's response replaces its earlier one. What the user dismissed can't be done, which the agent reads as an error. */
+export function respond(item: Item, response: AgentResponse): Item {
+  if (response.kind === 'done' && item.answer?.kind === 'dismiss') {
+    throw new Error(`The developer dismissed ${item.key}. Leave it as it is.`)
+  }
+
+  const others = item.responses.filter(({ agent }) => !isSameAgent(agent, response.agent))
+  return { ...item, responses: [...others, response] }
+}
+
+/** An item saved before responses had none. An agent's done answer becomes a response, and the user's note an agreement. */
+export function storedItem(stored: unknown): Item {
+  const { answer, responses, ...item } = stored as Omit<Item, 'answer' | 'responses'> & {
+    answer: (ItemAnswer & { by?: { name: string; note: string } | null }) | null
+    responses?: AgentResponse[]
+  }
+  if (!answer) return { ...item, answer: null, responses: responses ?? [] }
+
+  const { by, ...userAnswer } = answer
+  if (!by) return { ...item, answer: userAnswer, responses: responses ?? [] }
+
+  const done: AgentResponse = {
+    agent: { id: null, name: by.name },
+    kind: 'done',
+    note: by.note,
+    references: [],
+    code: null,
+    runId: item.runId,
+    at: answer.at,
+  }
+  const agreement: ItemAnswer | null = answer.note ? { kind: 'agree', note: answer.note, at: answer.at } : null
+  return { ...item, answer: agreement, responses: [...(responses ?? []), done] }
 }
 
 export const isIn = (item: Item, { prKey, key }: Report): boolean => item.prKey === prKey && item.reportKey === key
 
-/** The run's own report, else the one it last reported an item to. */
+/** The run's own report, else the one it last reported an item to, else the one it last responded to an item of. */
 export function reportOfRun(runId: string, reports: readonly Report[], items: readonly Item[]): Report | null {
   const own = reports.findLast(report => report.runId === runId)
   if (own) return own
 
   const reported = items.filter(item => item.runId === runId).sort((a, b) => a.at.localeCompare(b.at))
-  const last = reported.at(-1)
-  return (last && reports.find(report => isIn(last, report))) ?? null
+  const lastReported = reported.at(-1)
+  if (lastReported) return reports.find(report => isIn(lastReported, report)) ?? null
+
+  const responded = items
+    .flatMap(item => item.responses.filter(response => response.runId === runId).map(({ at }) => ({ item, at })))
+    .sort((a, b) => a.at.localeCompare(b.at))
+  const lastResponded = responded.at(-1)
+  return (lastResponded && reports.find(report => isIn(lastResponded.item, report))) ?? null
 }
 
-/** The run that started it, and those that reported its items, as a session that went on has more than one. */
+/** The run that started it, and those that reported or responded to its items, as a session that went on has more than one. */
 export function runsOfReport(report: Report, items: readonly Item[]): ReadonlySet<string> {
-  return new Set([report.runId, ...items.filter(item => isIn(item, report)).map(({ runId }) => runId)])
+  const ofItems = items
+    .filter(item => isIn(item, report))
+    .flatMap(item => [item.runId, ...item.responses.map(({ runId }) => runId)])
+
+  return new Set([report.runId, ...ofItems])
 }

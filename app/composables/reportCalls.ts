@@ -4,13 +4,13 @@ import { pointsAtLines, type CodeVersion, type Reference } from '@core/agents/re
 import {
   changedItem,
   changedReport,
-  markDone,
   newItem,
   reporterName,
+  respond,
   type Item,
   type Report,
 } from '@core/agents/reports'
-import { parseDone, parseItem, parseReport, reportsText } from '@core/agents/reportTools'
+import { parseItem, parseReport, parseResponse, reportsText } from '@core/agents/reportTools'
 import { commentsText } from '@core/agents/commentsText'
 import { nowIso } from '~/lib/time'
 import { useReports } from './useReports'
@@ -46,8 +46,8 @@ export async function answerReporting(run: ActionRun, call: ToolCall, codeNow: C
       return startOrChangeReport(run, call.arguments, codeNow)
     case 'report_item':
       return addOrChangeItem(run, call.arguments, codeNow)
-    case 'mark_done':
-      return markItemDone(run, call.arguments)
+    case 'respond_to_item':
+      return respondToItem(run, call.arguments, codeNow)
     default:
       return answerReading(run.prKey, call) ?? unknownTool(call)
   }
@@ -94,13 +94,15 @@ async function addOrChangeItem(run: ActionRun, args: unknown, codeNow: CodeNow):
   return recorded(`Changed ${item.key}.`)
 }
 
-/** In any report on the PR. */
-async function markItemDone(run: ActionRun, args: unknown): Promise<ToolReply> {
-  const { key, note } = parseDone(args)
-  const item = itemToChange(run.prKey, key)
+/** To any item of any report on the PR. */
+async function respondToItem(run: ActionRun, args: unknown, codeNow: CodeNow): Promise<ToolReply> {
+  const { key, kind, note, references } = parseResponse(args)
+  const code = await codeOfLines(references, codeNow)
+  const agent = { id: run.agent?.id ?? null, name: reporterName(run) }
 
-  await useReports().saveItem(markDone(item, { name: reporterName(run), note, at: nowIso() }))
-  return recorded(`Marked ${key} done.`)
+  const item = itemToChange(run.prKey, key)
+  await useReports().saveItem(respond(item, { agent, kind, note, references, code, runId: run.id, at: nowIso() }))
+  return recorded(`Recorded your response to ${key}.`)
 }
 
 /** The item as it is now. */

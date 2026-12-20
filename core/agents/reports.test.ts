@@ -7,14 +7,19 @@ import {
   changedReport,
   isSettled,
   isShownUnder,
-  markDone,
+  itemOutcome,
+  itemStatus,
   nextKey,
   reportOfRun,
+  respond,
   runsOfReport,
+  storedItem,
   toggleAnswer,
   withDraft,
   withNote,
   type ItemAnswer,
+  type ResponseAgent,
+  type ResponseKind,
 } from './reports'
 
 const AT = '2026-12-12T12:00:00Z'
@@ -23,12 +28,17 @@ const later = { base: 'b1', head: 'h2', snapshot: false }
 
 const agreed = (note = ''): ItemAnswer => ({ kind: 'agree', note, at: AT })
 const dismissed: ItemAnswer = { kind: 'dismiss', note: '', at: AT }
-const doneByAgent: ItemAnswer = {
-  kind: 'done',
-  note: 'soon',
-  at: AT,
-  by: { name: 'Codex', note: 'Fixed in 4f2a1c9' },
-}
+const LATER = '2026-12-12T13:00:00Z'
+const codex = { id: 'codex', name: 'Codex' }
+const said = (kind: ResponseKind, agent: ResponseAgent = codex, at = AT) => ({
+  agent,
+  kind,
+  note: 'Tried it',
+  references: [],
+  code: null,
+  runId: 'run-2',
+  at,
+})
 
 describe('nextKey', () => {
   it('is one past the highest number', () => {
@@ -82,7 +92,7 @@ describe('awaitsYou and isSettled', () => {
     expect(isSettled(item())).toBe(false)
     expect(isSettled(item({ answer: agreed() }))).toBe(false)
     expect(isSettled(item({ answer: dismissed }))).toBe(true)
-    expect(isSettled(item({ answer: doneByAgent }))).toBe(true)
+    expect(isSettled(item({ answer: { kind: 'done', note: '', at: AT } }))).toBe(true)
   })
 })
 
@@ -99,23 +109,13 @@ describe('toggleAnswer', () => {
       kind: 'done',
       note: 'only for v2',
       at: AT,
-      by: null,
     })
-  })
-
-  it('takes back what an agent marked done', () => {
-    expect(toggleAnswer(item({ answer: doneByAgent }), 'done', AT).answer).toBeNull()
-  })
-
-  it("keeps the user's note and not the agent's with another answer", () => {
-    expect(toggleAnswer(item({ answer: doneByAgent }), 'agree', AT).answer).toEqual(agreed('soon'))
   })
 })
 
 describe('withNote', () => {
-  it("sets the user's note, and leaves an agent's as it is", () => {
+  it("sets the user's note", () => {
     expect(withNote(item({ answer: agreed() }), 'soon').answer).toEqual(agreed('soon'))
-    expect(withNote(item({ answer: doneByAgent }), 'later').answer).toEqual({ ...doneByAgent, note: 'later' })
   })
 
   it('leaves an item without an answer as it is', () => {
@@ -144,30 +144,86 @@ describe('withDraft', () => {
   })
 })
 
-describe('markDone', () => {
-  const by = { name: 'Codex', note: 'Fixed in 4f2a1c9', at: AT }
+describe('responses', () => {
+  it('keeps one per agent, the newest', () => {
+    const twice = respond(respond(item(), said('agree')), said('disagree', codex, LATER))
 
-  it("replaces an agreement, keeps the user's note, and says who did it", () => {
-    expect(markDone(item({ answer: agreed('soon') }), by)).toEqual(item({ answer: doneByAgent }))
+    expect(twice.responses).toEqual([said('disagree', codex, LATER)])
   })
 
-  it('fails on a dismissed item', () => {
-    const turnedDown = item({ key: 'i3', answer: dismissed })
+  it('tells an agent rvu doesn’t know by its name', () => {
+    const both = respond(respond(item(), said('agree', { id: null, name: 'Count' })), said('agree'))
 
-    expect(() => markDone(turnedDown, by)).toThrow('The developer dismissed i3. Leave it as it is.')
+    expect(both.responses).toHaveLength(2)
   })
 
-  it('leaves what the user marked done as theirs', () => {
-    const byUser = item({ answer: { kind: 'done', note: 'by hand', at: AT, by: null } })
+  it('refuses done on an item the user dismissed, and keeps agree and disagree', () => {
+    const turnedDown = item({ answer: dismissed })
 
-    expect(markDone(byUser, by)).toEqual(byUser)
+    expect(() => respond(turnedDown, said('done'))).toThrow('The developer dismissed i1. Leave it as it is.')
+    expect(respond(turnedDown, said('disagree')).responses).toHaveLength(1)
+  })
+
+  it('lets an agent’s done settle it, and the row show done over an agreement', () => {
+    const done = respond(item({ answer: agreed('Yes') }), said('done'))
+
+    expect(isSettled(done)).toBe(true)
+    expect(itemOutcome(done)).toBe('done')
+    expect(itemOutcome(item({ answer: agreed() }))).toBe('agree')
+    expect(itemOutcome(item())).toBeNull()
+  })
+
+  it('makes a disagreement need the user until they answer', () => {
+    const informational = item({ needsYou: false })
+
+    expect(awaitsYou(respond(informational, said('disagree')))).toBe(true)
+    expect(awaitsYou(respond({ ...informational, answer: agreed() }, said('disagree')))).toBe(false)
+  })
+
+  it('says the user’s answer, else the newest response', () => {
+    const nameOf = (agent: ResponseAgent) => agent.name
+
+    expect(itemStatus(item(), nameOf)).toBeNull()
+    expect(itemStatus(respond(item(), said('disagree')), nameOf)).toEqual({ text: 'Codex disagrees', disagrees: true })
+    expect(itemStatus(respond(item(), said('agree')), nameOf)).toEqual({ text: 'Codex agrees', disagrees: false })
+    expect(itemStatus(respond(item(), said('done')), nameOf)).toEqual({ text: 'Done by Codex', disagrees: false })
+
+    const answered = respond(item({ answer: agreed() }), said('disagree'))
+    expect(itemStatus(answered, nameOf)).toEqual({ text: 'Agreed', disagrees: false })
+  })
+
+  it('counts a run that responded to a report’s items among its runs', () => {
+    const checked = respond(item(), said('agree'))
+
+    expect(runsOfReport(report(), [checked]).has('run-2')).toBe(true)
+    expect(reportOfRun('run-2', [report()], [checked])?.key).toBe('r1')
+  })
+
+  it('migrates an agent’s done answer to a response, keeping the user’s note as an agreement', () => {
+    const old = {
+      ...item(),
+      responses: undefined,
+      answer: { kind: 'done', note: 'With a test', at: AT, by: { name: 'Codex', note: 'Fixed' } },
+    }
+
+    expect(storedItem(old)).toMatchObject({
+      answer: { kind: 'agree', note: 'With a test', at: AT },
+      responses: [{ agent: { id: null, name: 'Codex' }, kind: 'done', note: 'Fixed', references: [], code: null }],
+    })
+  })
+
+  it('migrates answers the user gave, and items without responses', () => {
+    const old = { ...item(), responses: undefined, answer: { kind: 'done', note: '', at: AT, by: null } }
+
+    expect(storedItem(old)).toEqual(item({ answer: { kind: 'done', note: '', at: AT } }))
+    expect(storedItem({ ...item(), responses: undefined })).toEqual(item())
   })
 })
 
 describe('reportOfRun', () => {
   it('is the one the run started, whatever else it answered', () => {
     const reports = [report({ key: 'r1' }), report({ key: 'r2', runId: 'run-2' })]
-    const marked = item({ reportKey: 'r1', answer: doneByAgent })
+    const marked = respond(item({ reportKey: 'r1' }), said('done'))
 
     expect(reportOfRun('run-2', reports, [marked])?.key).toBe('r2')
   })

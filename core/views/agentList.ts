@@ -2,7 +2,7 @@
 import { isUnread, lastActivity, type Conversation } from '../agents/conversation'
 import { itemPlace } from '../agents/itemText'
 import { markedFirst, type ItemReference } from '../agents/references'
-import { awaitsYou, isSettled, type Item, type ItemAnswer, type Report } from '../agents/reports'
+import { awaitsYou, isSettled, itemStatus, type Item, type Report, type ResponseAgent } from '../agents/reports'
 import { subjectLabel, subjectPlace } from '../agents/subject'
 import { selectionId, type AgentSelection } from '../domain/agentSelection'
 import type { ThreadView } from '../domain/threadView'
@@ -106,17 +106,6 @@ export function reportHeading(items: readonly Item[], collapsed: boolean): { nee
   }
 }
 
-export function answerText(answer: ItemAnswer): string {
-  switch (answer.kind) {
-    case 'agree':
-      return 'Agreed'
-    case 'dismiss':
-      return 'Dismissed'
-    case 'done':
-      return answer.by === null ? 'Done' : `Done by ${answer.by.name}`
-  }
-}
-
 /** "jonas · session.ts:24", or only the author for a thread not on code. Null once the comment is gone. */
 function commentPlace(
   references: readonly ItemReference[],
@@ -131,16 +120,24 @@ function commentPlace(
   return place ? `${author} · ${place}` : author
 }
 
-/** "Bug · login.ts:41 · Agreed", "jonas · session.ts:24", "Done by Claude Code". */
-export function itemDetail(item: Item, threadOf: (key: string) => ThreadView | null): string {
-  const answer = item.answer && answerText(item.answer)
-  if (isSettled(item)) return answer ?? ''
+/**
+ * "Bug · login.ts:41 · Agreed", "jonas · session.ts:24", "Done by Claude Code". `disagrees` is whether it ends in an
+ * agent's disagreement.
+ */
+export function itemDetail(
+  item: Item,
+  threadOf: (key: string) => ThreadView | null,
+  nameOf: (agent: ResponseAgent) => string,
+): { text: string; disagrees: boolean } {
+  const status = itemStatus(item, nameOf)
+  if (isSettled(item)) return { text: status?.text ?? '', disagrees: false }
 
   const place = markedFirst(
     item.references,
     references => commentPlace(references, threadOf) ?? itemPlace({ references }),
   )
-  return [item.labels.join(', '), place, answer].filter(part => part).join(' · ')
+  const text = [item.labels.join(', '), place, status?.text].filter(part => part).join(' · ')
+  return { text, disagrees: status?.disagrees ?? false }
 }
 
 export interface QuestionRow {

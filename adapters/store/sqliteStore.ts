@@ -1,7 +1,7 @@
 import type { ActionMode } from '../../core/actions/action'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
 import { storedConversation, type Conversation } from '../../core/agents/conversation'
-import type { Item, Report } from '../../core/agents/reports'
+import { storedItem, type Item, type Report } from '../../core/agents/reports'
 import type { SeenHeads } from '../../core/domain/startingPoint'
 import type { StateOverride, ThreadState } from '../../core/domain/threadState'
 import type { LocalState } from '../../core/domain/threadView'
@@ -475,7 +475,7 @@ export class SqliteStore implements Store {
   /** In the order they were first reported, as `listReports`. */
   async listItems(): Promise<Item[]> {
     const rows = await this.db.select('SELECT data FROM agent_item ORDER BY pr_key, length(key), key')
-    return rows.map(r => JSON.parse(String(r.data)) as Item)
+    return rows.map(r => storedItem(JSON.parse(String(r.data))))
   }
 
   async saveItem(item: Item) {

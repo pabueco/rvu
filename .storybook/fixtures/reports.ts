@@ -127,12 +127,18 @@ export const items = {
       needsYou: true,
     },
     {
-      answer: {
-        kind: 'done',
-        note: 'One test is enough.',
-        at: minutesAgo(2),
-        by: { name: claude!.name, note: 'Added a test with eleven exports.' },
-      },
+      answer: { kind: 'agree', note: 'One test is enough.', at: minutesAgo(2) },
+      responses: [
+        {
+          agent: { id: claude!.id, name: claude!.name },
+          kind: 'done',
+          note: 'Added a test with eleven exports.',
+          references: [],
+          code: null,
+          runId: 'run-1',
+          at: minutesAgo(2),
+        },
+      ],
     },
   ),
 

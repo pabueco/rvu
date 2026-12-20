@@ -20,7 +20,7 @@ export function itemsText(items: readonly PickedText[]): string {
   ].join('\n\n')
 }
 
-const MARK_DONE = 'Once you’ve done what an item asks, mark it done with mark_done.'
+const RESPOND_DONE = 'Once you’ve done what an item asks, respond done to it with respond_to_item.'
 
 const prLine = (pr: PullRequest) =>
   `PR #${pr.number}: ${pr.title} (${pr.repo}, branch ${pr.headRef} into ${pr.baseRef}) ${pr.url}`
@@ -41,7 +41,7 @@ interface Task {
 
 const joinParts = (parts: readonly string[]) => parts.filter(part => part !== '').join('\n\n')
 
-/** The prompt, so a slash command in it works, then the PR, the note and the picked items. Comments can't be marked done. */
+/** The prompt, so a slash command in it works, then the PR, the note and the picked items. Comments can't be responded to. */
 function taskText({ prompt, pr, note, items }: Task): string {
   const trimmedNote = note.trim()
   const hasItems = items.some(({ ref }) => ref.kind === 'item')
@@ -50,7 +50,7 @@ function taskText({ prompt, pr, note, items }: Task): string {
     prLine(pr),
     trimmedNote ? `Note: ${trimmedNote}` : '',
     itemsText(items),
-    hasItems ? MARK_DONE : '',
+    hasItems ? RESPOND_DONE : '',
   ])
 }
 

@@ -183,13 +183,13 @@ describe('answering an item', () => {
     expect(app.agentSelection()).toBe('i1')
   })
 
-  it('so does an agent that marks it done', async () => {
+  it('so does an agent that responds done to it', async () => {
     const { app } = await openTab()
     await app.runAction('address', 1, { fresh: true })
 
-    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
+    await reportTool(app, 'respond_to_item', { item: 'i1', response: 'done', note: 'Fixed.' })
 
-    expect(item1(app).answer).toMatchObject({ kind: 'done', by: { name: 'Claude Code' } })
+    expect(item1(app).responses).toMatchObject([{ kind: 'done', agent: { name: 'Claude Code' } }])
     expect(app.agentSelection()).toBe('i1')
     expect(app.agentList()).toEqual(['r1', 'i1'])
   })
@@ -792,22 +792,21 @@ describe('the note', () => {
     })
   }
 
-  it('goes on being typed when an agent marks the item done meanwhile', async () => {
+  it('goes on being typed when an agent responds done to the item meanwhile', async () => {
     const noted = { ...agreed, note: 'Only the last page' }
     const { app } = await openTab([{ report: reportBy(), items: [itemOn({ answer: noted })] }])
     const note = await mountNote(app)
     await note.get('textarea').setValue('Only the last page, with a test')
     await app.runAction('address', 1, { fresh: true })
 
-    await reportTool(app, 'mark_done', { item: 'i1', note: 'Fixed.' })
+    await reportTool(app, 'respond_to_item', { item: 'i1', response: 'done', note: 'Fixed.' })
     await note.setProps({ item: item1(app) })
     await note.get('textarea').trigger('blur')
     await app.settle()
 
-    expect(item1(app).answer).toMatchObject({
-      kind: 'done',
-      note: 'Only the last page, with a test',
-      by: { note: 'Fixed.' },
+    expect(item1(app)).toMatchObject({
+      answer: { kind: 'agree', note: 'Only the last page, with a test' },
+      responses: [{ kind: 'done', note: 'Fixed.' }],
     })
     note.unmount()
   })

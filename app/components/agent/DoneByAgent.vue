@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shownName } from '@core/agents/agent'
 import type { Item } from '@core/agents/reports'
 import { ITEM_ANSWER_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
@@ -6,15 +7,16 @@ import { renderLocally } from '~/lib/localMarkdown'
 /** An agent's word that an item is done. Nothing for the user's own answer, which the buttons show. */
 const props = defineProps<{ item: Item }>()
 
+const { agents } = usePreferences()
 const badge = ITEM_ANSWER_BADGES.done
 
 const done = computed(() => {
-  const { answer } = props.item
-  if (answer?.kind !== 'done' || answer.by === null) return null
+  const response = props.item.responses.findLast(({ kind }) => kind === 'done')
+  if (!response) return null
 
   return {
-    title: `Done by ${answer.by.name}`,
-    noteHtml: answer.by.note ? renderLocally(answer.by.note) : null,
+    title: `Done by ${shownName(response.agent, agents.value)}`,
+    noteHtml: response.note ? renderLocally(response.note) : null,
   }
 })
 </script>

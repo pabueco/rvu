@@ -48,10 +48,7 @@ const draftItem: CommentItem = {
   lines: null,
 }
 
-const answered = (kind: ItemAnswer['kind']): ItemAnswer => {
-  const at = '2026-01-01T00:00:00Z'
-  return kind === 'done' ? { kind, note: '', at, by: null } : { kind, note: '', at }
-}
+const answered = (kind: ItemAnswer['kind']): ItemAnswer => ({ kind, note: '', at: '2026-01-01T00:00:00Z' })
 
 function agentItem(answer: ItemAnswer['kind'] | null): CommentItem {
   const key = 'item:o/r#1:i1:0'

@@ -11,7 +11,7 @@ import {
   type LinesCode,
   type Reference,
 } from './references'
-import { noteOf, type Item } from './reports'
+import { noteOf, type AgentResponse, type Item } from './reports'
 
 function fencedCode(code: LinesCode, lines: CodeLines): string {
   if (code.kind === 'diff') return fenced(code.hunk, 'diff')
@@ -35,6 +35,15 @@ function referenceForAgent(reference: Reference, codeOf: (lines: CodeLines) => L
   }
 }
 
+const RESPONSE_VERBS = { agree: 'agrees', disagree: 'disagrees', done: 'says it’s done' } as const
+
+/** What an agent responded: its note, then what it points at, as `[n] place`. */
+function responseForAgent({ agent, kind, note, references }: AgentResponse): string {
+  const places = references.map((reference, index) => `[${index + 1}] ${referenceForAgent(reference, () => null)}`)
+
+  return [`${agent.name} ${RESPONSE_VERBS[kind]}: ${note}`, ...places].join('\n')
+}
+
 /**
  * An item as text for a coding agent's prompt, as `threadForAgent` does a thread. `codeOf` gives the code at a
  * reference's lines, as the item's agent read it.
@@ -53,6 +62,7 @@ export function itemForAgent(
     ...(item.labels.length > 0 ? [`Labels: ${item.labels.join(', ')}`] : []),
     item.text,
     ...item.references.map((reference, index) => `[${index + 1}] ${referenceForAgent(reference, codeOf)}`),
+    ...item.responses.map(responseForAgent),
     ...(note ? [`The developer's note: ${note}`] : []),
   ].join('\n\n')
 }
