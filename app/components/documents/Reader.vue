@@ -108,6 +108,22 @@ async function remove() {
   await documents.remove(documentId)
 }
 
+/** Only in History, until it's added or commented on. */
+const temporary = computed(() => entry.value?.added === false)
+const removeLabel = computed(() => (temporary.value ? 'Remove from History' : 'Remove from Documents'))
+
+const listItems = computed((): MenuItem[] => {
+  const removeItem: MenuItem = { label: removeLabel.value, icon: 'i-lucide-trash-2', onSelect: () => void remove() }
+  if (!temporary.value) return [removeItem]
+
+  const addItem: MenuItem = {
+    label: 'Add to Documents',
+    icon: 'i-lucide-list-plus',
+    onSelect: () => void documents.add(props.documentId),
+  }
+  return [addItem, removeItem]
+})
+
 // Beside the list the contents take room from the text, so they wait for the button.
 const { contentsOpen } = documents
 const contentsShown = computed(() => props.full || contentsOpen.value)
@@ -147,7 +163,7 @@ const menu = computed((): MenuItem[][] => {
       { label: 'Copy path', icon: 'i-lucide-copy', onSelect: () => void copy(path, 'path') },
     ],
     commentItems.value,
-    [{ label: 'Remove from Documents', icon: 'i-lucide-trash-2', onSelect: () => void remove() }],
+    listItems.value,
   ]
 })
 
@@ -228,7 +244,7 @@ function follow(link: DocumentLink) {
     >
       <p class="text-default">{{ content.message }}</p>
       <p class="font-mono text-muted break-all select-text">{{ documents.shortPathOf(entry.path) }}</p>
-      <UButton icon="i-lucide-trash-2" label="Remove from Documents" variant="soft" color="neutral" @click="remove" />
+      <UButton icon="i-lucide-trash-2" :label="removeLabel" variant="soft" color="neutral" @click="remove" />
     </div>
 
     <div v-else class="flex flex-1 min-h-0">
