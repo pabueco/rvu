@@ -62,6 +62,16 @@ export interface Inspection {
   steps: InspectionStep[]
 }
 
+export type StripState = 'notRun' | 'running' | 'done' | 'pushedSince'
+
+/** What the strip says of the PR: no inspection yet, one going, or one that ended on the PR's head or before a push. */
+export function stripState(inspection: Inspection | null, going: boolean, headNow: string): StripState {
+  if (!inspection) return 'notRun'
+  if (going) return 'running'
+
+  return inspection.head === headNow ? 'done' : 'pushedSince'
+}
+
 export type BranchPhase = 'waiting' | 'working' | 'checking' | 'done' | 'failed' | 'stopped'
 
 /** One step and its check, as they stand. */

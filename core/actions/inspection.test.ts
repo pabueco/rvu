@@ -7,6 +7,7 @@ import {
   inspectionLine,
   inspectionNotification,
   newInspection,
+  stripState,
   withInspectionDefaults,
   type Branch,
   type BranchPhase,
@@ -270,5 +271,26 @@ describe('inspectionLine and inspectionNotification', () => {
     it('says nothing when Settings asks for quiet', () => {
       expect(inspectionNotification(fixLogin, done, 'never')).toBeNull()
     })
+  })
+})
+
+describe('stripState', () => {
+  const inspection: Inspection = { prKey: 'o/r#1', at: '2026-12-20T10:00:00Z', head: 'h1', steps: [] }
+
+  it('is not run without an inspection', () => {
+    expect(stripState(null, false, 'h1')).toBe('notRun')
+  })
+
+  it('is running while it goes, whatever was pushed', () => {
+    expect(stripState(inspection, true, 'h1')).toBe('running')
+    expect(stripState(inspection, true, 'h2')).toBe('running')
+  })
+
+  it('is done when the head is still the one it read', () => {
+    expect(stripState(inspection, false, 'h1')).toBe('done')
+  })
+
+  it('says a push came in once the head isn’t the one it read', () => {
+    expect(stripState(inspection, false, 'h2')).toBe('pushedSince')
   })
 })
