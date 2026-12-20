@@ -37,8 +37,7 @@ const notRunDescription = computed(() => {
 
 function openInspection() {
   const opening = inspectionOpening(props.pr.key, branchesOf(props.pr.key))
-  if (opening?.kind === 'agent') openOnAgentTab(opening.prKey, opening.entry)
-  else if (opening) void openRun(opening.runId)
+  if (opening) openTarget(opening)
 }
 
 const button = (label: string, onClick: () => void) =>

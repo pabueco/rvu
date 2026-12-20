@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { shownName } from '@core/agents/agent'
 import { awaitsYou, itemOutcome, itemStatus, type Item } from '@core/agents/reports'
 import { shortAgo } from '@core/domain/preview'
 import { plural } from '@core/domain/words'
@@ -12,7 +11,7 @@ const emit = defineEmits<{ toggle: [] }>()
 
 const { snapshots } = useWorkspace()
 const { reportOf } = useReports()
-const { agents } = usePreferences()
+const nameOf = useAgentName()
 const { copyForAgent } = useItemActions()
 const { openPanel } = useAgentQuestions()
 const attempt = useAttempt()
@@ -25,7 +24,7 @@ const place = useStackPlace(() => props.item.prKey)
 /** How it ended, as the Agent tab's row shows it. */
 const outcome = computed(() => {
   const kind = itemOutcome(props.item)
-  const status = itemStatus(props.item, agent => shownName(agent, agents.value))
+  const status = itemStatus(props.item, nameOf)
   return kind && status && { label: status.text, icon: ITEM_ANSWER_BADGES[kind].icon }
 })
 

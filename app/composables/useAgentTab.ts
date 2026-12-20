@@ -28,12 +28,14 @@ const prOnTab = computed(() => {
   return onTab ? (currentPr.value?.key ?? null) : null
 })
 
+// Set by `init`, so that importing this file doesn't start the inspections.
+let inspections: ReturnType<typeof useInspections>
+
 /** The newest inspection of the PR on screen, and what its steps stand at. */
 const inspected = computed(() => {
   const prKey = prOnTab.value
-  const { inspectionOf, branchesOf } = useInspections()
-  const inspection = prKey && inspectionOf(prKey)
-  return inspection ? { inspection, branches: branchesOf(prKey) } : null
+  const inspection = prKey && inspections.inspectionOf(prKey)
+  return inspection ? { inspection, branches: inspections.branchesOf(prKey) } : null
 })
 
 const inspectedKeys = computed(() => inspected.value?.branches.flatMap(({ report }) => report?.key ?? []) ?? [])
@@ -120,6 +122,7 @@ function init() {
   // Here and not only in `entries`, which would otherwise start them while it's being computed.
   useReports()
   useAgentQuestions()
+  inspections = useInspections()
   // For the app's life, not the first caller's.
   effectScope(true).run(() => {
     watch(

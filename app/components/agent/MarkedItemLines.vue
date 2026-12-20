@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { shownName } from '@core/agents/agent'
 import { isShownUnder, itemStatus, type ShownPlace } from '@core/agents/reports'
 import { AGENT_ICON } from '~/lib/badges'
 
@@ -7,13 +6,13 @@ import { AGENT_ICON } from '~/lib/badges'
 const props = defineProps<{ prKey: string; place: ShownPlace }>()
 
 const { itemsOf, reportOf } = useReports()
-const { agents } = usePreferences()
+const nameOf = useAgentName()
 
 const lines = computed(() =>
   itemsOf(props.prKey)
     .filter(item => isShownUnder(item, props.place))
     .map(item => {
-      const status = itemStatus(item, agent => shownName(agent, agents.value))
+      const status = itemStatus(item, nameOf)
 
       return {
         key: item.key,

@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { shownName } from '@core/agents/agent'
-import { responseText, type Item, type ResponseAgent } from '@core/agents/reports'
+import { responseText, type Item } from '@core/agents/reports'
 import { RESPONSE_BADGES } from '~/lib/badges'
 import { renderLocally } from '~/lib/localMarkdown'
 
 /** What agents said about an item: a quiet line for each that agrees or is done, a box for one that disagrees. */
 const props = defineProps<{ item: Item }>()
 
-const { agents } = usePreferences()
-
-const nameOf = (agent: ResponseAgent) => shownName(agent, agents.value)
+const nameOf = useAgentName()
 
 const responses = computed(() =>
   props.item.responses.map(response => ({
