@@ -5,6 +5,7 @@ import {
   shortPath,
   withOpened,
   type DocumentEntry,
+  type Opening,
 } from '@core/documents/documents'
 import { documentGroups, isYourTurn } from '@core/documents/yourTurn'
 import { dirOf, nameOf } from '@core/views/fileTree'
@@ -99,7 +100,8 @@ const contentOf = (id: string): DocumentContent => contents.value[id] ?? { state
 
 const shortPathOf = (path: string) => (home.value ? shortPath(path, home.value) : path)
 
-const findDocument = (id: string | null) => documents.value.find(doc => doc.id === id)
+/** Any document, in the view or not. */
+export const findDocument = (id: string | null) => documents.value.find(doc => doc.id === id)
 
 /** Beside the list, or in full view when one is already there, where it isn't a step to go back through. */
 function show(id: string) {
@@ -114,9 +116,9 @@ function step(direction: 1 | -1) {
   if (next) show(next.id)
 }
 
-/** `add` puts it in the list; otherwise it's temporary, unless it was added already. */
-async function openDocument(path: string, how: 'beside' | 'full', add: boolean) {
-  const { documents: next, id } = withOpened(documents.value, path, nowIso(), () => crypto.randomUUID(), add)
+/** A temporary opening keeps a document that was added in the list. */
+async function openDocument(path: string, how: 'beside' | 'full', opening: Opening) {
+  const { documents: next, id } = withOpened(documents.value, path, nowIso(), () => crypto.randomUUID(), opening)
   // Before saving, as a revision taken meanwhile would otherwise be undone.
   documents.value = next
   await services().store.saveDocument(next.find(doc => doc.id === id)!)
@@ -218,7 +220,7 @@ export async function changeDocument(id: string, change: Partial<Omit<DocumentEn
 
 /** Files opened with rvu from Finder, or dropped on its Dock icon, open in full view. */
 async function openTaken() {
-  for (const path of await documentsTakeOpened()) await openDocument(path, 'full', true)
+  for (const path of await documentsTakeOpened()) await openDocument(path, 'full', 'add')
 }
 
 /** The user has the document on screen, in a window with the focus. */
@@ -296,13 +298,13 @@ export function useDocuments() {
 
   /** Opens it temporarily: only History lists it, unless it was added already. */
   async function open(path: string, how: 'beside' | 'full') {
-    await attempt(() => openDocument(path, how, false), openFailed)
+    await attempt(() => openDocument(path, how, 'temporary'), openFailed)
   }
 
   async function chooseAndOpen() {
     await attempt(async () => {
       const path = await chooseDocument()
-      if (path) await openDocument(path, 'beside', true)
+      if (path) await openDocument(path, 'beside', 'add')
     }, openFailed)
   }
 
@@ -312,7 +314,7 @@ export function useDocuments() {
     const problem = await typedPathProblem(path)
     if (problem) return problem
 
-    await attempt(() => openDocument(path, 'beside', true), openFailed)
+    await attempt(() => openDocument(path, 'beside', 'add'), openFailed)
     return null
   }
 
@@ -336,8 +338,7 @@ export function useDocuments() {
     yourTurnCount,
     /** The rows of the view on screen. */
     documents: listed,
-    /** Any document, in the view or not. */
-    entryOf: (id: string) => findDocument(id) ?? null,
+    findDocument,
     openDocumentId,
     shownDocumentId,
     contentsOpen,

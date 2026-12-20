@@ -30,7 +30,7 @@ const { confirm } = useAppDialogs()
 const copy = useCopy()
 const now = useNow(60_000)
 
-const entry = computed(() => documents.entryOf(props.documentId))
+const entry = computed(() => documents.findDocument(props.documentId))
 const content = computed(() => documents.contentOf(props.documentId))
 
 // On its own, so typing the comment doesn't render the document again.

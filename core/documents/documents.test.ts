@@ -62,27 +62,27 @@ describe('cleanTypedPath', () => {
 
 describe('withOpened', () => {
   it('adds a new document only when asked', () => {
-    expect(withOpened([], '/a.md', 'T', () => 'n', false).documents[0]?.added).toBe(false)
-    expect(withOpened([], '/a.md', 'T', () => 'n', true).documents[0]?.added).toBe(true)
+    expect(withOpened([], '/a.md', 'T', () => 'n', 'temporary').documents[0]?.added).toBe(false)
+    expect(withOpened([], '/a.md', 'T', () => 'n', 'add').documents[0]?.added).toBe(true)
   })
 
   it('keeps an added document added when it’s opened temporarily', () => {
     const known = entry('id1', 'T1', '/a.md')
-    const { documents } = withOpened([known], '/a.md', 'T2', () => 'other', false)
+    const { documents } = withOpened([known], '/a.md', 'T2', () => 'other', 'temporary')
 
     expect(documents).toEqual([{ ...known, openedAt: 'T2' }])
   })
 
   it('adds a temporary document when it’s opened to add', () => {
     const known = { ...entry('id1', 'T1', '/a.md'), added: false }
-    const { documents } = withOpened([known], '/a.md', 'T2', () => 'other', true)
+    const { documents } = withOpened([known], '/a.md', 'T2', () => 'other', 'add')
 
     expect(documents).toEqual([{ ...known, openedAt: 'T2', added: true }])
   })
 
   it('adds a new path with no title yet', () => {
     const input: DocumentEntry[] = []
-    const { documents, id } = withOpened(input, '/a.md', 'T', () => 'id1', true)
+    const { documents, id } = withOpened(input, '/a.md', 'T', () => 'id1', 'add')
 
     expect(id).toBe('id1')
     expect(documents).toEqual([
@@ -104,7 +104,7 @@ describe('withOpened', () => {
 
   it('updates only openedAt of a known path', () => {
     const known = { ...entry('id1', 'T1', '/a.md'), title: 'Plan' }
-    const { documents, id } = withOpened([known], '/a.md', 'T2', () => 'other', true)
+    const { documents, id } = withOpened([known], '/a.md', 'T2', () => 'other', 'add')
 
     expect(id).toBe('id1')
     expect(documents).toEqual([{ ...known, openedAt: 'T2' }])

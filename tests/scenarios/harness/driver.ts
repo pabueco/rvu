@@ -795,6 +795,7 @@ async function startApp() {
   ;(await import('~/composables/useStacks')).useStacks()
   ;(await import('~/composables/usePrSelection')).usePrSelection()
   const documents = (await import('~/composables/useDocuments')).useDocuments()
+  const terminalLinks = (await import('~/composables/useTerminalLinks')).useTerminalLinks()
   const documentComments = (await import('~/composables/useDocumentComments')).useDocumentComments()
   const commentWriting = (await import('~/composables/useCommentWriting')).useCommentWriting()
   const prActions = (await import('~/composables/usePrActions')).usePrActions()
@@ -816,6 +817,7 @@ async function startApp() {
     sessionActions,
     checkoutChooser,
     documents,
+    terminalLinks,
     documentComments,
     commentWriting,
     prActions,
@@ -934,6 +936,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     sessionActions,
     checkoutChooser,
     documents,
+    terminalLinks,
     documentComments,
     commentWriting,
     prActions,
@@ -1986,7 +1989,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       })),
     shownDocument() {
       const id = documents.shownDocumentId.value
-      const shown = id ? documents.entryOf(id) : null
+      const shown = documents.findDocument(id)
       return shown ? { path: shown.path, content: documents.contentOf(shown.id) } : null
     },
     documentsYourTurn: () => documents.groups.value.changed.map(doc => doc.path),
@@ -2013,7 +2016,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     async openDocumentFromTerminal(path) {
-      await documents.open(path, 'full')
+      terminalLinks.open({ kind: 'file', path, line: null }, null)
       await settle()
     },
     async followDocumentLink(path) {

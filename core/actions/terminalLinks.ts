@@ -1,8 +1,8 @@
 import type { EditorTarget } from '../domain/editor'
-import { dirOf, nameOf } from '../views/fileTree'
+import { dirOf, joinPath, nameOf } from '../views/fileTree'
 
 /** A path in a terminal's text. `start` and `end` (exclusive) cover what's underlined, the line number included. */
-export interface PathMatch {
+interface PathMatch {
   start: number
   end: number
   /** As written, with `~/` kept, or the decoded path of a `file://` link. */
@@ -47,7 +47,7 @@ function pathIn(written: string): Pick<PathMatch, 'path' | 'line'> | null {
 }
 
 /** The decoded path of a `file://` link, or null for any other. */
-export function fileUrlPath(url: string): string | null {
+function fileUrlPath(url: string): string | null {
   if (!url.startsWith('file://')) return null
 
   try {
@@ -59,22 +59,10 @@ export function fileUrlPath(url: string): string | null {
 
 /** The absolute path, or null for a relative one when there's no folder it's relative to. */
 export function resolvePath(path: string, folder: string | null, home: string): string | null {
-  if (path.startsWith('/')) return path
-  if (path.startsWith('~/')) return normalized(`${home}${path.slice(1)}`)
-  if (folder === null) return null
+  if (path.startsWith('~/')) return joinPath(home, path.slice(2))
+  if (path.startsWith('/')) return joinPath('/', path)
 
-  return normalized(`${folder}/${path}`)
-}
-
-/** Without `.`, `..` and doubled slashes. */
-function normalized(absolute: string): string {
-  const parts: string[] = []
-  for (const part of absolute.split('/')) {
-    if (part === '' || part === '.') continue
-    if (part === '..') parts.pop()
-    else parts.push(part)
-  }
-  return `/${parts.join('/')}`
+  return folder === null ? null : joinPath(folder, path)
 }
 
 /** In the run's folder, so the editor opens that project, when the file is inside it; otherwise in the file's own folder. */

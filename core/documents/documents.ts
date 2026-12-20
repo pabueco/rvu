@@ -41,14 +41,18 @@ export function cleanTypedPath(typed: string, home: string | null): string {
   return home && path.startsWith('~/') ? `${home}${path.slice(1)}` : path
 }
 
+/** Opening adds a document to the list, or shows it only in History until it's added. */
+export type Opening = 'add' | 'temporary'
+
 export function withOpened(
   docs: DocumentEntry[],
   path: string,
   now: string,
   newId: () => string,
-  add: boolean,
+  opening: Opening,
 ): { documents: DocumentEntry[]; id: string } {
   const known = docs.find(doc => doc.path === path)
+  const add = opening === 'add'
 
   if (!known) {
     const opened: DocumentEntry = {

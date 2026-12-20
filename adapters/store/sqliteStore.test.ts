@@ -72,7 +72,7 @@ function closedSnapshot(number: number, updatedAt = '2026-01-01'): PullSnapshot 
 }
 
 const document = (id: string): DocumentEntry =>
-  withOpened([], `/docs/${id}.md`, '2026-12-14T10:00:00Z', () => id, true).documents[0]!
+  withOpened([], `/docs/${id}.md`, '2026-12-14T10:00:00Z', () => id, 'add').documents[0]!
 
 const documentComment = (documentId: string, id: string): DocumentComment =>
   newComment({

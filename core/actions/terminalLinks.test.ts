@@ -1,19 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import {
-  cellRanges,
-  editorTargetFor,
-  fileUrlPath,
-  findPaths,
-  linkForUri,
-  resolvePath,
-  rowsText,
-  type Cell,
-  type PathMatch,
-} from './terminalLinks'
+import { cellRanges, editorTargetFor, findPaths, linkForUri, resolvePath, rowsText, type Cell } from './terminalLinks'
 
 /** What each match underlines, with the path and line it found. */
 const found = (text: string) =>
-  findPaths(text).map((match: PathMatch) => ({
+  findPaths(text).map(match => ({
     text: text.slice(match.start, match.end),
     path: match.path,
     line: match.line,
@@ -62,17 +52,6 @@ describe('findPaths', () => {
   })
 })
 
-describe('fileUrlPath', () => {
-  it('reads the path of a file link', () => {
-    expect(fileUrlPath('file:///a/b%20c.md')).toBe('/a/b c.md')
-    expect(fileUrlPath('file://localhost/a')).toBe('/a')
-  })
-
-  it('has none for other links', () => {
-    expect(fileUrlPath('https://example.com/a')).toBeNull()
-  })
-})
-
 describe('resolvePath', () => {
   const home = '/Users/you'
 
@@ -109,7 +88,8 @@ describe('editorTargetFor', () => {
 describe('linkForUri', () => {
   it('opens web links in the browser and file links as paths', () => {
     expect(linkForUri('https://github.com/o/r/pull/1')).toEqual({ kind: 'web', url: 'https://github.com/o/r/pull/1' })
-    expect(linkForUri('file:///a/b.md')).toEqual({ kind: 'file', path: '/a/b.md', line: null })
+    expect(linkForUri('file:///a/b%20c.md')).toEqual({ kind: 'file', path: '/a/b c.md', line: null })
+    expect(linkForUri('file://localhost/a')).toEqual({ kind: 'file', path: '/a', line: null })
   })
 
   it('ignores other kinds of links', () => {

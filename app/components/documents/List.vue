@@ -15,14 +15,15 @@ const VIEWS: Segment<DocumentsView>[] = [
 ]
 
 const sections = computed(() => {
+  if (view.value === 'history') {
+    return documents.value.length > 0 ? [{ label: 'History', highlight: undefined, entries: documents.value }] : []
+  }
+
   const { changed, others } = groups.value
-  const all =
-    view.value === 'added'
-      ? [
-          { label: 'Changed since you sent', highlight: 'primary' as const, entries: changed },
-          { label: 'Others', highlight: undefined, entries: others },
-        ]
-      : [{ label: 'History', highlight: undefined, entries: documents.value }]
+  const all = [
+    { label: 'Changed since you sent', highlight: 'primary' as const, entries: changed },
+    { label: 'Others', highlight: undefined, entries: others },
+  ]
   return all.filter(section => section.entries.length > 0)
 })
 /** With nothing changed, there's nothing to tell the others from. History has no groups. */

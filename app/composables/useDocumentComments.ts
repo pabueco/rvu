@@ -21,7 +21,7 @@ import { deleteCommentImages } from '~/platform/tauri'
 import { useAttempt } from './useAttempt'
 import { useCommentWriting } from './useCommentWriting'
 import { useCopy } from './useCopy'
-import { changeDocument, commentsOn, useDocuments } from './useDocuments'
+import { changeDocument, commentsOn, findDocument, useDocuments } from './useDocuments'
 import { usePreferences } from './usePreferences'
 import { services } from './workspace/services'
 import { documentComments, documentRounds, documents } from './workspace/state'
@@ -39,27 +39,26 @@ const settingFailed = (message: string) => `Couldn’t save the document: ${mess
 const unsentOf = (documentId: string) => commentsOn(documentId).filter(comment => comment.status.kind === 'unsent')
 const resolvedOf = (documentId: string) => commentsOn(documentId).filter(comment => comment.status.kind === 'resolved')
 
-const entryOf = (documentId: string) => documents.value.find(doc => doc.id === documentId)
 const commentOf = (id: string) => documentComments.value.find(comment => comment.id === id)
 
 /** The text a document's comments point into, which is the one on screen while it can be read. */
-const commentedTextOf = (documentId: string): string => entryOf(documentId)?.seenText ?? ''
+const commentedTextOf = (documentId: string): string => findDocument(documentId)?.seenText ?? ''
 
 /** The ones with a card: open, and resolved when the document shows them. */
 function commentsOf(documentId: string): DocumentComment[] {
-  const showResolved = entryOf(documentId)?.showResolved ?? false
+  const showResolved = findDocument(documentId)?.showResolved ?? false
   return inDocumentOrder(commentsOn(documentId).filter(comment => showResolved || comment.status.kind !== 'resolved'))
 }
 
 /** One line on where a document's comments stand. */
 function statusOf(documentId: string): string {
-  const entry = entryOf(documentId)
+  const entry = findDocument(documentId)
   return entry ? documentStatus(entry, commentsOn(documentId)) : ''
 }
 
 /** How many of a document's comments had their words changed, for the user to look at. */
 function toCheckCount(documentId: string): number {
-  const entry = entryOf(documentId)
+  const entry = findDocument(documentId)
   return entry ? commentsToCheck(entry, commentsOn(documentId)) : 0
 }
 
@@ -87,7 +86,7 @@ async function save(comment: DocumentComment) {
  */
 async function startRound(started: DocumentRound, copied: DocumentComment[]) {
   const { documentId, round, copiedAt } = started
-  const entry = entryOf(documentId)
+  const entry = findDocument(documentId)
   if (!entry) return
 
   const copiedIds = new Set(copied.map(comment => comment.id))
@@ -124,7 +123,7 @@ export function useDocumentComments() {
   /** Saves a comment with words just picked, and the text they're in. */
   async function savePicked(comment: DocumentComment, text: string) {
     // A document being commented on is one being worked on, so a temporary one joins the list.
-    const entry = entryOf(comment.documentId)
+    const entry = findDocument(comment.documentId)
     if (entry && (entry.seenText !== text || !entry.added)) {
       await changeDocument(comment.documentId, { seenText: text, added: true })
     }
@@ -208,7 +207,7 @@ export function useDocumentComments() {
 
   /** Copies the unsent comments and starts a round with them. Without the copy there's no round. */
   async function copyForAgent(documentId: string) {
-    const entry = entryOf(documentId)
+    const entry = findDocument(documentId)
     const text = textOf(documentId)
     const comments = unsentOf(documentId)
     if (!entry || text === null || comments.length === 0) return

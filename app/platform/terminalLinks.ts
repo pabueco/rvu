@@ -74,15 +74,7 @@ export function registerTerminalLinks(term: Terminal, options: TerminalLinkOptio
 
 /** The links on a row, `lineNumber` counting from 1. A path wrapped onto other rows is found as a whole. */
 async function pathLinks(term: Terminal, options: TerminalLinkOptions, lineNumber: number): Promise<ILink[]> {
-  const buffer = term.buffer.active
-  let first = lineNumber - 1
-  while (first > 0 && buffer.getLine(first)?.isWrapped) first--
-  let last = lineNumber - 1
-  while (buffer.getLine(last + 1)?.isWrapped) last++
-
-  const rows: Cell[][] = []
-  for (let index = first; index <= last; index++) rows.push(cellsOf(buffer.getLine(index), term.cols))
-
+  const { first, rows } = wrappedRows(term, lineNumber)
   const home = await homePath()
   const folder = options.folder()
 
@@ -107,6 +99,19 @@ async function pathLinks(term: Terminal, options: TerminalLinkOptions, lineNumbe
         if (wantsOpen(event)) options.open(link)
       },
     }))
+}
+
+/** The rows of the logical line `lineNumber` is in, which the terminal wrapped, and the index of the first. */
+function wrappedRows(term: Terminal, lineNumber: number): { first: number; rows: Cell[][] } {
+  const buffer = term.buffer.active
+  let first = lineNumber - 1
+  while (first > 0 && buffer.getLine(first)?.isWrapped) first--
+  let last = lineNumber - 1
+  while (buffer.getLine(last + 1)?.isWrapped) last++
+
+  const rows: Cell[][] = []
+  for (let index = first; index <= last; index++) rows.push(cellsOf(buffer.getLine(index), term.cols))
+  return { first, rows }
 }
 
 function cellsOf(line: IBufferLine | undefined, cols: number): Cell[] {

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { FileChange } from '../domain/prFiles'
-import { dirOf, fileTree, filesOf, nameOf, seenProgress, sinceTree, treeRows, type FileTreeNode } from './fileTree'
+import {
+  dirOf,
+  fileTree,
+  filesOf,
+  joinPath,
+  nameOf,
+  seenProgress,
+  sinceTree,
+  treeRows,
+  type FileTreeNode,
+} from './fileTree'
 
 const file = (path: string): FileChange => ({
   path,
@@ -192,5 +202,17 @@ describe('seenProgress', () => {
     const files = ['a', 'b', 'c'].map(file)
     const seenOf = (f: FileChange) => (f.path === 'a' ? ('seen' as const) : ('changed' as const))
     expect(seenProgress(files, seenOf)).toEqual({ seen: 1, total: 3 })
+  })
+})
+
+describe('joinPath', () => {
+  it('joins a relative path onto the folder, resolving . and ..', () => {
+    expect(joinPath('/r/app', './x.ts')).toBe('/r/app/x.ts')
+    expect(joinPath('/r/app', '../x.ts')).toBe('/r/x.ts')
+    expect(joinPath('/r/app/', 'src//x.ts')).toBe('/r/app/src/x.ts')
+  })
+
+  it('keeps an absolute path, resolved', () => {
+    expect(joinPath('/r', '/a/./b/../c.ts')).toBe('/a/c.ts')
   })
 })

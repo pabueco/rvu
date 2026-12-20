@@ -35,6 +35,20 @@ export interface FileTreeOptions {
 export const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
+/** The absolute path `path` points at from `folder`, without `.`, `..` and doubled slashes. */
+export function joinPath(folder: string, path: string): string {
+  const joined = path.startsWith('/') ? path : `${folder}/${path}`
+  const parts: string[] = []
+
+  for (const part of joined.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') parts.pop()
+    else parts.push(part)
+  }
+
+  return `/${parts.join('/')}`
+}
+
 interface Dir {
   dirs: Map<string, Dir>
   files: FileChange[]

@@ -6,7 +6,7 @@ import type { PageCrumb } from '../PageBar.vue'
 const props = defineProps<{ documentId: string }>()
 
 const { select } = useWorkspace()
-const { entryOf, shortPathOf } = useDocuments()
+const { findDocument, shortPathOf } = useDocuments()
 const copy = useCopy()
 
 const crumbs = computed<PageCrumb[]>(() => {
@@ -17,7 +17,7 @@ const crumbs = computed<PageCrumb[]>(() => {
     onClick: () => select({ kind: 'folder', id: folder.id }),
   }
 
-  const entry = entryOf(props.documentId)
+  const entry = findDocument(props.documentId)
   if (!entry) return [back]
 
   return [back, { file: { path: shortPathOf(entry.path), copy: () => void copy(entry.path, 'path') } }]
