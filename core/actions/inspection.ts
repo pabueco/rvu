@@ -122,7 +122,7 @@ function branchOf(step: InspectionStep, known: Known, going: boolean): Branch {
   const items = report ? known.items.filter(item => isIn(item, report)) : []
 
   const { phase, problem } = stateOf(step, report, items, known.runs, going)
-  const problemRunId = problem === CHECK_FAILED ? step.checkRunId : runId
+  const problemRunId = problem === CHECK_FAILED || problem === CHECK_STOPPED ? step.checkRunId : runId
 
   return { name, runId, report, items, phase, problem, problemRunId }
 }
@@ -154,6 +154,7 @@ function stateOf(
 }
 
 const CHECK_FAILED = 'check failed'
+const CHECK_STOPPED = 'check stopped'
 
 /** A check that hasn't started yet is coming while the inspection goes. */
 function checkStateOf(checkRunId: string | null, runs: readonly ActionRun[], going: boolean): BranchState {
@@ -161,6 +162,7 @@ function checkStateOf(checkRunId: string | null, runs: readonly ActionRun[], goi
 
   const check = runs.find(({ id }) => id === checkRunId)
   const status = check?.end?.status
+  if (status === 'cancelled') return state('stopped', CHECK_STOPPED)
   if (status === 'failed' || status === 'interrupted') return state('failed', CHECK_FAILED)
 
   return state(check && isRunning(check) ? 'checking' : 'done')
@@ -175,9 +177,10 @@ export function branchStatus({ phase, items, problem }: Branch): string {
       return String(items.length)
     case 'failed':
       return problem === CHECK_FAILED ? `${items.length}, ${problem}` : (problem ?? phase)
+    case 'stopped':
+      return problem === CHECK_STOPPED ? `${items.length}, ${problem}` : phase
     case 'waiting':
     case 'working':
-    case 'stopped':
       return phase
   }
 }

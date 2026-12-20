@@ -13,10 +13,10 @@ const now = useNow(60_000)
 const going = computed(() => isGoing(props.inspection.prKey))
 const ago = computed(() => shortAgo(props.inspection.at, now.value))
 
-/** A step without a report, or one that ended failed, says how it stands. */
-const unreported = computed(() =>
+/** A step without a report, or one whose step or check ended failed or stopped, says how it stands. */
+const needAttention = computed(() =>
   props.branches
-    .filter(({ report, phase }) => !report || phase === 'failed')
+    .filter(({ report, problem }) => !report || problem)
     .map(branch => ({ name: branch.name, runId: branch.problemRunId, text: branchStatus(branch) })),
 )
 
@@ -46,8 +46,8 @@ const menu = computed<DropdownMenuItem[][]>(() => [
       </UDropdownMenu>
     </div>
 
-    <ul v-if="unreported.length" class="mt-1 space-y-0.5 ps-2 text-sm">
-      <li v-for="step in unreported" :key="step.name" class="flex items-center gap-2">
+    <ul v-if="needAttention.length" class="mt-1 space-y-0.5 ps-2 text-sm">
+      <li v-for="step in needAttention" :key="step.name" class="flex items-center gap-2">
         <span class="text-default">{{ step.name }}</span>
         <span class="flex-1 truncate text-muted">{{ step.text }}</span>
         <UButton

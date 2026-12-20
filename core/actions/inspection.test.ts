@@ -194,6 +194,23 @@ describe('branches', () => {
     ).toBe('checking')
   })
 
+  it('a report whose check was cancelled is stopped, and keeps its items', () => {
+    const cancelled = ended('check', { status: 'cancelled', at: AT })
+    const [branch] = branches(
+      inspectionWith('step', 'check'),
+      { reports: [reported], items: [itsItem], runs: [succeeded('step'), cancelled] },
+      false,
+    )
+
+    expect(branch).toMatchObject({
+      phase: 'stopped',
+      problem: 'check stopped',
+      items: [itsItem],
+      problemRunId: 'check',
+    })
+    expect(branchStatus(branch!)).toBe('1, check stopped')
+  })
+
   it('a run that responded to items counts as reporting them', () => {
     const responded = item({ runId: 'other', responses: [{ ...codexAgrees, runId: 'step' }] })
     const known = { runs: [succeeded('step')], reports: [report({ runId: 'other' })], items: [responded] }
