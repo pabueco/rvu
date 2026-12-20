@@ -2,6 +2,7 @@ import type { PromptAction } from '@core/actions/action'
 import {
   branches,
   inspectionActions,
+  inspectionNotification,
   newInspection,
   type Branch,
   type Inspection,
@@ -12,6 +13,7 @@ import { isIn } from '@core/agents/reports'
 import type { PullRequest } from '@core/domain/types'
 import { nowIso } from '~/lib/time'
 import { useActionRuns } from './useActionRuns'
+import { notify } from './useNotifications'
 import { usePrActions } from './usePrActions'
 import { usePreferences } from './usePreferences'
 import { useReports } from './useReports'
@@ -98,7 +100,7 @@ export function setInspections(seeded: readonly Inspection[], goingPrs: readonly
  */
 export function useInspections() {
   init()
-  const { actions, inspection: setting } = usePreferences()
+  const { actions, inspection: setting, notificationSettings } = usePreferences()
   const { runs, reportOf, whenEnded, cancel } = useActionRuns()
   const { reports, items } = useReports()
   const { start } = usePrActions()
@@ -195,6 +197,8 @@ export function useInspections() {
     if (inspecting.stopped) return
 
     unmarkGoing(pr.key)
+    const notification = inspectionNotification(pr, branchesOf(pr.key), notificationSettings.value.runs)
+    if (notification) notify(notification)
   }
 
   return { inspectionOf, branchesOf, isGoing, inspect, stop }

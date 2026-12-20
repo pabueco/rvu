@@ -1,5 +1,7 @@
-import { isIn, reportOfRun, type Item, type Report } from '../agents/reports'
+import { disagrees, isIn, reportOfRun, type Item, type Report } from '../agents/reports'
+import type { NotificationContent, NotificationSettings, NotificationTarget } from '../domain/notifications'
 import type { PullRequest } from '../domain/types'
+import { plural } from '../domain/words'
 import { isBackgroundPrompt, type Action, type PromptAction } from './action'
 import { isRunning, type ActionRun } from './run'
 
@@ -138,4 +140,57 @@ function checkStateOf(checkRunId: string | null, runs: readonly ActionRun[], goi
 
   const check = runs.find(({ id }) => id === checkRunId)
   return state(check && isRunning(check) ? 'checking' : 'done')
+}
+
+function branchText({ name, phase, items, problem }: Branch): string {
+  switch (phase) {
+    case 'checking':
+      return `${name} ${items.length}, checking`
+    case 'done':
+      return `${name} ${items.length}`
+    case 'failed':
+      return `${name} ${problem}`
+    case 'waiting':
+    case 'working':
+    case 'stopped':
+      return `${name} ${phase}`
+  }
+}
+
+const disagreementCount = (all: readonly Branch[]): number => all.flatMap(({ items }) => items).filter(disagrees).length
+
+/** "Behavior 9 · Problems 3 · 1 disagreement", "Behavior 9, checking · Problems working", "Problems failed". */
+export function inspectionLine(all: readonly Branch[]): string {
+  const disagreements = disagreementCount(all)
+  const parts = all.map(branchText)
+
+  return (disagreements ? [...parts, plural(disagreements, 'disagreement')] : parts).join(' · ')
+}
+
+/** The first step's report on the Agent tab, else its run. */
+function targetOf(prKey: string, first: Branch | undefined): NotificationTarget {
+  if (first?.report) return { kind: 'agent', prKey, entry: { kind: 'report', key: first.report.key } }
+
+  return first?.runId ? { kind: 'run', runId: first.runId } : { kind: 'inbox' }
+}
+
+/**
+ * What to say once the inspection's last run has ended, or null when Settings asks for quiet. Under "only when they
+ * fail or need you", a disagreement needs the user.
+ */
+export function inspectionNotification(
+  pr: Pick<PullRequest, 'key' | 'number' | 'title'>,
+  all: readonly Branch[],
+  runs: NotificationSettings['runs'],
+): NotificationContent | null {
+  if (runs === 'never') return null
+
+  const needsYou = all.some(({ phase }) => phase === 'failed') || disagreementCount(all) > 0
+  if (runs === 'failures' && !needsYou) return null
+
+  return {
+    title: `Inspection of #${pr.number}`,
+    body: `${pr.title} · ${inspectionLine(all)}`,
+    target: targetOf(pr.key, all[0]),
+  }
 }

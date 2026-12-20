@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentResponse, Item, Report } from '../agents/reports'
 import { commandAction, item, newRun, pr, promptAction, report } from '../testing/builders'
-import { branches, inspectionActions, newInspection, withInspectionDefaults, type Inspection } from './inspection'
+import {
+  branches,
+  inspectionActions,
+  inspectionLine,
+  inspectionNotification,
+  newInspection,
+  withInspectionDefaults,
+  type Branch,
+  type BranchPhase,
+  type Inspection,
+} from './inspection'
 import { startRun, type ActionRun, type RunEnd } from './run'
 
 const background = (id: string, name: string) => promptAction({ id, name, mode: 'background', takesItems: false })
@@ -9,6 +19,16 @@ const background = (id: string, name: string) => promptAction({ id, name, mode: 
 const behavior = background('behavior', 'Behavior')
 const problems = background('problems', 'Problems')
 const check = background('check', 'Check')
+
+const codexAgrees: AgentResponse = {
+  agent: { id: 'codex', name: 'Codex' },
+  kind: 'agree',
+  note: '',
+  references: [],
+  code: null,
+  runId: 'check',
+  at: '2026-12-20T10:00:00Z',
+}
 
 describe('withInspectionDefaults', () => {
   it('adds the three, deletes Review and Explain whatever they say now, and names the new ones', () => {
@@ -78,15 +98,6 @@ describe('branches', () => {
 
   const reported = report({ runId: 'step' })
   const itsItem = item({ runId: 'step' })
-  const response: AgentResponse = {
-    agent: { id: 'codex', name: 'Codex' },
-    kind: 'agree',
-    note: '',
-    references: [],
-    code: null,
-    runId: 'check',
-    at: AT,
-  }
 
   function phaseOf(
     inspection: Inspection,
@@ -155,7 +166,7 @@ describe('branches', () => {
   })
 
   it('a run that responded to items counts as reporting them', () => {
-    const responded = item({ runId: 'other', responses: [{ ...response, runId: 'step' }] })
+    const responded = item({ runId: 'other', responses: [{ ...codexAgrees, runId: 'step' }] })
     const known = { runs: [succeeded('step')], reports: [report({ runId: 'other' })], items: [responded] }
 
     expect(phaseOf(inspectionWith('step'), known, false).phase).toBe('done')
@@ -168,5 +179,96 @@ describe('branches', () => {
     expect(branches(inspectionWith('step'), known, false)).toEqual([
       { name: 'Behavior', phase: 'done', runId: 'step', report: reported, items: [itsItem], problem: null },
     ])
+  })
+})
+
+describe('inspectionLine and inspectionNotification', () => {
+  const branch = (name: string, phase: BranchPhase, extra: Partial<Branch> = {}): Branch => ({
+    name,
+    phase,
+    runId: `${name}-run`,
+    report: null,
+    items: [],
+    problem: null,
+    ...extra,
+  })
+  const itemsOf = (count: number, disagreeing = 0): Item[] =>
+    Array.from({ length: count }, (_, n) =>
+      item({
+        key: `i${n + 1}`,
+        responses: [n < disagreeing ? { ...codexAgrees, kind: 'disagree' } : codexAgrees],
+      }),
+    )
+
+  describe('inspectionLine', () => {
+    it('says each step’s phase', () => {
+      const line = inspectionLine([
+        branch('Behavior', 'checking', { items: itemsOf(9) }),
+        branch('Problems', 'working'),
+        branch('Tests', 'waiting'),
+      ])
+
+      expect(line).toBe('Behavior 9, checking · Problems working · Tests waiting')
+    })
+
+    it('counts what a step that’s done found, and says why one failed', () => {
+      const line = inspectionLine([
+        branch('Behavior', 'done', { items: itemsOf(9) }),
+        branch('Problems', 'failed', { problem: 'ended without a report' }),
+        branch('Tests', 'stopped'),
+      ])
+
+      expect(line).toBe('Behavior 9 · Problems ended without a report · Tests stopped')
+    })
+
+    it('ends with the disagreements, when there are any', () => {
+      expect(
+        inspectionLine([
+          branch('Behavior', 'done', { items: itemsOf(9, 1) }),
+          branch('Problems', 'failed', { problem: 'failed' }),
+        ]),
+      ).toBe('Behavior 9 · Problems failed · 1 disagreement')
+      expect(
+        inspectionLine([
+          branch('Behavior', 'done', { items: itemsOf(9, 1) }),
+          branch('Problems', 'done', { items: itemsOf(3, 1) }),
+        ]),
+      ).toBe('Behavior 9 · Problems 3 · 2 disagreements')
+    })
+  })
+
+  describe('inspectionNotification', () => {
+    const fixLogin = { key: 'o/r#1', number: 1, title: 'Fix login' }
+    const reported = report({ key: 'r1' })
+    const done = [branch('Behavior', 'done', { report: reported, items: itemsOf(9) }), branch('Problems', 'done')]
+
+    it('says how it went, and opens the first step’s report', () => {
+      expect(inspectionNotification(fixLogin, done, 'always')).toEqual({
+        title: 'Inspection of #1',
+        body: 'Fix login · Behavior 9 · Problems 0',
+        target: { kind: 'agent', prKey: 'o/r#1', entry: { kind: 'report', key: 'r1' } },
+      })
+    })
+
+    it('opens the first step’s run when it has no report', () => {
+      const failed = [branch('Behavior', 'failed', { problem: 'failed' })]
+
+      expect(inspectionNotification(fixLogin, failed, 'always')?.target).toEqual({ kind: 'run', runId: 'Behavior-run' })
+    })
+
+    it('under “only when they fail or need you”, only for a failed step or a disagreement', () => {
+      const failed = [branch('Behavior', 'failed', { problem: 'failed' })]
+      const disagreed = [branch('Behavior', 'done', { items: itemsOf(2, 1) })]
+
+      expect(inspectionNotification(fixLogin, done, 'failures')).toBeNull()
+      expect(inspectionNotification(fixLogin, failed, 'failures')?.body).toBe('Fix login · Behavior failed')
+      expect(inspectionNotification(fixLogin, disagreed, 'failures')?.body).toBe(
+        'Fix login · Behavior 2 · 1 disagreement',
+      )
+    })
+
+    it('says nothing when Settings asks for quiet', () => {
+      expect(inspectionNotification(fixLogin, done, 'never')).toBeNull()
+    })
   })
 })

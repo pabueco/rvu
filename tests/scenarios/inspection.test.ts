@@ -247,3 +247,28 @@ describe('stopping an inspection', () => {
     expect(again.runs().map(({ id }) => id)).toEqual(before)
   })
 })
+
+describe('the inspection’s notification', () => {
+  it('notifies once, when the last run ends, and not for each run', async () => {
+    const { app, world } = await openApp()
+    await app.inspect(1)
+    await reportAndEnd(app, 'Behavior', 1)
+    await reportAndEnd(app, 'Problems', 0)
+    expect(world.notifications).toEqual([])
+
+    await end(app, step(app, 'Check'))
+
+    expect(world.notifications).toEqual([
+      expect.objectContaining({ title: 'Inspection of #1', body: 'Fix login · Behavior 1 · Problems 0' }),
+    ])
+  })
+
+  it('says nothing once stopped', async () => {
+    const { app, world } = await openApp()
+    await app.inspect(1)
+
+    await app.stopInspection(1)
+
+    expect(world.notifications).toEqual([])
+  })
+})
