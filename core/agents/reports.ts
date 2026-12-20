@@ -156,12 +156,20 @@ function responseText({ kind, agent }: AgentResponse, nameOf: (agent: ResponseAg
   }
 }
 
-/** The user's answer, else the newest response, as the row's last part and the line under a comment or item. */
+/**
+ * As the row shows the item: the user's done or dismiss, else an agent's done, else the user's agreement, else the
+ * newest response. It's the last part of the row and the line under a comment or item.
+ */
 export function itemStatus(
   item: Item,
   nameOf: (agent: ResponseAgent) => string,
 ): { text: string; disagrees: boolean } | null {
-  if (item.answer) return { text: answerText(item.answer), disagrees: false }
+  const { answer } = item
+  if (answer && answer.kind !== 'agree') return { text: answerText(answer), disagrees: false }
+
+  const done = item.responses.findLast(({ kind }) => kind === 'done')
+  if (done) return { text: responseText(done, nameOf), disagrees: false }
+  if (answer) return { text: answerText(answer), disagrees: false }
 
   const response = newestResponse(item)
   return response && { text: responseText(response, nameOf), disagrees: response.kind === 'disagree' }

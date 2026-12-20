@@ -196,6 +196,7 @@ describe('itemDetail', () => {
 
   it('says only how it was settled, and by whom if not the user', () => {
     expect(text({ ...bug, responses: [said('done')] }, noThread)).toBe('Done by Codex')
+    expect(text({ ...bug, answer: agreed, responses: [said('done')] }, noThread)).toBe('Done by Codex')
     expect(text({ ...bug, answer: done }, noThread)).toBe('Done')
     expect(text({ ...bug, answer: dismissed }, noThread)).toBe('Dismissed')
   })

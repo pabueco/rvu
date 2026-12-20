@@ -190,6 +190,10 @@ describe('responses', () => {
 
     const answered = respond(item({ answer: agreed() }), said('disagree'))
     expect(itemStatus(answered, nameOf)).toEqual({ text: 'Agreed', disagrees: false })
+
+    const finished = respond(item({ answer: agreed() }), said('done'))
+    expect(itemStatus(finished, nameOf)).toEqual({ text: 'Done by Codex', disagrees: false })
+    expect(itemStatus({ ...finished, answer: dismissed }, nameOf)).toEqual({ text: 'Dismissed', disagrees: false })
   })
 
   it('counts a run that responded to a report’s items among its runs', () => {
