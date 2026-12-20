@@ -184,6 +184,26 @@ describe('an inspection', () => {
   })
 })
 
+describe('the inspection on the Agent tab', () => {
+  it('shows the newest inspection’s reports as a group, and the previous one’s in the list below', async () => {
+    const { app } = await openApp()
+    await app.inspect(1)
+    await reportAndEnd(app, 'Behavior', 0)
+    await reportAndEnd(app, 'Problems', 0)
+    await app.passTime(1000)
+
+    await app.inspect(1)
+    await reportAndEnd(app, 'Behavior', 0)
+    await reportAndEnd(app, 'Problems', 0)
+    await app.openPr(1)
+    await app.showTab('agent')
+
+    expect(app.agentGroup()).toEqual(['r3', 'r4'])
+    expect(app.agentList().slice(0, 2)).toEqual(['r3', 'r4'])
+    expect(app.agentList().slice(2).sort()).toEqual(['r1', 'r2'])
+  })
+})
+
 describe('stopping an inspection', () => {
   it('Stop cancels what runs, and nothing starts after it', async () => {
     const { app, world } = await openApp()

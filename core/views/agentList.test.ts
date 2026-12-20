@@ -46,7 +46,7 @@ describe('agentEntries', () => {
     const reports = [report({ key: 'r1', at: at('10:00') }), report({ key: 'r2', at: at('12:00') })]
     const questions = [answered(conversation('old', at('09:00')), at('13:00')), conversation('new', at('11:00'))]
 
-    const entries = agentEntries(reports, [], questions)
+    const entries = agentEntries(reports, [], questions, [])
 
     expect(entries.map(entry => (entry.kind === 'report' ? entry.report.key : entry.conversation.id))).toEqual([
       'old',
@@ -59,15 +59,33 @@ describe('agentEntries', () => {
   it('gives each report its items, in the order they were reported', () => {
     const items = [item({ key: 'i1' }), item({ key: 'i2', reportKey: 'r2' }), item({ key: 'i3' })]
 
-    const [entry] = agentEntries([report()], items, [])
+    const [entry] = agentEntries([report()], items, [], [])
 
     expect(entry).toMatchObject({ kind: 'report', items: [{ key: 'i1' }, { key: 'i3' }] })
+  })
+
+  it('puts the inspected reports first, in step order', () => {
+    const reports = [
+      report({ key: 'r1', at: at('10:00') }),
+      report({ key: 'r2', at: at('12:00') }),
+      report({ key: 'r3', at: at('11:00') }),
+    ]
+    const questions = [conversation('new', at('13:00'))]
+
+    const entries = agentEntries(reports, [], questions, ['r1', 'r3'])
+
+    expect(entries.map(entry => (entry.kind === 'report' ? entry.report.key : entry.conversation.id))).toEqual([
+      'r1',
+      'r3',
+      'new',
+      'r2',
+    ])
   })
 
   it("leaves out an item's chat", () => {
     const chat = conversation('i', at('10:00'), { kind: 'item', itemKey: 'i1' })
 
-    expect(agentEntries([], [], [chat])).toEqual([])
+    expect(agentEntries([], [], [chat], [])).toEqual([])
   })
 })
 
@@ -84,6 +102,7 @@ describe('visibleRows', () => {
     [report({ key: 'r1', at: at('12:00') }), report({ key: 'r2', at: at('11:00') })],
     [item({ key: 'i1' }), item({ key: 'i2', reportKey: 'r2', needsYou: false }), item({ key: 'i3', reportKey: 'r2' })],
     [conversation('c', at('10:00'))],
+    [],
   )
   const isCollapsed = (...keys: string[]) => {
     return (entry: (typeof entries)[number]) => entry.kind === 'report' && keys.includes(entry.report.key)

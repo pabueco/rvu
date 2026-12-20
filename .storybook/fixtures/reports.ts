@@ -8,6 +8,7 @@ import {
   type ReportFields,
 } from '@core/agents/reports'
 import type { CodeVersion, ItemReference, Reference } from '@core/agents/references'
+import type { Inspection } from '@core/actions/inspection'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import { agents } from './agents'
 import { prs, threads } from './prs'
@@ -316,3 +317,58 @@ export const itemDraft: Draft = {
   body: 'A failure halfway saves a cut-off file. Rows go out with 200 before the query ends.',
 }
 export const draftedItem = withDraft(items.cutOff, itemDraft, items.cutOff.answer, minutesAgo(3))
+
+// The rate-limit PR's inspection: Behavior and Problems, with Codex's check on Behavior's items.
+
+const behavior = reportBy('r20', 'Behavior', 20, {
+  title: 'What the export does now',
+  introduction: 'Rows go out as the query returns them [1], and a request over the limit answers 429.',
+  references: [lines('server/export.ts', 9, 19)],
+})
+
+const problems = reportBy('r21', 'Problems', 19, {
+  title: 'Where the export can still go wrong',
+  introduction: 'One failure mode and one gap in the tests.',
+  references: [],
+})
+
+export const inspected = {
+  reports: [behavior, problems],
+  items: [
+    itemOf(
+      behavior,
+      'i30',
+      {
+        title: 'Exports no longer wait for the whole file',
+        text: 'Rows go out as the query returns them [1].',
+        needsYou: true,
+      },
+      { responses: [codexAgrees] },
+    ),
+    itemOf(
+      behavior,
+      'i31',
+      {
+        title: 'Every failure saves a cut-off file',
+        text: 'Whatever fails, the app saves what it got [1].',
+        needsYou: true,
+      },
+      { responses: [codexDisagrees] },
+    ),
+    itemOf(problems, 'i32', {
+      title: 'No test goes over the limit',
+      text: 'The tests make a single export, so the 429 is never reached [1].',
+      needsYou: true,
+    }),
+  ],
+  /** Both steps ran, and nothing is going. */
+  record: {
+    prKey,
+    at: minutesAgo(21),
+    head: headOid,
+    steps: [
+      { actionId: 'behavior', name: 'Behavior', runId: behavior.runId, checkRunId: 'run-check' },
+      { actionId: 'problems', name: 'Problems', runId: problems.runId, checkRunId: null },
+    ],
+  } satisfies Inspection,
+}

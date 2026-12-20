@@ -404,6 +404,8 @@ export interface App {
   questions(number: number): Conversation[]
   /** The rows of the open PR's Agent tab, in the list's order: the keys of reports and items, and the ids of questions. */
   agentList(): string[]
+  /** The report keys of the group the newest inspection has at the top of the open PR's Agent tab. */
+  agentGroup(): string[]
   /** The key or id of the row selected there. Null while the tab isn't on screen. */
   agentSelection(): string | null
   /** Clicks a row of the Agent tab. */
@@ -1636,6 +1638,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     questions: number =>
       agentQuestions.conversations.value.filter(conversation => conversation.prKey === snapshotOf(number).pr.key),
     agentList: () => visibleRows(agentTab.entries.value, agentTab.isCollapsed).map(idOf),
+    agentGroup: () => agentTab.group.value?.entries.map(({ report }) => report.key) ?? [],
     agentSelection() {
       const shown = agentTab.selected.value
       if (!shown) return null

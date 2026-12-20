@@ -21,11 +21,15 @@ const isQuestion = ({ subject }: Conversation) => subject.kind !== 'item'
 const timeOf = (entry: AgentEntry): string =>
   entry.kind === 'report' ? entry.report.at : lastActivity(entry.conversation)
 
-/** Newest first: a report by when it started, a question by its last message. */
+/**
+ * The reports with the `inspected` keys first, in that order, then the rest newest first: a report by when it
+ * started, a question by its last message.
+ */
 export function agentEntries(
   reports: readonly Report[],
   items: readonly Item[],
   conversations: readonly Conversation[],
+  inspected: readonly string[],
 ): AgentEntry[] {
   const reportEntries = reports.map((report): AgentEntry => ({
     kind: 'report',
@@ -36,7 +40,15 @@ export function agentEntries(
     .filter(isQuestion)
     .map((conversation): AgentEntry => ({ kind: 'question', conversation }))
 
-  return [...reportEntries, ...questionEntries].sort((a, b) => timeOf(b).localeCompare(timeOf(a)))
+  const isInspected = (entry: AgentEntry) => entry.kind === 'report' && inspected.includes(entry.report.key)
+  const first = inspected.flatMap(key =>
+    reportEntries.filter(entry => entry.kind === 'report' && entry.report.key === key),
+  )
+  const rest = [...reportEntries, ...questionEntries]
+    .filter(entry => !isInspected(entry))
+    .sort((a, b) => timeOf(b).localeCompare(timeOf(a)))
+
+  return [...first, ...rest]
 }
 
 /** With nothing in it that awaits the user. */
