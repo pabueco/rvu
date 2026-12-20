@@ -36,6 +36,10 @@ describe('findPaths', () => {
     expect(found('at a/b.ts:42:7')).toEqual([{ text: 'a/b.ts:42:7', path: 'a/b.ts', line: 42 }])
   })
 
+  it('reads the first line of a range', () => {
+    expect(found('see a/b.ts:42-58')).toEqual([{ text: 'a/b.ts:42-58', path: 'a/b.ts', line: 42 }])
+  })
+
   it('strips wrapping and trailing punctuation', () => {
     expect(found('(app/a.ts)')).toEqual([{ text: 'app/a.ts', path: 'app/a.ts', line: null }])
     expect(found('`a.ts:12`.')).toEqual([{ text: 'a.ts:12', path: 'a.ts', line: 12 }])

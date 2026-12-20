@@ -456,8 +456,9 @@ async fn mcp_reply(
 }
 
 /// Whether an existing file, not a folder, is at the path: a terminal only links paths to files.
+/// Async, so a slow volume holds up only the hover, not the window.
 #[tauri::command]
-fn path_is_file(path: String) -> bool {
+async fn path_is_file(path: String) -> bool {
     std::path::Path::new(&path).is_file()
 }
 
@@ -845,11 +846,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("a.md");
         std::fs::write(&file, "# A").unwrap();
-        let text = |path: &std::path::Path| path.to_string_lossy().into_owned();
+        let is_file = |path: &std::path::Path| {
+            tauri::async_runtime::block_on(path_is_file(path.to_string_lossy().into_owned()))
+        };
 
-        assert!(path_is_file(text(&file)));
-        assert!(!path_is_file(text(&dir)));
-        assert!(!path_is_file(text(&dir.join("missing.md"))));
+        assert!(is_file(&file));
+        assert!(!is_file(&dir));
+        assert!(!is_file(&dir.join("missing.md")));
 
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -74,7 +74,7 @@ const groups = computed(() => documentGroups(addedDocuments.value, commentsOn, h
 const listed = computed(() =>
   view.value === 'added' ? [...groups.value.changed, ...groups.value.others] : byOpened(documents.value),
 )
-const yourTurnCount = computed(() => documents.value.filter(doc => isYourTurn(doc, commentsOn(doc.id))).length)
+const yourTurnCount = computed(() => addedDocuments.value.filter(doc => isYourTurn(doc, commentsOn(doc.id))).length)
 
 /**
  * The last opened of the view without one picked, not the list's first, which a change in the background can move.

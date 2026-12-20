@@ -13,8 +13,8 @@ export interface PathMatch {
 /** Runs of text between the characters that wrap paths in prose and in agents' output. */
 const TOKEN = /[^\s'"`()[\]{}<>,]+/g
 const TRAILING_PUNCTUATION = /[.:;!?]+$/
-/** `:42` or `:42:7`. The column is dropped, as editors are opened at a line. */
-const LINE_SUFFIX = /:(\d+)(?::\d+)?$/
+/** `:42`, `:42:7` or `:42-58`. Editors open at the first line, so a column or the range's end is dropped. */
+const LINE_SUFFIX = /:(\d+)(?:[:-]\d+)?$/
 const EXTENSION = /\.[A-Za-z0-9]{1,10}$/
 
 /**

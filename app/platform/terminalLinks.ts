@@ -23,6 +23,15 @@ const wantsOpen = (event: MouseEvent) => event.metaKey
 
 let home: Promise<string> | null = null
 
+/** Asked once. A failure is asked again on the next hover, rather than keeping every path unlinked. */
+function homePath(): Promise<string> {
+  home ??= homeFolder().catch((e: unknown) => {
+    home = null
+    throw e
+  })
+  return home
+}
+
 /** For links a program wrote behind text (OSC 8), like Claude Code's "Pull request". */
 export function osc8Handler(options: TerminalLinkOptions): ILinkHandler {
   return {
@@ -30,7 +39,16 @@ export function osc8Handler(options: TerminalLinkOptions): ILinkHandler {
     allowNonHttpProtocols: true,
     activate(event, uri) {
       const link = linkForUri(uri)
-      if (link && wantsOpen(event)) options.open(link)
+      if (!link || !wantsOpen(event)) return
+      if (link.kind === 'web') {
+        options.open(link)
+        return
+      }
+
+      // As for paths written out: a file that isn't there opens nothing.
+      pathIsFile(link.path)
+        .then(exists => exists && options.open(link))
+        .catch((e: unknown) => console.error('Couldn’t check a terminal link’s file', e))
     },
   }
 }
@@ -65,36 +83,30 @@ async function pathLinks(term: Terminal, options: TerminalLinkOptions, lineNumbe
   const rows: Cell[][] = []
   for (let index = first; index <= last; index++) rows.push(cellsOf(buffer.getLine(index), term.cols))
 
-  home ??= homeFolder()
-  const homePath = await home
+  const home = await homePath()
   const folder = options.folder()
 
-  const found = await Promise.all(
-    findPaths(rowsText(rows)).map(async match => {
-      const path = resolvePath(match.path, folder, homePath)
-      return path && (await pathIsFile(path)) ? { match, path } : null
-    }),
-  )
-
-  return found.flatMap(item => {
-    if (!item) return []
-
-    const { start, end } = cellRanges(rows, item.match)
+  // Only the paths on this row, as xterm asks again for each row a long line wraps onto.
+  const onRow = findPaths(rowsText(rows)).flatMap(match => {
+    const { start, end } = cellRanges(rows, match)
     // `first` counts from 0, the rows' `y` from 1, as the buffer's line numbers do.
     const range = { start: { x: start.x, y: start.y + first }, end: { x: end.x, y: end.y + first } }
-    if (range.start.y > lineNumber || range.end.y < lineNumber) return []
-
-    const link: TerminalLink = { kind: 'file', path: item.path, line: item.match.line }
-    return [
-      {
-        range,
-        text: item.path,
-        activate: (event: MouseEvent) => {
-          if (wantsOpen(event)) options.open(link)
-        },
-      },
-    ]
+    const path = resolvePath(match.path, folder, home)
+    const touchesRow = range.start.y <= lineNumber && range.end.y >= lineNumber
+    return path && touchesRow ? [{ range, link: { kind: 'file', path, line: match.line } satisfies TerminalLink }] : []
   })
+
+  const exists = await Promise.all(onRow.map(found => pathIsFile(found.link.path)))
+
+  return onRow
+    .filter((_, index) => exists[index])
+    .map(({ range, link }) => ({
+      range,
+      text: link.path,
+      activate: (event: MouseEvent) => {
+        if (wantsOpen(event)) options.open(link)
+      },
+    }))
 }
 
 function cellsOf(line: IBufferLine | undefined, cols: number): Cell[] {
