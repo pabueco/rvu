@@ -69,6 +69,9 @@ export const CheckerAgrees = meta.story(showing(items.checkerAgrees))
 /** Codex disagrees, with its note and the lines that show it. */
 export const CheckerDisagrees = meta.story(showing(items.checkerDisagrees))
 
+/** An item the agent marked on this one, with what Codex said about it. */
+export const WithProblemsUnder = meta.story(showing(items.cutOff))
+
 /** With the agent's note, which is only to be read. */
 export const DoneByAgent = meta.story(showing(items.doneByAgent))
 

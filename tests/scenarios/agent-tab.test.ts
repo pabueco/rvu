@@ -1,4 +1,4 @@
-import type { Item } from '@core/agents/reports'
+import type { AgentResponse, Item } from '@core/agents/reports'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { codeThread, comment, fileChange, me, pr, snapshot } from '@core/testing/builders'
 import { mount } from '@vue/test-utils'
@@ -896,10 +896,39 @@ describe('references of an item', () => {
   })
 })
 
+describe('the lines under an item', () => {
+  it('an item marked on another item is a line under it, with its newest response', async () => {
+    const disagreement: AgentResponse = {
+      agent: { id: null, name: 'Codex' },
+      kind: 'disagree',
+      note: 'It saves fine.',
+      references: [],
+      code: null,
+      runId: 'run-check',
+      at: '2025-12-31T11:00:00Z',
+    }
+    const marked = told('i5', {
+      title: 'Pasting a table row style stops the chart from saving',
+      references: [{ kind: 'item', itemKey: 'i1', showHere: true }],
+      responses: [disagreement],
+    })
+    const { app } = await openReportedApp([{ report: reportBy({ actionName: 'Problems' }), items: [itemOn(), marked] }])
+
+    expect(await app.itemLines(1, 'i1')).toEqual([
+      'Problems · Pasting a table row style stops the chart from saving · Codex disagrees',
+    ])
+  })
+})
+
 describe('the lines under a comment', () => {
   async function mountLines(threadKey: string) {
     const module = (await import('~/components/agent/ThreadLines.vue')) as { default: typeof ThreadLinesComponent }
-    const list = mount(module.default, { props: { threadKey }, shallow: true })
+    const list = mount(module.default, {
+      props: { threadKey },
+      shallow: true,
+      // The items' lines are its own component's, which stays real.
+      global: { stubs: { AgentMarkedItemLines: false } },
+    })
     const lines = () =>
       list.findAllComponents<DefineComponent<{ lead: string; text: string }>>({ name: 'AgentThreadLine' })
     return { list, lines, texts: () => lines().map(line => [line.props('lead'), line.props('text')]) }

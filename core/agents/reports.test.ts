@@ -266,8 +266,15 @@ describe('isShownUnder', () => {
   it('shows under a comment only where that reference is marked', () => {
     const marked = item({ references: [on('o/r#1:t:T1', true), on('o/r#1:t:T2'), { ...lines, showHere: true }] })
 
-    expect(isShownUnder(marked, 'o/r#1:t:T1')).toBe(true)
-    expect(isShownUnder(marked, 'o/r#1:t:T2')).toBe(false)
-    expect(isShownUnder(marked, 'o/r#1:t:T3')).toBe(false)
+    expect(isShownUnder(marked, { kind: 'comment', threadKey: 'o/r#1:t:T1' })).toBe(true)
+    expect(isShownUnder(marked, { kind: 'comment', threadKey: 'o/r#1:t:T2' })).toBe(false)
+    expect(isShownUnder(marked, { kind: 'comment', threadKey: 'o/r#1:t:T3' })).toBe(false)
+  })
+
+  it('is shown under an item it marks, as under a comment', () => {
+    const linked = item({ key: 'i5', references: [{ kind: 'item', itemKey: 'i1', showHere: true }] })
+
+    expect(isShownUnder(linked, { kind: 'item', itemKey: 'i1' })).toBe(true)
+    expect(isShownUnder(linked, { kind: 'comment', threadKey: 'i1' })).toBe(false)
   })
 })

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { lastAnswer } from '@core/agents/conversation'
-import { answerText, isShownUnder } from '@core/agents/reports'
 import { previewOf } from '@core/domain/preview'
 import { prKeyOfThread } from '@core/domain/types'
 import { AGENT_ICON } from '~/lib/badges'
@@ -9,7 +8,6 @@ import { AGENT_ICON } from '~/lib/badges'
 const props = defineProps<{ threadKey: string }>()
 
 const { conversationOfThread, openPanel } = useAgentQuestions()
-const { itemsOf, reportOf } = useReports()
 
 const prKey = computed(() => prKeyOfThread(props.threadKey))
 
@@ -19,22 +17,11 @@ const question = computed(() => {
 
   return { id: conversation.id, answer: previewOf(lastAnswer(conversation)?.text, 80) }
 })
-
-const items = computed(() =>
-  itemsOf(prKey.value)
-    .filter(item => isShownUnder(item, props.threadKey))
-    .map(({ key, reportKey, title, answer }) => ({
-      key,
-      lead: reportOf(prKey.value, reportKey)?.actionName ?? 'Agent',
-      text: answer ? `${title} · ${answerText(answer)}` : title,
-    })),
-)
-
-const openItem = (key: string) => openOnAgentTab(prKey.value, { kind: 'item', key })
 </script>
 
 <template>
-  <div v-if="question || items.length" class="space-y-2">
+  <!-- Nothing shows when there's no question and no item, and the parent's spacing with it. -->
+  <div class="space-y-2 empty:hidden">
     <AgentThreadLine
       v-if="question"
       :icon="AGENT_ICON"
@@ -44,15 +31,6 @@ const openItem = (key: string) => openOnAgentTab(prKey.value, { kind: 'item', ke
       @open="openPanel({ prKey, subject: { kind: 'thread', threadKey } })"
       @button="openOnAgentTab(prKey, { kind: 'question', id: question.id })"
     />
-    <AgentThreadLine
-      v-for="item in items"
-      :key="item.key"
-      :icon="AGENT_ICON"
-      :lead="item.lead"
-      :text="item.text"
-      button="Open in Agent"
-      @open="openItem(item.key)"
-      @button="openItem(item.key)"
-    />
+    <AgentMarkedItemLines :pr-key="prKey" :place="{ kind: 'comment', threadKey }" />
   </div>
 </template>

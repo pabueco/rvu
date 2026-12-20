@@ -35,7 +35,7 @@ import { filesOf } from '@core/views/fileTree'
 import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, effectScope, watch } from 'vue'
+import { defineComponent, effectScope, watch, type DefineComponent } from 'vue'
 import { CONTENT_TEXT_SIZE, IMAGE_MAX_WIDTH, UI_ZOOM } from '~/lib/displaySize'
 import { errorText } from '~/lib/errorText'
 import { pickChanges, startStates } from '~/lib/mixedPick'
@@ -44,6 +44,7 @@ import type { ShortcutId } from '~/lib/shortcuts'
 import type { DocumentContent } from '~/composables/useDocuments'
 import type SidePanelComponent from '~/components/agent/SidePanel.vue'
 import type ItemComponent from '~/components/agent/Item.vue'
+import type MarkedItemLinesComponent from '~/components/agent/MarkedItemLines.vue'
 import type ReportComponent from '~/components/agent/Report.vue'
 import type QuestionDetailComponent from '~/components/agent/QuestionDetail.vue'
 import { addSettingToDb, createWorld, setWorld, type World } from './world'
@@ -431,6 +432,8 @@ export interface App {
   itemDraft(number: number, key: string): string | null
   /** Whether an item says "Code changed since the report". */
   itemChanged(number: number, key: string): Promise<boolean>
+  /** The lines under the item in its detail pane, as lead and text. */
+  itemLines(number: number, itemKey: string): Promise<string[]>
   /** What a report offers for its session: "Continue in terminal", "Show session", or null. */
   reportSession(number: number, key: string): string | null
   /** Picks it. */
@@ -1649,6 +1652,18 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     commentBlocker: (number, key) => itemActions.commentBlocker(itemOf(number, key)),
     itemDraft: (number, key) => itemActions.draftOf(itemOf(number, key))?.threadKey ?? null,
+    async itemLines(number, itemKey) {
+      const module = (await import('~/components/agent/MarkedItemLines.vue')) as { default: typeof MarkedItemLinesComponent }
+      const lines = mount(module.default, {
+        props: { prKey: snapshotOf(number).pr.key, place: { kind: 'item', itemKey } },
+        shallow: true,
+      })
+      const texts = lines
+        .findAllComponents<DefineComponent<{ lead: string; text: string }>>({ name: 'AgentThreadLine' })
+        .map(line => `${line.props('lead')} · ${line.props('text')}`)
+      lines.unmount()
+      return texts
+    },
     async itemChanged(number, key) {
       // After boot, so it's the booted app's own module. The item's pane watches it, so it needs a scope.
       const { useCodeChanged } = await import('~/composables/useCodeChanged')

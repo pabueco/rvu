@@ -210,6 +210,29 @@ export const items = {
     },
     { answer: { kind: 'agree', note: '', at: minutesAgo(1) } },
   ),
+  /** Marked on the comment, and checked by Codex, who finds it wrong. */
+  disagreedOnComment: itemOf(
+    review,
+    'i13',
+    {
+      title: 'A failed export leaves no file',
+      text: 'The answer to [1]: the download fails before the first row.',
+      references: [{ kind: 'comment', threadKey: threads.rateCode.key, showHere: true }],
+    },
+    { responses: [codexDisagrees] },
+  ),
+  /** Marked on the item above, which it shows under. */
+  problemUnder: itemOf(
+    review,
+    'i12',
+    {
+      title: 'The app saves a cut-off file',
+      text: 'It saves whatever arrived before the failure [1].',
+      references: [{ kind: 'item', itemKey: 'i2', showHere: true }],
+      labels: ['Problems'],
+    },
+    { responses: [codexDisagrees] },
+  ),
   onItem: itemOf(address, 'i8', {
     title: 'The test for the limit is there',
     text: 'It makes eleven exports and expects the last one to wait, which settles [1].',

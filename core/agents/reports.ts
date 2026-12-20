@@ -175,9 +175,18 @@ export function itemStatus(
   return response && { text: responseText(response, nameOf), disagrees: response.kind === 'disagree' }
 }
 
-/** Whether the agent marked it to show under this comment. */
-export const isShownUnder = ({ references }: Item, threadKey: string): boolean =>
-  references.some(reference => reference.kind === 'comment' && reference.threadKey === threadKey && reference.showHere)
+/** What an item can be shown under: a comment of the PR, or another item. */
+export type ShownPlace = { kind: 'comment'; threadKey: string } | { kind: 'item'; itemKey: string }
+
+/** Whether the agent marked it to show under this comment or item. */
+export const isShownUnder = ({ references }: Item, place: ShownPlace): boolean =>
+  references.some(reference => {
+    if (!reference.showHere) return false
+
+    return place.kind === 'comment'
+      ? reference.kind === 'comment' && reference.threadKey === place.threadKey
+      : reference.kind === 'item' && reference.itemKey === place.itemKey
+  })
 
 /** What the user wrote with the answer. */
 export const noteOf = ({ answer }: Item): string => answer?.note ?? ''
