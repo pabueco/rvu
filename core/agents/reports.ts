@@ -121,18 +121,30 @@ export const isSettled = (item: Item): boolean => {
   return outcome === 'done' || outcome === 'dismiss'
 }
 
-const newestResponse = ({ responses }: Item): AgentResponse | null =>
-  responses.reduce<AgentResponse | null>(
-    (newest, response) => (!newest || response.at > newest.at ? response : newest),
-    null,
-  )
+type StatusSource = { by: 'user'; answer: ItemAnswer } | { by: 'agent'; response: AgentResponse }
 
-/** What the item's row shows it as: the user's done or dismiss, an agent's done, the user's agree. */
-export function itemOutcome({ answer, responses }: Item): ItemAnswer['kind'] | null {
-  if (answer?.kind === 'done' || answer?.kind === 'dismiss') return answer.kind
-  if (responses.some(({ kind }) => kind === 'done')) return 'done'
+/**
+ * Whose word the row shows: the user's done or dismiss, else an agent's done, else the user's agreement, else the
+ * newest response.
+ */
+function statusSource({ answer, responses }: Item): StatusSource | null {
+  if (answer?.kind === 'done' || answer?.kind === 'dismiss') return { by: 'user', answer }
 
-  return answer?.kind ?? null
+  const done = responses.findLast(({ kind }) => kind === 'done')
+  if (done) return { by: 'agent', response: done }
+  if (answer) return { by: 'user', answer }
+
+  // `respond` appends, so the last one is the newest.
+  const newest = responses.at(-1)
+  return newest ? { by: 'agent', response: newest } : null
+}
+
+/** What the item's row shows it as: the user's answer, or an agent's done. An agent's agree or disagree isn't one. */
+export function itemOutcome(item: Item): ItemAnswer['kind'] | null {
+  const source = statusSource(item)
+  if (source?.by === 'user') return source.answer.kind
+
+  return source?.response.kind === 'done' ? 'done' : null
 }
 
 function answerText({ kind }: ItemAnswer): string {
@@ -157,26 +169,17 @@ export function responseText({ kind, agent }: AgentResponse, nameOf: (agent: Res
   }
 }
 
-/**
- * As the row shows the item: the user's done or dismiss, else an agent's done, else the user's agreement, else the
- * newest response. It's the last part of the row and the line under a comment or item.
- */
+/** As the row shows the item. It's the last part of the row and the line under a comment or item. */
 export function itemStatus(
   item: Item,
   nameOf: (agent: ResponseAgent) => string,
 ): { text: string; disagrees: boolean } | null {
-  const outcome = itemOutcome(item)
-  if (!outcome) {
-    const response = newestResponse(item)
-    return response && { text: responseText(response, nameOf), disagrees: response.kind === 'disagree' }
-  }
+  const source = statusSource(item)
+  if (!source) return null
+  if (source.by === 'user') return { text: answerText(source.answer), disagrees: false }
 
-  const { answer } = item
-  if (answer?.kind === outcome) return { text: answerText(answer), disagrees: false }
-
-  // The outcome isn't the user's answer, so an agent's done made it.
-  const done = item.responses.findLast(({ kind }) => kind === 'done')
-  return done ? { text: responseText(done, nameOf), disagrees: false } : null
+  const { response } = source
+  return { text: responseText(response, nameOf), disagrees: response.kind === 'disagree' }
 }
 
 /** What an item can be shown under: a comment of the PR, or another item. */
