@@ -84,3 +84,56 @@ export function editorTargetFor(path: string, line: number | null, folder: strin
 
   return { folder: dirOf(path), file: nameOf(path), line }
 }
+
+/** What a ⌘-click in a terminal opens. A file's path is absolute. */
+export type TerminalLink = { kind: 'web'; url: string } | { kind: 'file'; path: string; line: number | null }
+
+/** A link a program wrote behind text (OSC 8). Other schemes could run something, so they're ignored. */
+export function linkForUri(uri: string): TerminalLink | null {
+  if (/^https?:\/\//i.test(uri)) return { kind: 'web', url: uri }
+
+  const path = fileUrlPath(uri)
+  return path ? { kind: 'file', path, line: null } : null
+}
+
+/** One cell of a terminal row. The second half of a wide character has width 0 and no text. */
+export interface Cell {
+  chars: string
+  width: number
+}
+
+/** 1-based, as the terminal counts cells and rows. */
+export interface CellPosition {
+  x: number
+  y: number
+}
+
+/** The text of rows that wrap into one another, as one line. An empty cell reads as a space. */
+export function rowsText(rows: Cell[][]): string {
+  return textCells(rows)
+    .map(cell => cell.chars)
+    .join('')
+}
+
+/**
+ * The cells a match in `rowsText` covers, `end` being its last cell. Counting cells rather than characters keeps
+ * a path after a wide character, like Claude Code's `⏺`, underlined where it is.
+ */
+export function cellRanges(
+  rows: Cell[][],
+  match: { start: number; end: number },
+): { start: CellPosition; end: CellPosition } {
+  // One for each code unit, as the match's offsets count them.
+  const offsets = textCells(rows).flatMap(cell => Array<CellPosition>(cell.chars.length).fill(cell.position))
+
+  return { start: offsets[match.start]!, end: offsets[match.end - 1]! }
+}
+
+/** The cells with text, where they are. */
+function textCells(rows: Cell[][]): { chars: string; position: CellPosition }[] {
+  return rows.flatMap((row, y) =>
+    row.flatMap((cell, x) =>
+      cell.width === 0 ? [] : [{ chars: cell.chars || ' ', position: { x: x + 1, y: y + 1 } }],
+    ),
+  )
+}

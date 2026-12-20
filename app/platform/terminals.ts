@@ -1,10 +1,9 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
-import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { errorText } from '~/lib/errorText'
-import { openExternal } from './tauri'
+import { osc8Handler, registerTerminalLinks, type TerminalLinkOptions } from './terminalLinks'
 import { runAttach, runInput, runResize } from './runs'
 
 export interface TerminalEntry {
@@ -76,10 +75,15 @@ function sendNewLineOnShiftEnter(term: Terminal) {
 
 /**
  * The run's terminal, made and attached to the run's output if it's new.
- * `interactive` decides whether typing reaches the program, and `isRunning` whether
- * there's a program left to type to or resize.
+ * `interactive` decides whether typing reaches the program, `isRunning` whether
+ * there's a program left to type to or resize, and `links` what its links open.
  */
-export function terminalFor(runId: string, interactive: boolean, isRunning: () => boolean): TerminalEntry {
+export function terminalFor(
+  runId: string,
+  interactive: boolean,
+  isRunning: () => boolean,
+  links: TerminalLinkOptions,
+): TerminalEntry {
   const existing = entries.get(runId)
   if (existing) return existing
 
@@ -95,12 +99,13 @@ export function terminalFor(runId: string, interactive: boolean, isRunning: () =
     scrollback: 10_000,
     macOptionIsMeta: false,
     theme: theme(),
+    linkHandler: osc8Handler(links),
   })
   const fit = new FitAddon()
   term.loadAddon(fit)
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = '11'
-  term.loadAddon(new WebLinksAddon((_event, uri) => void openExternal(uri)))
+  registerTerminalLinks(term, links)
   sendNewLineOnShiftEnter(term)
   term.onData(data => {
     if (interactive && isRunning()) void runInput(runId, data)

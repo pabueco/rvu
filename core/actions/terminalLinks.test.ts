@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { editorTargetFor, fileUrlPath, findPaths, resolvePath, type PathMatch } from './terminalLinks'
+import {
+  cellRanges,
+  editorTargetFor,
+  fileUrlPath,
+  findPaths,
+  linkForUri,
+  resolvePath,
+  rowsText,
+  type Cell,
+  type PathMatch,
+} from './terminalLinks'
 
 /** What each match underlines, with the path and line it found. */
 const found = (text: string) =>
@@ -89,5 +99,56 @@ describe('editorTargetFor', () => {
   it('opens a file outside the folder in its own folder', () => {
     expect(editorTargetFor('/elsewhere/a.ts', null, '/r')).toEqual({ folder: '/elsewhere', file: 'a.ts', line: null })
     expect(editorTargetFor('/r2/a.ts', null, '/r')).toEqual({ folder: '/r2', file: 'a.ts', line: null })
+  })
+})
+
+describe('linkForUri', () => {
+  it('opens web links in the browser and file links as paths', () => {
+    expect(linkForUri('https://github.com/o/r/pull/1')).toEqual({ kind: 'web', url: 'https://github.com/o/r/pull/1' })
+    expect(linkForUri('file:///a/b.md')).toEqual({ kind: 'file', path: '/a/b.md', line: null })
+  })
+
+  it('ignores other kinds of links', () => {
+    expect(linkForUri('javascript:alert(1)')).toBeNull()
+  })
+})
+
+/** A row of one-cell characters, padded with empty cells to `width`. */
+const row = (text: string, width = text.length): Cell[] => [
+  ...Array.from(text, chars => ({ chars, width: 1 })),
+  ...Array.from({ length: width - text.length }, () => ({ chars: '', width: 1 })),
+]
+
+describe('rowsText', () => {
+  it('joins wrapped rows, with a space for an empty cell', () => {
+    expect(rowsText([row('ab'), row('c', 3)])).toBe('abc  ')
+  })
+})
+
+describe('cellRanges', () => {
+  it('maps a match in one row', () => {
+    expect(cellRanges([row('see a/b.ts')], { start: 4, end: 10 })).toEqual({
+      start: { x: 5, y: 1 },
+      end: { x: 10, y: 1 },
+    })
+  })
+
+  it('maps a match that wraps onto the next row', () => {
+    const rows = [row('0123456789'), row('abcdefghij')]
+    expect(cellRanges(rows, { start: 8, end: 13 })).toEqual({ start: { x: 9, y: 1 }, end: { x: 3, y: 2 } })
+  })
+
+  it('counts a wide character as two cells', () => {
+    const rows = [[{ chars: '⏺', width: 2 }, { chars: '', width: 0 }, ...row(' a/b.ts')]]
+    const [match] = findPaths(rowsText(rows))
+
+    expect(cellRanges(rows, match!)).toEqual({ start: { x: 4, y: 1 }, end: { x: 9, y: 1 } })
+  })
+
+  it('counts an emoji written with two code units as its cells', () => {
+    const rows = [[{ chars: '🙂', width: 2 }, { chars: '', width: 0 }, ...row(' a/b.ts')]]
+    const [match] = findPaths(rowsText(rows))
+
+    expect(cellRanges(rows, match!)).toEqual({ start: { x: 4, y: 1 }, end: { x: 9, y: 1 } })
   })
 })
