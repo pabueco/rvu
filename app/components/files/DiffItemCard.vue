@@ -125,7 +125,7 @@ const menu = [
               <AgentReferences class="mt-1.5" :references="item.references" :pr-key="item.prKey" :code="item.code" />
             </template>
           </UCollapsible>
-          <AgentDoneByAgent :item="item" />
+          <AgentResponses :item="item" />
         </div>
       </div>
     </article>

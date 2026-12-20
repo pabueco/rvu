@@ -32,6 +32,11 @@ export const OneReport = meta.story({
   decorators: [withWorkspace({ reports: [reports.review], items: inReports(reports.review) })],
 })
 
+/** The checker disagrees with an item, which still needs the user. */
+export const Disagreement = meta.story({
+  decorators: [withWorkspace({ reports: [reports.review], items: [items.checkerDisagrees, items.anonymous] })],
+})
+
 const everything = withWorkspace({
   reports: Object.values(reports),
   items: Object.values(items),

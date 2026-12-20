@@ -16,9 +16,7 @@ useScrollIntoView(root, () => props.selected)
 const awaits = computed(() => awaitsYou(props.item))
 const outcome = computed(() => itemOutcome(props.item))
 const badge = computed(() => outcome.value && ITEM_ANSWER_BADGES[outcome.value])
-const detail = computed(
-  () => itemDetail(props.item, findThread, agent => shownName(agent, agents.value)).text,
-)
+const detail = computed(() => itemDetail(props.item, findThread, agent => shownName(agent, agents.value)))
 
 const rowClass = computed(() => [
   props.selected ? 'list-item-selected' : 'hover:bg-elevated/50',
@@ -45,7 +43,12 @@ const titleClass = computed(() => (awaits.value ? 'font-medium text-highlighted'
         <span v-if="item.important" class="font-semibold" role="img" aria-label="Important">!</span>
         <span class="line-clamp-2">{{ item.title }}</span>
       </span>
-      <span v-if="detail" class="mt-0.5 block truncate text-muted">{{ detail }}</span>
+      <span
+        v-if="detail.text"
+        class="mt-0.5 block truncate"
+        :class="detail.disagrees ? 'text-caution' : 'text-muted'"
+        >{{ detail.text }}</span
+      >
     </span>
   </button>
 </template>

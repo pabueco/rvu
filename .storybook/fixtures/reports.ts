@@ -1,4 +1,4 @@
-import { newItem, withDraft, type Item, type ItemFields, type Report, type ReportFields } from '@core/agents/reports'
+import { newItem, withDraft, type AgentResponse, type Item, type ItemFields, type Report, type ReportFields } from '@core/agents/reports'
 import type { CodeVersion, ItemReference, Reference } from '@core/agents/references'
 import { newCommentDraft, type Draft } from '@core/drafts/drafts'
 import { agents } from './agents'
@@ -72,6 +72,30 @@ const address = reportBy('r3', 'Address comments', 2, {
 
 export const reports = { explain, review, address }
 
+const codex = { id: null, name: 'Codex' }
+
+/** The checker read the same lines and finds the item right. */
+export const codexAgrees: AgentResponse = {
+  agent: codex,
+  kind: 'agree',
+  note: 'The route returns before the query runs, so the status is already sent.',
+  references: [],
+  code,
+  runId: 'run-check',
+  at: minutesAgo(5),
+}
+
+/** The checker read the code and finds the item wrong, with the lines that show it. */
+export const codexDisagrees: AgentResponse = {
+  agent: codex,
+  kind: 'disagree',
+  note: 'The handler awaits the first query before it writes the status, so a failure there still answers 500. Only a failure after the first row is cut off.',
+  references: [lines('server/export.ts', 10, 15)],
+  code,
+  runId: 'run-check',
+  at: minutesAgo(5),
+}
+
 export const items = {
   bucket: itemOf(explain, 'i1', {
     title: 'Each token has a bucket of its own',
@@ -140,6 +164,31 @@ export const items = {
         },
       ],
     },
+  ),
+
+  checkerAgrees: itemOf(
+    review,
+    'i10',
+    {
+      title: 'Exports no longer wait for the whole file',
+      text: 'Rows go out as the query returns them [1].',
+      references: [linesShown('server/export.ts', 16, 19)],
+      labels: ['Behavior'],
+      needsYou: true,
+    },
+    { responses: [codexAgrees] },
+  ),
+  checkerDisagrees: itemOf(
+    review,
+    'i11',
+    {
+      title: 'Every failure saves a cut-off file',
+      text: 'Whatever fails, the app saves what it got as if it were complete [1].',
+      references: [linesShown('server/export.ts', 16, 19)],
+      labels: ['Problems'],
+      needsYou: true,
+    },
+    { responses: [codexDisagrees] },
   ),
 
   onComment: itemOf(address, 'i7', {

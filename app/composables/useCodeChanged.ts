@@ -12,7 +12,7 @@ const isAtHead = (reference: Reference): reference is CodeLines & { kind: 'lines
  * ones first. False while that isn't known, and for a snapshot of the user's folder, where their own changes after it
  * are expected.
  */
-export function useCodeChanged(item: MaybeRefOrGetter<Item | null>) {
+export function useCodeChanged(item: MaybeRefOrGetter<Pick<Item, 'prKey' | 'code' | 'references'> | null>) {
   const changed = shallowRef(false)
   const { snapshots } = useWorkspace()
 
