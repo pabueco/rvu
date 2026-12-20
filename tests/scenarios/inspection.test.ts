@@ -156,7 +156,7 @@ describe('an inspection', () => {
       name: 'Behavior',
       phase: 'failed',
       report: null,
-      problem: 'ended without a report',
+      problem: 'noReport',
     })
   })
 

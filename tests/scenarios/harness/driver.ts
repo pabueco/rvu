@@ -7,7 +7,7 @@ import type { Agent, RunAgent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import type { CodeVersion } from '@core/agents/references'
 import type { Item, ItemAnswer, Report } from '@core/agents/reports'
-import type { BranchPhase } from '@core/actions/inspection'
+import type { Branch, BranchPhase } from '@core/actions/inspection'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
@@ -745,7 +745,7 @@ interface InspectedStep {
   phase: BranchPhase
   /** Its report's key. */
   report: string | null
-  problem: string | null
+  problem: Branch['problem']
 }
 
 /** The setter and the value a setting has, as the preferences hold them. */

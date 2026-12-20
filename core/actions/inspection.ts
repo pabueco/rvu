@@ -78,6 +78,11 @@ export const endedEarly = (all: readonly Branch[]): boolean =>
 
 export type BranchPhase = 'waiting' | 'working' | 'checking' | 'done' | 'failed' | 'stopped'
 
+type BranchProblem = 'failed' | 'noReport' | 'checkFailed' | 'checkStopped'
+
+const isCheckProblem = (problem: BranchProblem | null): problem is 'checkFailed' | 'checkStopped' =>
+  problem === 'checkFailed' || problem === 'checkStopped'
+
 /** One step and its check, as they stand. */
 export interface Branch {
   name: string
@@ -85,8 +90,8 @@ export interface Branch {
   runId: string | null
   report: Report | null
   items: Item[]
-  /** "failed" or "ended without a report", for a branch that ended early. */
-  problem: string | null
+  /** What went wrong, for a branch that ended early. */
+  problem: BranchProblem | null
   /** The run to look at for the problem: the check's when that failed, else the step's. */
   problemRunId: string | null
 }
@@ -122,14 +127,28 @@ function branchOf(step: InspectionStep, known: Known, going: boolean): Branch {
   const items = report ? known.items.filter(item => isIn(item, report)) : []
 
   const { phase, problem } = stateOf(step, report, items, known.runs, going)
-  const problemRunId = problem === CHECK_FAILED || problem === CHECK_STOPPED ? step.checkRunId : runId
+  const problemRunId = isCheckProblem(problem) ? step.checkRunId : runId
 
   return { name, runId, report, items, phase, problem, problemRunId }
 }
 
 type BranchState = Pick<Branch, 'phase' | 'problem'>
 
-const state = (phase: BranchPhase, problem: string | null = null): BranchState => ({ phase, problem })
+const state = (phase: BranchPhase, problem: BranchProblem | null = null): BranchState => ({ phase, problem })
+
+type RunEnd = 'working' | 'stopped' | 'failed' | 'ended'
+
+/** Whether a run still works, or how it ended. A run that isn't known counts as ended. */
+function runEnd(runId: string, runs: readonly ActionRun[]): RunEnd {
+  const run = runs.find(({ id }) => id === runId)
+  if (run && isRunning(run)) return 'working'
+
+  const status = run?.end?.status
+  if (status === 'cancelled') return 'stopped'
+  if (status === 'failed' || status === 'interrupted') return 'failed'
+
+  return 'ended'
+}
 
 /** How far the step's run got, and once it reported items, its check. */
 function stateOf(
@@ -141,46 +160,50 @@ function stateOf(
 ): BranchState {
   if (runId === null) return state(going ? 'waiting' : 'stopped')
 
-  const run = runs.find(({ id }) => id === runId)
-  if (run && isRunning(run)) return state('working')
-
-  const status = run?.end?.status
-  if (status === 'cancelled') return state('stopped')
-  if (status === 'failed' || status === 'interrupted') return state('failed', 'failed')
-  if (!report) return state('failed', 'ended without a report')
+  const end = runEnd(runId, runs)
+  if (end === 'working') return state('working')
+  if (end === 'stopped') return state('stopped')
+  if (end === 'failed') return state('failed', 'failed')
+  if (!report) return state('failed', 'noReport')
   if (!items.length) return state('done')
 
   return checkStateOf(checkRunId, runs, going)
 }
 
-const CHECK_FAILED = 'check failed'
-const CHECK_STOPPED = 'check stopped'
-
 /** A check that hasn't started yet is coming while the inspection goes. */
 function checkStateOf(checkRunId: string | null, runs: readonly ActionRun[], going: boolean): BranchState {
   if (checkRunId === null) return state(going ? 'checking' : 'done')
 
-  const check = runs.find(({ id }) => id === checkRunId)
-  const status = check?.end?.status
-  if (status === 'cancelled') return state('stopped', CHECK_STOPPED)
-  if (status === 'failed' || status === 'interrupted') return state('failed', CHECK_FAILED)
+  switch (runEnd(checkRunId, runs)) {
+    case 'working':
+      return state('checking')
+    case 'stopped':
+      return state('stopped', 'checkStopped')
+    case 'failed':
+      return state('failed', 'checkFailed')
+    case 'ended':
+      return state('done')
+  }
+}
 
-  return state(check && isRunning(check) ? 'checking' : 'done')
+const PROBLEM_TEXT: Record<BranchProblem, string> = {
+  failed: 'failed',
+  noReport: 'ended without a report',
+  checkFailed: 'check failed',
+  checkStopped: 'check stopped',
 }
 
 /** How a step stands, after its name: "9", "9, checking", "working", or what went wrong. */
 export function branchStatus({ phase, items, problem }: Branch): string {
+  if (isCheckProblem(problem)) return `${items.length}, ${PROBLEM_TEXT[problem]}`
+  if (problem) return PROBLEM_TEXT[problem]
+
   switch (phase) {
     case 'checking':
       return `${items.length}, checking`
     case 'done':
       return String(items.length)
-    case 'failed':
-      return problem === CHECK_FAILED ? `${items.length}, ${problem}` : (problem ?? phase)
-    case 'stopped':
-      return problem === CHECK_STOPPED ? `${items.length}, ${problem}` : phase
-    case 'waiting':
-    case 'working':
+    default:
       return phase
   }
 }

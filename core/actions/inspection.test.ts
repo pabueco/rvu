@@ -146,7 +146,7 @@ describe('branches', () => {
   it('a step whose run succeeded without a report failed, and its check never waits', () => {
     expect(phaseOf(inspectionWith('step'), { runs: [succeeded('step')] }, true)).toEqual({
       phase: 'failed',
-      problem: 'ended without a report',
+      problem: 'noReport',
     })
   })
 
@@ -183,7 +183,7 @@ describe('branches', () => {
 
       expect(branch).toMatchObject({
         phase: 'failed',
-        problem: 'check failed',
+        problem: 'checkFailed',
         items: [itsItem],
         problemRunId: 'check',
       })
@@ -204,7 +204,7 @@ describe('branches', () => {
 
     expect(branch).toMatchObject({
       phase: 'stopped',
-      problem: 'check stopped',
+      problem: 'checkStopped',
       items: [itsItem],
       problemRunId: 'check',
     })
@@ -269,7 +269,7 @@ describe('inspectionLine and inspectionNotification', () => {
     it('counts what a step that’s done found, and says why one failed', () => {
       const line = inspectionLine([
         branch('Behavior', 'done', { items: itemsOf(9) }),
-        branch('Problems', 'failed', { problem: 'ended without a report' }),
+        branch('Problems', 'failed', { problem: 'noReport' }),
         branch('Tests', 'stopped'),
       ])
 
