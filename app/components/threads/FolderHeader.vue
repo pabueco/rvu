@@ -57,7 +57,8 @@ const viewMenu = computed(() => {
       keyed
       @update:model-value="setFolderFilter(filterable!, $event)"
     />
-    <span v-else />
+    <!-- A folder's own switch, where the others have their role filter. -->
+    <slot v-else name="center"><span /></slot>
     <div class="justify-self-end flex items-center gap-1">
       <slot name="actions" />
       <UDropdownMenu v-if="folder.viewOptions" :items="viewMenu" :content="{ align: 'end' }">

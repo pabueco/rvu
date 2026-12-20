@@ -7,9 +7,11 @@ import {
   planComments,
   revisedComments,
   revisedPlanSeed,
+  temporaryDocument,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
+import { useDocuments } from '~/composables/useDocuments'
 import DocumentsList from './List.vue'
 
 const meta = preview.meta({
@@ -20,7 +22,20 @@ const meta = preview.meta({
 
 export const Empty = meta.story({})
 
-export const ThreeDocuments = meta.story({ decorators: [withWorkspace({ documents })] })
+/** The one opened from a terminal is only in History. */
+export const ThreeDocuments = meta.story({
+  decorators: [withWorkspace({ documents: [...documents, temporaryDocument] })],
+})
+
+/** Every file opened, the temporary one too, last opened first. */
+export const History = meta.story({
+  decorators: [
+    withWorkspace({
+      documents: [...documents, temporaryDocument],
+      setup: () => (useDocuments().view.value = 'history'),
+    }),
+  ],
+})
 
 /** One with unsent comments, one sent for a round, and one without any. */
 export const WithComments = meta.story({

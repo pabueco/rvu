@@ -48,6 +48,7 @@ export const openExternal: typeof real.openExternal = async url => console.info(
 export const chooseFolder: typeof real.chooseFolder = async () => null
 export const revealInFinder: typeof real.revealInFinder = async path => console.info('reveal', path)
 export const homeFolder: typeof real.homeFolder = async () => '/Users/you'
+export const pathIsFile: typeof real.pathIsFile = async () => false
 export const DOCUMENT_NOT_FOUND: typeof real.DOCUMENT_NOT_FOUND = 'not_found'
 /** Document texts by path. Filled from a story's seed. Not in the real module. */
 export const storyDocuments = new Map<string, string>()

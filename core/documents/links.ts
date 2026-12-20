@@ -1,4 +1,4 @@
-import { dirOf } from '../views/fileTree'
+import { dirOf, joinPath } from '../views/fileTree'
 import { isMarkdownPath } from './documents'
 
 /**
@@ -19,18 +19,6 @@ const REMOTE_SOURCE = /^[a-z][a-z0-9+.-]*:|^\/\//i
 // Only web links: anyone can write a `vscode:` link into a file on disk.
 const WEB_LINK = /^https?:/i
 
-/** Joins a relative path onto a folder, resolving `.` and `..` segments. */
-function resolvePath(folder: string, relative: string): string {
-  const segments = relative.startsWith('/') ? [] : folder.split('/')
-
-  for (const part of relative.split('/')) {
-    if (part === '..') segments.pop()
-    else if (part !== '.') segments.push(part)
-  }
-
-  return segments.join('/').replace(/^\/*/, '/')
-}
-
 /** A malformed escape (`%zz`) is kept as written instead of failing the whole document. */
 function decode(text: string): string {
   try {
@@ -44,7 +32,7 @@ function decode(text: string): string {
 export function localPath(source: string, documentPath: string): string | null {
   if (REMOTE_SOURCE.test(source)) return null
 
-  return resolvePath(dirOf(documentPath), decode(source.replace(/[?#].*$/, '')))
+  return joinPath(dirOf(documentPath), decode(source.replace(/[?#].*$/, '')))
 }
 
 /**

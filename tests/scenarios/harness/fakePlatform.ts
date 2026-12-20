@@ -65,6 +65,8 @@ export const tauri = {
   },
   chooseFolder: async () => currentWorld().chosenFolder,
   homeFolder: async () => '/Users/you',
+  // Only a run's terminal asks, which scenarios don't show.
+  pathIsFile: async () => false,
   DOCUMENT_NOT_FOUND: 'not_found',
   documentRead: async (path: string) => {
     const { files, editedAt } = currentWorld().documents

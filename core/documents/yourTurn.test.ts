@@ -16,6 +16,7 @@ function entry(id: string, rest: Partial<DocumentEntry> = {}): DocumentEntry {
     lastRound: null,
     showResolved: false,
     unread: false,
+    added: true,
     ...rest,
   }
 }

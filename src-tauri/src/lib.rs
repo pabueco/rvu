@@ -455,6 +455,13 @@ async fn mcp_reply(
     Ok(())
 }
 
+/// Whether an existing file, not a folder, is at the path: a terminal only links paths to files.
+/// Async, so a slow volume holds up only the hover, not the window.
+#[tauri::command]
+async fn path_is_file(path: String) -> bool {
+    std::path::Path::new(&path).is_file()
+}
+
 /// After the person confirmed quitting with runs going. Waits for them to stop, then exits.
 #[tauri::command]
 async fn app_quit(app: AppHandle) -> Result<(), String> {
@@ -677,6 +684,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents::document_comment_images_delete,
         documents::document_comment_images_delete_all,
         documents::documents_take_opened,
+        path_is_file,
         app_quit,
         app_restart,
         tray::menu_bar_configure,
@@ -741,6 +749,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents::document_comment_images_delete,
         documents::document_comment_images_delete_all,
         documents::documents_take_opened,
+        path_is_file,
         app_quit,
         app_restart,
         tray::menu_bar_configure
@@ -825,4 +834,26 @@ pub fn run() {
                 _ => {}
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_is_file_tells_files_from_folders() {
+        let dir = std::env::temp_dir().join(format!("rvu-path-is-file-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.md");
+        std::fs::write(&file, "# A").unwrap();
+        let is_file = |path: &std::path::Path| {
+            tauri::async_runtime::block_on(path_is_file(path.to_string_lossy().into_owned()))
+        };
+
+        assert!(is_file(&file));
+        assert!(!is_file(&dir));
+        assert!(!is_file(&dir.join("missing.md")));
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

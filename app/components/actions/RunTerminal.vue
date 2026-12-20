@@ -8,6 +8,7 @@ const props = defineProps<{ run: ActionRun }>()
 
 const { runs } = useActionRuns()
 const { focusRequest } = useRunPanel()
+const terminalLinks = useTerminalLinks()
 const { contentTextSize, codeDisplay } = usePreferences()
 const fontFamily = computed(() => codeDisplay.value.font.trim())
 
@@ -39,11 +40,18 @@ function loadWebgl(target: TerminalEntry) {
 onMounted(() => {
   if (!host.value) return
   const runId = props.run.id
+  const current = () => runs.value.find(run => run.id === runId)
+  const folder = () => current()?.folder ?? null
   setTerminalFont(contentTextSize.value, fontFamily.value)
-  entry = terminalFor(runId, props.run.mode === 'terminal', () => {
-    const current = runs.value.find(run => run.id === runId)
-    return Boolean(current && isRunning(current))
-  })
+  entry = terminalFor(
+    runId,
+    props.run.mode === 'terminal',
+    () => {
+      const run = current()
+      return Boolean(run && isRunning(run))
+    },
+    { folder, open: link => terminalLinks.open(link, folder()) },
+  )
   if (entry.term.element) host.value.appendChild(entry.term.element)
   else entry.term.open(host.value)
   loadWebgl(entry)

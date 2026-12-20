@@ -1,6 +1,13 @@
 import { userEvent, within } from 'storybook/test'
 import preview from '../../../.storybook/preview'
-import { documents, documentTexts, planComments, revisedComments, revisedPlanSeed } from '../../../.storybook/fixtures'
+import {
+  documents,
+  documentTexts,
+  planComments,
+  revisedComments,
+  revisedPlanSeed,
+  temporaryDocument,
+} from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
 import { withWorkspace } from '../../../.storybook/workspace'
 import { useDocuments } from '~/composables/useDocuments'
@@ -27,6 +34,20 @@ export const WithCodeAndTable = meta.story({
 export const FileMissing = meta.story({
   args: { documentId: 'doc-readme' },
   decorators: [withWorkspace({ setup: () => useDocuments().show('doc-readme') })],
+})
+
+/** Opened from a terminal: its menu offers to add it, and removing takes it from History. */
+export const Temporary = meta.story({
+  args: { documentId: temporaryDocument.id },
+  decorators: [
+    withWorkspace({
+      documents: [...documents, temporaryDocument],
+      setup: () => useDocuments().show(temporaryDocument.id),
+    }),
+  ],
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByLabelText('More'))
+  },
 })
 
 export const ContentsOpen = meta.story({

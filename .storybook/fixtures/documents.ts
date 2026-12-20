@@ -43,6 +43,7 @@ export const documents: DocumentEntry[] = [
     addedAt: daysAgo(1),
     openedAt: minutesAgo(3),
     ...NO_COMMENTS,
+    added: true,
     // Where the comments on it are.
     seenText: rateLimitPlan,
   },
@@ -53,6 +54,7 @@ export const documents: DocumentEntry[] = [
     addedAt: daysAgo(6),
     openedAt: daysAgo(2),
     ...NO_COMMENTS,
+    added: true,
   },
   {
     id: 'doc-readme',
@@ -61,6 +63,7 @@ export const documents: DocumentEntry[] = [
     addedAt: daysAgo(20),
     openedAt: daysAgo(7),
     ...NO_COMMENTS,
+    added: true,
   },
 ]
 
@@ -92,10 +95,30 @@ export async function connect(repo: string) {
 - [ ] Check the scopes with security
 `
 
+/** Opened from a run's terminal a moment ago, so it's only in History. */
+export const temporaryDocument: DocumentEntry = {
+  id: 'doc-changelog',
+  path: '/Users/you/dev/acme/api/CHANGELOG.md',
+  title: 'Changelog',
+  addedAt: minutesAgo(1),
+  openedAt: minutesAgo(1),
+  ...NO_COMMENTS,
+  added: false,
+}
+
+const changelog = `# Changelog
+
+## 2.4.0
+
+- Exports are rate-limited to 10 a minute for each token.
+- \`Retry-After\` comes with every \`429\`.
+`
+
 /** The fixture documents' texts, by path. The README's file is gone. */
 export const documentTexts: Record<string, string> = {
   '/Users/you/dev/acme/api/docs/plans/export-rate-limit.md': rateLimitPlan,
   '/Users/you/notes/plans/onboarding.md': onboardingPlan,
+  [temporaryDocument.path]: changelog,
 }
 
 /** The place from the start of `first` to the end of `last` in the rate-limit plan. */
@@ -231,6 +254,7 @@ export const longDocument: DocumentEntry = {
   addedAt: daysAgo(3),
   openedAt: minutesAgo(40),
   ...NO_COMMENTS,
+  added: true,
 }
 
 const syncDesign = `# Background sync
