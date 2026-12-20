@@ -5,7 +5,7 @@ import type { Agent } from '@core/agents/agent'
 import { REPORTING_TOOLS } from '@core/agents/reportTools'
 import { FOCUSED_INTERVAL_MS } from '@core/sync/schedule'
 import { describe, expect, it, vi } from 'vitest'
-import { anna, commandAction, finishedRun, pr, promptAction, snapshot } from '@core/testing/builders'
+import { anna, commandAction, finishedRun, item, pr, promptAction, report, snapshot } from '@core/testing/builders'
 import { address, CHECKOUT, claude, count, openCommentedApp } from './harness/commentedPr'
 import { boot, MAX_RUNS, type App } from './harness/driver'
 import { addRepoToDb, addRunsToDb, createWorld } from './harness/world'
@@ -847,5 +847,69 @@ describe('after a restart', () => {
     expect(app.runs()).toHaveLength(MAX_RUNS)
     // Gone from the store too, not only from the list.
     expect((await app.restart()).runs()).toHaveLength(MAX_RUNS)
+  })
+})
+
+describe('an inspection’s runs', () => {
+  const RVUS_COPY = '/data/worktrees/o/r/1'
+  const check = promptAction({ id: 'check', name: 'Check', takesItems: false, mode: 'background' })
+  const reported = [{ report: report(), items: [item({ key: 'i1' }), item({ key: 'i2' })] }]
+
+  async function openChecking() {
+    const opened = await openCommentedApp({}, { reported })
+    opened.world.git.setHistory(CHECKOUT, { repo: 'o/r', parents: { base: [], h1: ['base'] }, diffs: {} })
+    await opened.app.defineActions([check])
+    return opened
+  }
+
+  it('start side by side, also of one action, and read where they were told', async () => {
+    const { app, world } = await openChecking()
+    const inspection = { kind: 'check' } as const
+
+    await app.runAction('check', 1, { inspection, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
+    await app.passTime(1000)
+    await app.runAction('check', 1, { inspection, readsIn: null, items: [{ kind: 'item', key: 'i2' }] })
+
+    expect(app.runs().map(({ name, items, folder }) => ({ name, items, folder }))).toEqual([
+      { name: 'Check', items: [{ kind: 'item', key: 'i2' }], folder: RVUS_COPY },
+      { name: 'Check', items: [{ kind: 'item', key: 'i1' }], folder: RVUS_COPY },
+    ])
+    expect(world.runs.startedPiped).toHaveLength(2)
+    expect(world.runs.startedPiped[0]!.stdin).toContain('Respond to each item below with respond_to_item, once each.')
+    expect(app.choiceQuestion()).toBeNull()
+  })
+
+  it('are quiet: no toast, and nothing when they end', async () => {
+    const { app, world } = await openChecking()
+    await app.runAction('check', 1, { inspection: { kind: 'check' }, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
+
+    world.runs.end(app.runs()[0]!.id, 0)
+    await app.settle()
+
+    expect(app.toastTitles()).toEqual([])
+    expect(world.notifications).toEqual([])
+  })
+
+  it('give the check its items even when its action takes none', async () => {
+    const { app, world } = await openChecking()
+
+    await app.runAction('check', 1, { inspection: { kind: 'check' }, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
+
+    expect(world.runs.startedPiped[0]!.stdin).toContain('i1: Drops rows')
+  })
+
+  it('tell when one has ended, at once for one that already has', async () => {
+    const { app, world } = await openChecking()
+    await app.runAction('check', 1, { inspection: { kind: 'check' }, readsIn: null, items: [{ kind: 'item', key: 'i1' }] })
+    const runId = app.runs()[0]!.id
+
+    const ended = app.whenRunEnded(runId)
+    await app.settle()
+    expect(await Promise.race([ended, Promise.resolve('going')])).toBe('going')
+
+    world.runs.end(runId, 0)
+    await app.settle()
+    expect(await ended).toBe('succeeded')
+    expect(await app.whenRunEnded(runId)).toBe('succeeded')
   })
 })

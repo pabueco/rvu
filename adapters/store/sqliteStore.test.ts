@@ -641,6 +641,7 @@ describe('SqliteStore', () => {
         note: '',
         items: [],
         code: null,
+        ofInspection: false,
         startedAt: '2026-11-09T10:00:00Z',
         end: null,
         readAt: null,

@@ -14,7 +14,7 @@ import { builtInCheckouts, type Checkout } from '@core/actions/checkouts'
 import { usesVariable } from '@core/actions/env'
 import { withInspectionDefaults } from '@core/actions/inspection'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
-import type { ActionRun, NewRun, StartOptions } from '@core/actions/run'
+import type { ActionRun, InspectionPart, NewRun, StartOptions } from '@core/actions/run'
 import { isGoing, runStatus, type RunStatus } from '@core/actions/runState'
 import { threadForAgent } from '@core/domain/threadForAgent'
 import type { PullRequest } from '@core/domain/types'
@@ -79,7 +79,7 @@ const actionOfRun = (run: ActionRun): CommandAction => ({
 /** How the action's text reaches what it starts: on stdin for a prompt in the background, else in its variables. */
 function inputFor(
   action: Action,
-  given: { pr: PullRequest; note: string; items: readonly PickedText[] },
+  given: { pr: PullRequest; note: string; items: readonly PickedText[]; inspection?: InspectionPart },
   at: AgentFolder | null,
 ): Pick<RunStart, 'env' | 'prompt'> {
   if (action.does === 'command') {
@@ -100,6 +100,7 @@ function newRun(
   pr: PullRequest,
   { note, items }: Given,
   folder: string | null,
+  ofInspection: boolean,
 ): NewRun {
   return {
     actionId: action.id,
@@ -113,6 +114,7 @@ function newRun(
     note,
     items,
     code: null,
+    ofInspection,
   }
 }
 
@@ -176,7 +178,7 @@ export function usePrActions() {
     pickableItems(threadsOfPr(pr.key), reportsOf(pr.key), itemsOf(pr.key))
 
   /** Only what the action takes, so its run doesn't say it got more. */
-  function givenTo(action: Action, pr: PullRequest, { note = '', items }: StartOptions): Given {
+  function givenTo(action: Action, pr: PullRequest, { note = '', items, inspection }: StartOptions): Given {
     const ticked = () =>
       itemsOn(pr)
         .filter(item => item.ticked)
@@ -184,7 +186,8 @@ export function usePrActions() {
 
     return {
       note: takesNote(action) ? note.trim() : '',
-      items: takesItems(action) ? (items ?? ticked()) : [],
+      // The check is about its items, whatever its action says.
+      items: takesItems(action) || inspection?.kind === 'check' ? (items ?? ticked()) : [],
     }
   }
 
@@ -207,9 +210,17 @@ export function usePrActions() {
 
   /**
    * The run to show instead of starting another: one that's still starting, whatever the new one comes with, or one
-   * that's going, unless the user wrote a note or asked for another.
+   * that's going, unless the user wrote a note or asked for another. An inspection's runs are always new, each with
+   * its own items.
    */
-  function runInstead(action: Action, pr: PullRequest, { note }: Given, { fresh }: StartOptions): ActionRun | null {
+  function runInstead(
+    action: Action,
+    pr: PullRequest,
+    { note }: Given,
+    { fresh, inspection }: StartOptions,
+  ): ActionRun | null {
+    if (inspection) return null
+
     const going = goingRuns(action, pr)
     const isStarting = going.find(run => starting.value.has(run.id))
     if (isStarting) return isStarting
@@ -284,8 +295,13 @@ export function usePrActions() {
   }
 
   /** Null when the user decided against it, or the PR couldn't be checked out. */
-  async function placeFor(action: Action, pr: PullRequest, { folder: given }: StartOptions): Promise<Place | null> {
+  async function placeFor(
+    action: Action,
+    pr: PullRequest,
+    { folder: given, readsIn }: StartOptions,
+  ): Promise<Place | null> {
     if (given) return { kind: 'works', folder: given }
+    if (readsIn !== undefined) return { kind: 'reads', folder: readsIn }
 
     const reads = isBackgroundPrompt(action)
     const place = await choosePlace(pr, `Where should ${action.name} run?`, { copyWillDo: reads })
@@ -319,7 +335,7 @@ export function usePrActions() {
     const meanwhile = runInstead(action, pr, given, options)
     if (meanwhile) return showGoing(meanwhile)
 
-    const run = newRun(action, program, pr, given, place.folder)
+    const run = newRun(action, program, pr, given, place.folder, options.inspection !== undefined)
     const sessionId = crypto.randomUUID()
     const knowsSession = usesVariable(program.command, 'RVU_SESSION_ID')
     return launch(run, pr, async begin => {
@@ -331,7 +347,7 @@ export function usePrActions() {
           items: items.map(item => item.ref),
           agent: run.agent && { ...run.agent, sessionId: knowsSession ? sessionId : null },
           sessionId,
-          ...inputFor(action, { pr, note: given.note, items }, at),
+          ...inputFor(action, { pr, note: given.note, items, inspection: options.inspection }, at),
         })
 
       if (place.kind === 'works') await startIn(place.folder, null)

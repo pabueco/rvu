@@ -562,6 +562,10 @@ export interface App {
   checkForUpdatesFromMenu(): Promise<void>
   /** Clicks the button with this label on a toast. */
   chooseOnToast(label: string): Promise<void>
+  /** How the run stood when `whenEnded` resolved: running while it hasn't. */
+  whenRunEnded(runId: string): Promise<RunStatus>
+  /** The titles of the toasts on screen. */
+  toastTitles(): string[]
   /** The dialog that asks before stopping the runs that are going, or null when none is up. */
   stopRunsQuestion(): { running: number; reason: 'quit' | 'update' } | null
   /** Answers that dialog: its confirm button, or Cancel. Mirrors the dialog's update path only, where confirming doesn't wait for the install. */
@@ -1928,6 +1932,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       action.onClick()
       await settle()
     },
+    whenRunEnded: async runId => {
+      const ended = await actionRuns.whenEnded(runId)
+      return runStatus(ended, actionRuns.states.value.get(runId))
+    },
+    toastTitles: () => world.toasts.map(toast => toast.title),
     stopRunsQuestion() {
       const request = dialogs.stopRunsRequest.value
       return request && { running: request.running, reason: request.reason }

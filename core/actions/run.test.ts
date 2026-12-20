@@ -46,6 +46,7 @@ describe('startRun', () => {
       readAt: null,
       dismissed: false,
       code: null,
+      ofInspection: false,
     })
   })
 })
@@ -183,6 +184,11 @@ describe('runsToPrune', () => {
 })
 
 describe('runNotification', () => {
+  it('says nothing when an inspection’s run ends', () => {
+    const ended = endRun({ ...backgroundPrompt(), ofInspection: true }, { status: 'succeeded', at: T1 }, false)
+    expect(runNotification(ended, null, 1, 'always')).toBeNull()
+  })
+
   it('says it worked', () => {
     expect(runNotification(endRun(running(), { status: 'succeeded', at: T1 }, false), null, 1234, 'always')).toEqual({
       title: '✓ Run tests',

@@ -343,6 +343,8 @@ export function useActionRuns() {
    * stays out of the way.
    */
   function reveal(run: ActionRun) {
+    if (run.ofInspection) return
+
     if (run.mode === 'terminal') {
       showGoing(run)
       return
@@ -355,7 +357,7 @@ export function useActionRuns() {
 
   /** A background run works out of sight while its panel is closed. */
   function sayStarted(run: ActionRun) {
-    if (run.mode === 'terminal' || panelOpenFor(run.prKey) || inActionsFolder.value) return
+    if (run.ofInspection || run.mode === 'terminal' || panelOpenFor(run.prKey) || inActionsFolder.value) return
 
     // The user may have gone elsewhere by the time they click.
     const show = () => (canShowHere(run) ? showRun(run) : void openRun(run.id))
@@ -436,6 +438,30 @@ export function useActionRuns() {
     return run
   }
 
+  /**
+   * Resolves with the run once it isn't running: at once for one that has ended, and with the last record seen for one
+   * that went. Rejects for an id it never knew.
+   */
+  function whenEnded(runId: string): Promise<ActionRun> {
+    const first = findRun(runId)
+    if (!first) return Promise.reject(new Error(`No run ${runId}`))
+
+    return new Promise(resolve => {
+      let last = first
+      const settleIfEnded = () => {
+        const run = findRun(runId)
+        if (run) last = run
+        if (run && isRunning(run)) return false
+
+        resolve(last)
+        return true
+      }
+      if (settleIfEnded()) return
+
+      const stop = watch(runs, () => settleIfEnded() && stop())
+    })
+  }
+
   async function cancel(run: ActionRun) {
     if (!isRunning(run)) return
 
@@ -464,6 +490,7 @@ export function useActionRuns() {
     starting,
     cancelling,
     launch,
+    whenEnded,
     cancel,
     dismiss,
     clearFinished,

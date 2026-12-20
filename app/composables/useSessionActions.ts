@@ -93,6 +93,7 @@ export function useSessionActions() {
       note: run?.note ?? '',
       items: run?.items ?? [],
       code: null,
+      ofInspection: false,
     }
     await launch(continued, pr, begin =>
       begin({ folder, code: null, items: continued.items, agent, sessionId, env: {}, prompt: null }),
