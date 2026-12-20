@@ -14,6 +14,8 @@ export interface DocumentEntry {
   showResolved: boolean
   /** Changed since the last round, and the user hasn't looked at it since. */
   unread: boolean
+  /** In the Documents list. A temporary one is only in History. */
+  added: boolean
 }
 
 /** Where a document without comments stands. */
@@ -44,16 +46,26 @@ export function withOpened(
   path: string,
   now: string,
   newId: () => string,
+  add: boolean,
 ): { documents: DocumentEntry[]; id: string } {
   const known = docs.find(doc => doc.path === path)
 
   if (!known) {
-    const added: DocumentEntry = { id: newId(), path, title: null, addedAt: now, openedAt: now, ...NO_COMMENTS }
-    return { documents: [...docs, added], id: added.id }
+    const opened: DocumentEntry = {
+      id: newId(),
+      path,
+      title: null,
+      addedAt: now,
+      openedAt: now,
+      ...NO_COMMENTS,
+      added: add,
+    }
+    return { documents: [...docs, opened], id: opened.id }
   }
 
+  // Opening an added document temporarily never takes it out of the list.
   return {
-    documents: docs.map(doc => (doc === known ? { ...doc, openedAt: now } : doc)),
+    documents: docs.map(doc => (doc === known ? { ...doc, openedAt: now, added: doc.added || add } : doc)),
     id: known.id,
   }
 }

@@ -102,7 +102,7 @@ function step(direction: 1 | -1) {
 }
 
 async function openDocument(path: string, how: 'beside' | 'full') {
-  const { documents: next, id } = withOpened(documents.value, path, nowIso(), () => crypto.randomUUID())
+  const { documents: next, id } = withOpened(documents.value, path, nowIso(), () => crypto.randomUUID(), true)
   // Before saving, as a revision taken meanwhile would otherwise be undone.
   documents.value = next
   await services().store.saveDocument(next.find(doc => doc.id === id)!)

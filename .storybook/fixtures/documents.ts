@@ -43,6 +43,7 @@ export const documents: DocumentEntry[] = [
     addedAt: daysAgo(1),
     openedAt: minutesAgo(3),
     ...NO_COMMENTS,
+  added: true,
     // Where the comments on it are.
     seenText: rateLimitPlan,
   },
@@ -53,6 +54,7 @@ export const documents: DocumentEntry[] = [
     addedAt: daysAgo(6),
     openedAt: daysAgo(2),
     ...NO_COMMENTS,
+  added: true,
   },
   {
     id: 'doc-readme',
@@ -61,6 +63,7 @@ export const documents: DocumentEntry[] = [
     addedAt: daysAgo(20),
     openedAt: daysAgo(7),
     ...NO_COMMENTS,
+  added: true,
   },
 ]
 
@@ -231,6 +234,7 @@ export const longDocument: DocumentEntry = {
   addedAt: daysAgo(3),
   openedAt: minutesAgo(40),
   ...NO_COMMENTS,
+  added: true,
 }
 
 const syncDesign = `# Background sync

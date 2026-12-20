@@ -61,6 +61,9 @@ const saveDocumentComment = ({ id, documentId, ...rest }: DocumentComment): Stat
   params: [documentId, id, JSON.stringify(rest)],
 })
 
+/** Documents saved before there were temporary ones were all in the list. */
+const SAVED_BEFORE_TEMPORARY = { added: true }
+
 export class SqliteStore implements Store {
   constructor(
     private readonly db: Db,
@@ -390,8 +393,8 @@ export class SqliteStore implements Store {
     const rows = await this.db.select('SELECT id, path, data FROM document')
     return rows.map(r => {
       const rest = JSON.parse(String(r.data)) as Omit<DocumentEntry, 'id' | 'path'>
-      // Documents saved before they had comments lack these fields.
-      return { id: String(r.id), path: String(r.path), ...NO_COMMENTS, ...rest }
+      // Documents saved before they had comments, or before temporary ones, lack these fields.
+      return { id: String(r.id), path: String(r.path), ...NO_COMMENTS, ...SAVED_BEFORE_TEMPORARY, ...rest }
     })
   }
 
