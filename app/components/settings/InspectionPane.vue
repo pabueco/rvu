@@ -29,7 +29,6 @@ function move(index: number, by: -1 | 1) {
   return saveSteps(ids)
 }
 
-// Kept in place, hidden, so the rows' buttons line up.
 const isLast = (index: number) => index === current.value.steps.length - 1
 
 const remove = (id: string) => saveSteps(stepIds.value.filter(stepId => stepId !== id))
@@ -45,6 +44,7 @@ const setCheck = (id: string) => setInspection({ ...inspection.value, checkActio
         <span v-if="index === 0" class="text-muted"> · </span>
         <span v-if="index === 0" class="text-muted">Maps the PR · the others link to it</span>
       </span>
+      <!-- The first row's up and the last row's down stay in place, hidden, so the rows' buttons line up. -->
       <UButton
         icon="i-lucide-arrow-up"
         variant="ghost"

@@ -16,7 +16,7 @@ const responses = computed(() =>
     response,
     title: responseText(response, nameOf),
     badge: RESPONSE_BADGES[response.kind],
-    noteHtml: response.note ? renderLocally(response.note) : null,
+    noteHtml: response.kind !== 'disagree' && response.note ? renderLocally(response.note) : null,
   })),
 )
 </script>

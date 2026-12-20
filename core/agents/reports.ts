@@ -116,25 +116,26 @@ export const awaitsYou = (item: Item): boolean =>
   (item.needsYou || disagrees(item)) && item.answer === null && !isSettled(item)
 
 /** The user answered done or dismiss, or an agent responded done. */
-export const isSettled = ({ answer, responses }: Item): boolean =>
-  answer?.kind === 'done' || answer?.kind === 'dismiss' || responses.some(({ kind }) => kind === 'done')
+export const isSettled = (item: Item): boolean => {
+  const outcome = itemOutcome(item)
+  return outcome === 'done' || outcome === 'dismiss'
+}
 
-export const newestResponse = ({ responses }: Item): AgentResponse | null =>
+const newestResponse = ({ responses }: Item): AgentResponse | null =>
   responses.reduce<AgentResponse | null>(
     (newest, response) => (!newest || response.at > newest.at ? response : newest),
     null,
   )
 
 /** What the item's row shows it as: the user's done or dismiss, an agent's done, the user's agree. */
-export function itemOutcome(item: Item): ItemAnswer['kind'] | null {
-  const { answer } = item
+export function itemOutcome({ answer, responses }: Item): ItemAnswer['kind'] | null {
   if (answer?.kind === 'done' || answer?.kind === 'dismiss') return answer.kind
-  if (item.responses.some(({ kind }) => kind === 'done')) return 'done'
+  if (responses.some(({ kind }) => kind === 'done')) return 'done'
 
   return answer?.kind ?? null
 }
 
-export function answerText({ kind }: ItemAnswer): string {
+function answerText({ kind }: ItemAnswer): string {
   switch (kind) {
     case 'agree':
       return 'Agreed'
@@ -164,15 +165,18 @@ export function itemStatus(
   item: Item,
   nameOf: (agent: ResponseAgent) => string,
 ): { text: string; disagrees: boolean } | null {
+  const outcome = itemOutcome(item)
+  if (!outcome) {
+    const response = newestResponse(item)
+    return response && { text: responseText(response, nameOf), disagrees: response.kind === 'disagree' }
+  }
+
   const { answer } = item
-  if (answer && answer.kind !== 'agree') return { text: answerText(answer), disagrees: false }
+  if (answer?.kind === outcome) return { text: answerText(answer), disagrees: false }
 
+  // The outcome isn't the user's answer, so an agent's done made it.
   const done = item.responses.findLast(({ kind }) => kind === 'done')
-  if (done) return { text: responseText(done, nameOf), disagrees: false }
-  if (answer) return { text: answerText(answer), disagrees: false }
-
-  const response = newestResponse(item)
-  return response && { text: responseText(response, nameOf), disagrees: response.kind === 'disagree' }
+  return done ? { text: responseText(done, nameOf), disagrees: false } : null
 }
 
 /** What an item can be shown under: a comment of the PR, or another item. */

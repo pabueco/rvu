@@ -44,6 +44,9 @@ export const AgreedFolded = meta.story({ args: { item: items.agreed, collapsed: 
 /** With what the agent says it did, above the user's own note. */
 export const DoneByAgent = meta.story({ args: { item: items.doneByAgent } })
 
+/** Another agent checked it and says it doesn't hold. */
+export const CheckerDisagrees = meta.story({ args: { item: items.checkerDisagrees } })
+
 export const ManyReferences = meta.story({ args: { item: items.cutOff } })
 
 /** It's about a comment of the user's own review, which takes no reply before it's submitted. */
