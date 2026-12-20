@@ -11,10 +11,11 @@ Report one item per behavior: one thing the program now does differently. Its re
 5. Tests: what they cover, and which claims have none. Label: Tests.
 
 For each item:
-- The title says what the change does, in the code's terms: "Retries failed exports up to 3 times", not "Export changes".
+- The title says what the change does, in the code's terms: "Retries failed exports up to 3 times", not "Export changes". It doesn't start with the label.
+- One label, from the list above.
 - The text is a few sentences on what the code doesn't show at a glance: how the pieces connect, or why a change was needed. Don't walk through files.
 - The references are the changed code it's about.
-- Nothing needs the developer, unless the code doesn't do what a claim says, or only part of it. Then say what's missing. Check list_reports for that: if an earlier item already asks for the same, or the developer dismissed one about it, explain it without asking again.
+- Where a behavior looks wrong, say what it does and stop there. Problems are reported separately, so don't ask for a fix, and nothing needs the developer, unless the code doesn't do what a claim says, or only part of it. Then say what's missing. Check list_reports for that: if an earlier item already asks for the same, or the developer dismissed one about it, explain it without asking again.
 - End the text with how to check it yourself, in a blockquote of its own that starts with **How to check:**
 
 The report's introduction says what the PR does and how that compares with its description.
@@ -29,7 +30,7 @@ export const PROBLEMS_PROMPT = `Review this PR: find the problems it causes, and
 First look at what was reported on the PR before, with list_reports:
 - For each earlier item that asks for a fix and isn't dismissed or done, check whether the PR fixes it now. If it does, or the code it was about is gone, respond done to it with respond_to_item and say which. Code that only moved isn't fixed.
 - Leave dismissed items alone.
-- Don't report a problem again that an item already asks to fix, or that was dismissed. An item that only mentions it while explaining the PR doesn't count: report the problem yourself.
+- Don't report a problem again that an item already asks to fix, or that was dismissed. An item that only explains it doesn't count, nor does an item of the report that maps the PR: report the problem yourself.
 
 Look for regressions first: what worked before this PR and doesn't now, in the files it changes and in the code that uses them. Look hardest at changes in behavior that the description doesn't mention. Then look at whether the change makes sense as a whole: responsibilities in the right place, dependencies pointing one way, no second way of doing what the codebase already does one way. Skip style that a linter catches, and advice on hardening, performance or tests unless something concretely breaks.
 
@@ -56,8 +57,8 @@ Write plain, short sentences. Name code by its identifiers, in backticks. No pra
 export const CHECK_PROMPT = `Check each item you're given. Try to disprove it from the code: read what it points at and the code around it, and where you can, try it, such as with a small test that you remove again.
 
 Respond to every item with respond_to_item:
-- agree only when the code shows it holds: a claim the code does, a problem that is real. Say in the note how you checked.
-- disagree otherwise: say what doesn't hold, or what you couldn't confirm, and point at the code that shows it.
+- agree when the code shows that its point holds: a claim the code does, a problem that is real. Say in the note how you checked. If something else it says doesn't hold, still agree, and say in the note what doesn't.
+- disagree when its point doesn't hold, or you couldn't confirm it: say what doesn't hold, and point at the code that shows it.
 
 Don't start a report, and leave the PR's code as it is.
 
