@@ -73,6 +73,7 @@ export type SettingName =
   | 'documentMarksHidden'
   | 'imageMaxWidth'
   | 'showInMenuBar'
+  | 'inspection'
 
 /** What a person picks in a PR's menus, header and shortcuts. */
 export type PrCommand =
@@ -749,6 +750,7 @@ function settingOf(
     documentMarksHidden: [preferences.documentMarksHidden, preferences.setDocumentMarksHidden],
     imageMaxWidth: [preferences.imageMaxWidth, preferences.setImageMaxWidth],
     showInMenuBar: [preferences.showInMenuBar, preferences.setShowInMenuBar],
+    inspection: [preferences.inspection, preferences.setInspection],
   } as const
   const [ref, setter] = settings[name]
   return { read: () => ref.value, change: setter }
@@ -839,7 +841,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   // A fresh module graph, so module-level state starts over as it does when the app opens.
   vi.resetModules()
   setWorld(world)
-  if (world.defaultActionsAdded) await addSettingToDb(world, 'defaultActionsAdded', true)
+  if (world.inspectionDefaultsAdded) await addSettingToDb(world, 'inspectionDefaultsAdded', true)
 
   // The window outlives the module graph, so every listener the app adds, at boot or later,
   // is taken off again on shutdown. Restoring the spy forgets what it recorded, so this runs once.

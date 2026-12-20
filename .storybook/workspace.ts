@@ -101,7 +101,7 @@ export async function resetPreferences() {
     preferences.codeDisplayPreference,
     preferences.notificationsPreference,
     preferences.actionsPreference,
-    preferences.defaultActionsAddedPreference,
+    preferences.inspectionDefaultsAddedPreference,
     preferences.runPanelOpenPreference,
     preferences.autoSendPreference,
     preferences.filesSourcePreference,

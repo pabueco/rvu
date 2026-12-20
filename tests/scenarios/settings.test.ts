@@ -39,6 +39,10 @@ const changes: Record<SettingName, [value: unknown, expected: unknown]> = {
   documentMarksHidden: [true, true],
   imageMaxWidth: [IMAGE_MAX_WIDTH.max + 5000, IMAGE_MAX_WIDTH.max],
   showInMenuBar: [false, false],
+  inspection: [
+    { steps: ['a'], checkActionId: 'b' },
+    { steps: ['a'], checkActionId: 'b' },
+  ],
 }
 
 describe('settings', () => {

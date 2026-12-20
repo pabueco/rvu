@@ -1,9 +1,11 @@
 import type { CommandAction, PromptAction } from '@core/actions/action'
-import { EXPLAIN_PROMPT, REVIEW_PROMPT } from './agentPrompts'
+import { BEHAVIOR_PROMPT, CHECK_PROMPT, PROBLEMS_PROMPT } from './agentPrompts'
+
+export type PresetPrompt = Omit<PromptAction, 'id' | 'repos'>
 
 export interface ActionPreset {
   description: string
-  action: Omit<CommandAction, 'id' | 'repos'> | Omit<PromptAction, 'id' | 'repos'>
+  action: Omit<CommandAction, 'id' | 'repos'> | PresetPrompt
 }
 
 const ADDRESS_COMMENTS =
@@ -15,30 +17,32 @@ const CHECK_OUT =
   "nothing uncommitted. If there's none, add a new one next to this folder. Don't touch worktrees with uncommitted " +
   'changes.'
 
-/** Reads the PR and reports on it. */
-const readingPrompt = (name: string, prompt: string): ActionPreset['action'] => ({
+/** Reads the PR for the default agent, in the background. */
+const readingPrompt = (name: string, prompt: string, takesItems: boolean): PresetPrompt => ({
   name,
   does: 'prompt',
   prompt,
-  takesItems: false,
+  takesItems,
   agentId: null,
   mode: 'background',
   checksOutPr: false,
 })
 
-const REVIEW = readingPrompt('Review', REVIEW_PROMPT)
-const EXPLAIN = readingPrompt('Explain this PR', EXPLAIN_PROMPT)
+const BEHAVIOR = readingPrompt('Behavior', BEHAVIOR_PROMPT, false)
+const PROBLEMS = readingPrompt('Problems', PROBLEMS_PROMPT, false)
+const CHECK = readingPrompt('Check', CHECK_PROMPT, true)
 
-/** What everyone gets once, to change or delete. */
-export const DEFAULT_ACTIONS: readonly ActionPreset['action'][] = [REVIEW, EXPLAIN]
+/** What everyone gets once, to change or delete, and what Inspect runs from them. */
+export const INSPECTION_DEFAULTS: { steps: PresetPrompt[]; check: PresetPrompt } = { steps: [BEHAVIOR, PROBLEMS], check: CHECK }
 
 /**
  * Examples the action editor offers to start from. Picking one only copies its fields
  * into the editor, so nothing remembers which preset an action came from.
  */
 export const ACTION_PRESETS: readonly ActionPreset[] = [
-  { description: 'An agent looks for problems the PR causes', action: REVIEW },
-  { description: 'An agent compares the PR with its description', action: EXPLAIN },
+  { description: 'An agent maps what the PR does, by behavior', action: BEHAVIOR },
+  { description: 'An agent looks for problems the PR causes', action: PROBLEMS },
+  { description: 'An agent tries to disprove each item it is given', action: CHECK },
   {
     description: 'An agent checks the ticked comments and fixes what’s right',
     action: {

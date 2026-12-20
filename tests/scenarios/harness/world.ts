@@ -69,7 +69,7 @@ export interface World {
   /** What the app listens for from the shell, such as the app menu's items, by event name. */
   eventHandlers: Map<string, (payload: unknown) => void>
   /** An earlier start added Review and Explain, so a scenario has only the actions it defines. Unset to have them come. */
-  defaultActionsAdded: boolean
+  inspectionDefaultsAdded: boolean
 }
 
 /** In memory, the way `adapters/store/sqliteStore.test.ts` runs the real store. */
@@ -112,7 +112,7 @@ export function createWorld(): World {
     notifications: [],
     notificationClicked: null,
     eventHandlers: new Map(),
-    defaultActionsAdded: true,
+    inspectionDefaultsAdded: true,
   }
 }
 

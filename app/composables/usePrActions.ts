@@ -7,10 +7,12 @@ import {
   type Action,
   type CommandAction,
   type Program,
+  type PromptAction,
 } from '@core/actions/action'
 import { backgroundPromptText, itemsText, promptText, type PickedText } from '@core/actions/agentText'
 import { builtInCheckouts, type Checkout } from '@core/actions/checkouts'
 import { usesVariable } from '@core/actions/env'
+import { withInspectionDefaults } from '@core/actions/inspection'
 import { pickableItems, type ItemRef, type PickableItem } from '@core/actions/items'
 import type { ActionRun, NewRun, StartOptions } from '@core/actions/run'
 import { isGoing, runStatus, type RunStatus } from '@core/actions/runState'
@@ -19,9 +21,9 @@ import type { PullRequest } from '@core/domain/types'
 import { folderName } from '@core/domain/worktrees'
 import { prNumberOf } from '@core/views/runList'
 import { checkoutIcon } from '~/lib/actionModes'
-import { DEFAULT_ACTIONS } from '~/lib/actionPresets'
+import { INSPECTION_DEFAULTS, type PresetPrompt } from '~/lib/actionPresets'
 import { inAgentFolder, type AgentFolder } from './agentFolders'
-import { actionsPreference, defaultActionsAddedPreference } from './preferences/settings'
+import { actionsPreference, inspectionDefaultsAddedPreference, inspectionPreference } from './preferences/settings'
 import { useActionRuns, type RunStart } from './useActionRuns'
 import { useAppDialogs } from './useAppDialogs'
 import { usePreferences } from './usePreferences'
@@ -114,16 +116,21 @@ function newRun(
   }
 }
 
-/** Once, for new and existing users alike, beside the actions they have. */
-async function addDefaultActions() {
-  await defaultActionsAddedPreference.load()
-  if (defaultActionsAddedPreference.ref.value) return
+/** Once, for new and existing users alike, beside the actions they have. Review and Explain make way for them. */
+async function addInspectionDefaults() {
+  await inspectionDefaultsAddedPreference.load()
+  if (inspectionDefaultsAddedPreference.ref.value) return
 
   // Not left to the runs, whose load may still be going: saving without the user's own would lose them.
   await actionsPreference.load()
-  const added = DEFAULT_ACTIONS.map(action => ({ ...action, id: crypto.randomUUID(), repos: null }))
-  await actionsPreference.set([...actionsPreference.ref.value, ...added])
-  await defaultActionsAddedPreference.set(true)
+  const withId = (action: PresetPrompt): PromptAction => ({ ...action, id: crypto.randomUUID(), repos: null })
+  const { actions, setting } = withInspectionDefaults(actionsPreference.ref.value, {
+    steps: INSPECTION_DEFAULTS.steps.map(withId),
+    check: withId(INSPECTION_DEFAULTS.check),
+  })
+  await actionsPreference.set(actions)
+  await inspectionPreference.set(setting)
+  await inspectionDefaultsAddedPreference.set(true)
 }
 
 let initialized = false
@@ -131,7 +138,7 @@ let initialized = false
 function init() {
   if (initialized) return
   initialized = true
-  whenReady(addDefaultActions)
+  whenReady(addInspectionDefaults)
 }
 
 /** What can run on a PR, and the one way to start it. */
