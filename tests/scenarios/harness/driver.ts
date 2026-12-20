@@ -7,6 +7,7 @@ import type { Agent, RunAgent } from '@core/agents/agent'
 import type { Conversation, QuestionSubject } from '@core/agents/conversation'
 import type { CodeVersion } from '@core/agents/references'
 import type { Item, ItemAnswer, Report } from '@core/agents/reports'
+import type { BranchPhase } from '@core/actions/inspection'
 import type { ItemRef } from '@core/actions/items'
 import type { StartOptions } from '@core/actions/run'
 import { runStatus, type RunStatus } from '@core/actions/runState'
@@ -340,6 +341,12 @@ export interface App {
   runAgain(runId: string): Promise<void>
   /** Whether the run's card and header offer Run again. */
   canRunAgain(runId: string): boolean
+  /** Inspect on PR `o/r#<number>`, which goes on by itself, or asks where it reads the PR first. */
+  inspect(number: number): Promise<void>
+  stopInspection(number: number): Promise<void>
+  /** The PR's newest inspection, step by step. Null without one. */
+  inspection(number: number): InspectedStep[] | null
+  inspectionGoing(number: number): boolean
   /** What an ended run's card and header offer for its session: "Continue in terminal", "Show session", or null. */
   runSession(runId: string): string | null
   /** Picks it. */
@@ -683,6 +690,7 @@ type WorktreesPage = ReturnType<typeof import('~/composables/useWorktreesPage').
 type WorktreeActions = ReturnType<typeof import('~/composables/useWorktreeActions').useWorktreeActions>
 type AppDialogs = ReturnType<typeof import('~/composables/useAppDialogs').useAppDialogs>
 type AgentTab = ReturnType<typeof import('~/composables/useAgentTab').useAgentTab>
+type Inspections = ReturnType<typeof import('~/composables/useInspections').useInspections>
 type OpenOnAgentTab = typeof import('~/composables/agentSelection').openOnAgentTab
 type ItemActions = ReturnType<typeof import('~/composables/useItemActions').useItemActions>
 type Onboarding = ReturnType<typeof import('~/composables/useOnboarding').useOnboarding>
@@ -728,6 +736,15 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
 }
 
 const bulkStates = { ready: 'open', draft: 'draft' } as const
+
+/** One step of an inspection and its check, as they stand. */
+interface InspectedStep {
+  name: string
+  phase: BranchPhase
+  /** Its report's key. */
+  report: string | null
+  problem: string | null
+}
 
 /** The setter and the value a setting has, as the preferences hold them. */
 function settingOf(
@@ -872,6 +889,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
   let worktreeActions: WorktreeActions
   let dialogs: AppDialogs
   let agentTab: AgentTab
+  let inspections: Inspections
   let itemActions: ItemActions
   let openOnAgentTab: OpenOnAgentTab
   let onboarding: Onboarding
@@ -912,6 +930,7 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     dialogs = (await import('~/composables/useAppDialogs')).useAppDialogs()
     onboarding = (await import('~/composables/useOnboarding')).useOnboarding()
     agentTab = (await import('~/composables/useAgentTab')).useAgentTab()
+    inspections = (await import('~/composables/useInspections')).useInspections()
     openOnAgentTab = (await import('~/composables/agentSelection')).openOnAgentTab
     itemActions = (await import('~/composables/useItemActions')).useItemActions()
     shortcutActions = (await import('~/composables/useKeyboardShortcuts')).useShortcutActions()
@@ -1484,6 +1503,27 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       await settle()
     },
     canRunAgain: runId => prActions.canRunAgain(runOf(runId)),
+    async inspect(number) {
+      // Not awaited, as it goes on until its last run ends.
+      void inspections.inspect(snapshotOf(number).pr)
+      await settle()
+    },
+    async stopInspection(number) {
+      await inspections.stop(snapshotOf(number).pr.key)
+      await settle()
+    },
+    inspection(number) {
+      const { key } = snapshotOf(number).pr
+      if (!inspections.inspectionOf(key)) return null
+
+      return inspections.branchesOf(key).map(({ name, phase, report, problem }) => ({
+        name,
+        phase,
+        report: report?.key ?? null,
+        problem,
+      }))
+    },
+    inspectionGoing: number => inspections.isGoing(snapshotOf(number).pr.key),
     runSession: runId => sessionActions.runSession(runOf(runId))?.label ?? null,
     async continueRun(runId) {
       const action = sessionActions.runSession(runOf(runId))

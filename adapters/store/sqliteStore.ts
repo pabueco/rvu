@@ -1,4 +1,5 @@
 import type { ActionMode } from '../../core/actions/action'
+import type { Inspection } from '../../core/actions/inspection'
 import type { ActionRun, RunEnd } from '../../core/actions/run'
 import { storedConversation, type Conversation } from '../../core/agents/conversation'
 import { storedItem, type Item, type Report } from '../../core/agents/reports'
@@ -15,7 +16,15 @@ import type { Db, SqlValue, Statement } from './db'
 const text = (v: SqlValue | undefined) => (v === null || v === undefined ? null : String(v))
 
 /** What belongs to a PR and goes with it. */
-const PR_TABLES = ['file_seen', 'seen_head', 'agent_conversation', 'agent_report', 'agent_item', 'agent_used_key']
+const PR_TABLES = [
+  'file_seen',
+  'seen_head',
+  'agent_conversation',
+  'agent_report',
+  'agent_item',
+  'agent_used_key',
+  'agent_inspection',
+]
 
 /** What a run was given. */
 type RunInput = Pick<ActionRun, 'folder' | 'agent' | 'note' | 'items' | 'code' | 'ofInspection'>
@@ -509,6 +518,22 @@ export class SqliteStore implements Store {
       },
       { sql: 'DELETE FROM agent_report WHERE pr_key = ? AND key = ?', params: [prKey, key] },
       { sql: 'DELETE FROM agent_item WHERE pr_key = ? AND report_key = ?', params: [prKey, key] },
+    ])
+  }
+
+  /** The newest of each PR. */
+  async listInspections(): Promise<Inspection[]> {
+    const rows = await this.db.select('SELECT data FROM agent_inspection ORDER BY pr_key')
+    return rows.map(r => JSON.parse(String(r.data)) as Inspection)
+  }
+
+  /** In place of the PR's earlier one. */
+  async saveInspection(inspection: Inspection) {
+    await this.db.batch([
+      {
+        sql: 'INSERT OR REPLACE INTO agent_inspection (pr_key, data) VALUES (?, ?)',
+        params: [inspection.prKey, JSON.stringify(inspection)],
+      },
     ])
   }
 

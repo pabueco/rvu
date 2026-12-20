@@ -1,4 +1,7 @@
+import { isIn, reportOfRun, type Item, type Report } from '../agents/reports'
+import type { PullRequest } from '../domain/types'
 import { isBackgroundPrompt, type Action, type PromptAction } from './action'
+import { isRunning, type ActionRun } from './run'
 
 /** What Inspect runs, by action id. */
 export interface InspectionSetting {
@@ -38,4 +41,101 @@ export function withInspectionDefaults(
     actions: [...kept, ...defaults.steps, defaults.check],
     setting: { steps: defaults.steps.map(({ id }) => id), checkActionId: defaults.check.id },
   }
+}
+
+export interface InspectionStep {
+  actionId: string
+  /** As the action was named when it ran. */
+  name: string
+  runId: string | null
+  checkRunId: string | null
+}
+
+/** The newest inspection of a PR. Whether it's still going is known only while the app runs. */
+export interface Inspection {
+  prKey: string
+  at: string
+  /** The PR's head when it started. */
+  head: string
+  steps: InspectionStep[]
+}
+
+export type BranchPhase = 'waiting' | 'working' | 'checking' | 'done' | 'failed' | 'stopped'
+
+/** One step and its check, as they stand. */
+export interface Branch {
+  name: string
+  phase: BranchPhase
+  runId: string | null
+  report: Report | null
+  items: Item[]
+  /** "failed" or "ended without a report", for a branch that ended early. */
+  problem: string | null
+}
+
+/** What the inspection knows of its runs and what they reported. */
+interface Known {
+  runs: readonly ActionRun[]
+  reports: readonly Report[]
+  items: readonly Item[]
+}
+
+export function newInspection(
+  pr: Pick<PullRequest, 'key' | 'headOid'>,
+  steps: readonly PromptAction[],
+  at: string,
+): Inspection {
+  return {
+    prKey: pr.key,
+    at,
+    head: pr.headOid,
+    steps: steps.map(({ id, name }) => ({ actionId: id, name, runId: null, checkRunId: null })),
+  }
+}
+
+/** Each step as it stands. A step that never started waits while the inspection goes, and is stopped after. */
+export function branches(inspection: Inspection, known: Known, going: boolean): Branch[] {
+  return inspection.steps.map(step => branchOf(step, known, going))
+}
+
+function branchOf(step: InspectionStep, known: Known, going: boolean): Branch {
+  const { name, runId } = step
+  const report = runId === null ? null : reportOfRun(runId, known.reports, known.items)
+  const items = report ? known.items.filter(item => isIn(item, report)) : []
+
+  return { name, runId, report, items, ...stateOf(step, report, items, known.runs, going) }
+}
+
+type BranchState = Pick<Branch, 'phase' | 'problem'>
+
+const state = (phase: BranchPhase, problem: string | null = null): BranchState => ({ phase, problem })
+
+/** How far the step's run got, and once it reported items, its check. */
+function stateOf(
+  { runId, checkRunId }: InspectionStep,
+  report: Report | null,
+  items: Item[],
+  runs: readonly ActionRun[],
+  going: boolean,
+): BranchState {
+  if (runId === null) return state(going ? 'waiting' : 'stopped')
+
+  const run = runs.find(({ id }) => id === runId)
+  if (run && isRunning(run)) return state('working')
+
+  const status = run?.end?.status
+  if (status === 'cancelled') return state('stopped')
+  if (status === 'failed' || status === 'interrupted') return state('failed', 'failed')
+  if (!report) return state('failed', 'ended without a report')
+  if (!items.length) return state('done')
+
+  return checkStateOf(checkRunId, runs, going)
+}
+
+/** A check that hasn't started yet is coming while the inspection goes. */
+function checkStateOf(checkRunId: string | null, runs: readonly ActionRun[], going: boolean): BranchState {
+  if (checkRunId === null) return state(going ? 'checking' : 'done')
+
+  const check = runs.find(({ id }) => id === checkRunId)
+  return state(check && isRunning(check) ? 'checking' : 'done')
 }

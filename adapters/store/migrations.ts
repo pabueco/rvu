@@ -118,6 +118,7 @@ export const MIGRATIONS: string[][] = [
     `DELETE FROM agent_conversation WHERE json_extract(data, '$.subject.kind') IN ('finding', 'part')`,
     `DELETE FROM setting WHERE key IN ('reviewTypes', 'agentSegment')`,
   ],
+  [`CREATE TABLE agent_inspection (pr_key TEXT PRIMARY KEY, data TEXT NOT NULL)`],
 ]
 
 export const CACHE_VERSION = 13

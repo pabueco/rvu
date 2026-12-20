@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { Inspection } from '../../core/actions/inspection'
 import { endRun, startRun } from '../../core/actions/run'
 import { newComment, sentInRound, type DocumentComment } from '../../core/documents/comments'
 import { withOpened, type DocumentEntry } from '../../core/documents/documents'
@@ -549,6 +550,33 @@ describe('SqliteStore', () => {
       expect(keysOf(await store.listReports())).toEqual(['o/r#3 r1'])
       expect(keysOf(await store.listItems())).toEqual(['o/r#3 i1'])
       expect(keysOf(await store.listUsedKeys())).toEqual(['o/r#3 r2'])
+    })
+  })
+
+  describe('inspections', () => {
+    const inspectionOf = (prKey: string, runId: string | null = null): Inspection => ({
+      prKey,
+      at: '2026-12-20T10:00:00Z',
+      head: 'h1',
+      steps: [{ actionId: 'behavior', name: 'Behavior', runId, checkRunId: null }],
+    })
+
+    it('keeps the newest of each PR', async () => {
+      await store.saveInspection(inspectionOf('o/r#1'))
+      await store.saveInspection(inspectionOf('o/r#2'))
+      await store.saveInspection(inspectionOf('o/r#1', 'run-1'))
+
+      expect(await store.listInspections()).toEqual([inspectionOf('o/r#1', 'run-1'), inspectionOf('o/r#2')])
+    })
+
+    it("go with their repo's removal and a pruned closed PR", async () => {
+      await store.putSnapshots([closedSnapshot(1)])
+      for (const prKey of ['o/r#1', 'o/r#3', 'o/s#1']) await store.saveInspection(inspectionOf(prKey))
+
+      await store.pruneClosed('2026-06-01')
+      await store.removeRepo('o/s')
+
+      expect((await store.listInspections()).map(({ prKey }) => prKey)).toEqual(['o/r#3'])
     })
   })
 

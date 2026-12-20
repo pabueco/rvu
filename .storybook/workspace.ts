@@ -26,6 +26,7 @@ import { resetDocumentComments } from '~/composables/useDocumentComments'
 import { resetDocuments } from '~/composables/useDocuments'
 import { useDrafts } from '~/composables/useDrafts'
 import { useFind } from '~/composables/useFind'
+import { setInspections } from '~/composables/useInspections'
 import { resetPrActions } from '~/composables/usePrActions'
 import { usePrSelection } from '~/composables/usePrSelection'
 import { resetPrSummary } from '~/composables/usePrSummary'
@@ -164,6 +165,7 @@ export function resetWorkspace() {
   setQuestions([])
   useAgentQuestions().closePanel()
   setReports([], [])
+  setInspections([])
   agentSelection.value = null
   collapsed.value = {}
   useWorktrees().worktrees.value = {}
