@@ -8,6 +8,7 @@ import {
   prs,
   runs,
   session,
+  shellRun,
   snapshots,
 } from '../../../.storybook/fixtures'
 import { inFrame } from '../../../.storybook/frame'
@@ -47,6 +48,18 @@ export const Starting = meta.story({
         const run = runs.find(r => !r.end)!
         starting.value = new Set([run.id])
         useRunPanel().selectedRunId.value = run.id
+      },
+    }),
+  ],
+})
+
+/** A shell opened from the header's terminal button, selected. */
+export const ShellOpen = meta.story({
+  decorators: [
+    withWorkspace({
+      runs: [shellRun, ...runs],
+      setup: () => {
+        useRunPanel().selectedRunId.value = shellRun.id
       },
     }),
   ],
