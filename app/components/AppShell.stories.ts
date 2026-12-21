@@ -6,18 +6,22 @@ import {
   agents,
   fileTexts,
   items,
+  moreOpenPrs,
   prFiles,
   prs,
   pushedStack,
   questions,
   questionsHistory,
   reports,
+  revisedComments,
+  revisedPlanSeed,
   rewrittenStackHistory,
   runs,
   sideBranchPr,
   snapshots,
   snapshotsWithRateLimitMerged,
   stackHistory,
+  stackNames,
   stackWithThreads,
   synced,
   threads,
@@ -29,6 +33,7 @@ import type { StartingPointChoice } from '@core/domain/startingPoint'
 import { stackLookKey } from '@core/views/stackReferences'
 import { agentsPreference } from '~/composables/preferences/settings'
 import { agentSelection } from '~/composables/agentSelection'
+import { useDocumentComments } from '~/composables/useDocumentComments'
 import { useFiles } from '~/composables/useFiles'
 import { useSearch } from '~/composables/useSearch'
 import { useWorkspace } from '~/composables/useWorkspace'
@@ -47,6 +52,7 @@ const busySeed = {
   drafts,
   runs,
   syncStates: { [WEB]: synced(), [API]: synced(3) },
+  savedStackNames: stackNames,
 }
 const busy = withWorkspace(busySeed)
 
@@ -91,6 +97,13 @@ export const NarrowContent = meta.story({
 })
 
 export const Overview = meta.story({ decorators: [busy, withWorkspace({ selection: { kind: 'overview' } })] })
+
+/** More open PRs, so each of the Overview's groups has some. */
+export const BusyOverview = meta.story({
+  decorators: [
+    withWorkspace({ ...busySeed, snapshots: [...snapshots, ...moreOpenPrs], selection: { kind: 'overview' } }),
+  ],
+})
 
 export const StackPrs = meta.story({
   decorators: [busy, withWorkspace({ selection: { kind: 'stack', prKey: prs.sessionBanner.key } })],
@@ -216,6 +229,21 @@ export const AgentQuestion = meta.story({
           prKey: prs.rateLimit.key,
           entry: { kind: 'question', id: questions.answeredOnThread.id },
         }
+      },
+    }),
+  ],
+})
+
+/** A plan the agent revised after round 1, open in Documents, with the user's comments beside it. */
+export const DocumentOpen = meta.story({
+  decorators: [
+    withWorkspace({
+      ...busySeed,
+      ...revisedPlanSeed,
+      documentComments: Object.values(revisedComments),
+      selection: { kind: 'document', id: 'doc-rate-limit' },
+      setup: () => {
+        useDocumentComments().selectedId.value = revisedComments.unsent.id
       },
     }),
   ],
