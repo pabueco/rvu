@@ -86,6 +86,7 @@ export type PrCommand =
   | 'open file on GitHub'
   | 'open in editor'
   | 'open worktree'
+  | 'open terminal'
   | 'refresh'
   | 'discard pending review'
   | 'copy path'
@@ -597,6 +598,8 @@ export interface App {
   openWorktreeInEditor(path: string): Promise<void>
   /** "Reveal in Finder" in a worktree's menu. */
   revealWorktree(path: string): Promise<void>
+  /** "Open terminal here" in the PR header's worktree menu. */
+  openTerminalIn(folder: string, number: number): Promise<void>
   // Documents
   /** The Documents folder's rows, in order, with the path as it's shown. */
   documents(): { path: string; shownPath: string; title: string | null }[]
@@ -730,6 +733,7 @@ const prCommandActions: Record<PrCommand, (commands: PrCommands) => unknown> = {
   'open file on GitHub': c => c.openFileOnGitHub(),
   'open in editor': c => c.openInEditor(),
   'open worktree': c => c.openWorktree(),
+  'open terminal': c => c.openTerminal(),
   refresh: c => c.refresh(),
   'discard pending review': c => c.discardPendingReview(),
   'copy path': c => c.copyPath(),
@@ -2045,6 +2049,11 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
     },
     async openWorktreeInEditor(path) {
       worktreeActions.openFolder(path)
+      await settle()
+    },
+    async openTerminalIn(folder, number) {
+      await showPr(number)
+      prCommands.openTerminal(folder)
       await settle()
     },
     async revealWorktree(path) {

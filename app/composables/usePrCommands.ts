@@ -1,3 +1,4 @@
+import { TERMINAL_ACTION } from '@core/actions/action'
 import { lineSpan, pathWithLines } from '@core/domain/codeLocation'
 import { firstChangedLine } from '@core/domain/prFiles'
 import { checkoutCommand, githubFileUrl, localCheckoutCommand, prWebUrl, type Provider } from '@core/domain/prLinks'
@@ -17,6 +18,7 @@ import { useDrafts } from './useDrafts'
 import { useEditor } from './useEditor'
 import { usePreferences } from './usePreferences'
 import { useFiles } from './useFiles'
+import { usePrActions } from './usePrActions'
 import { useThreadAndFileOnScreen } from './useThreadAndFileOnScreen'
 import { requestReplyFocus } from './useThreadNavigation'
 import { useWorkspace } from './useWorkspace'
@@ -147,6 +149,12 @@ export function usePrCommands() {
     const folder = pr ? await useWorktrees().checkedOutIn(pr) : null
     if (folder) await editor.open({ folder })
     else toast.add({ title: 'This PR isn’t checked out on this machine.' })
+  }
+
+  /** Where the PR is checked out, or in `folder`. A shell that's going on the PR is shown instead. */
+  function openTerminal(folder?: string) {
+    const pr = currentPr.value
+    if (pr) void usePrActions().start(TERMINAL_ACTION, pr, folder ? { folder } : {})
   }
 
   async function openFileOnGitHub() {
@@ -348,6 +356,7 @@ export function usePrCommands() {
     worktree,
     canCheckOut,
     openWorktree: () => void openWorktree(),
+    openTerminal,
     copyPath: () => copyPath({ withLines: true }),
     copyPlainPath: () => copyPath({ withLines: false }),
     copyThreadLink: () => copy(threadUrl.value, 'link to thread'),
