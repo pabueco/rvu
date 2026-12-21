@@ -65,7 +65,7 @@ interface Given {
 /** Where it works, or for a prompt in the background what it reads: a folder, or without one rvu's copy. */
 type Place = { kind: 'works'; folder: string } | { kind: 'reads'; folder: string | null }
 
-/** The command as it ran, for an action that's deleted. Whether it checked the PR out isn't stored. */
+/** The command as it ran, for an action that's deleted or built in, like Terminal. Whether it checked the PR out isn't stored. */
 const actionOfRun = (run: ActionRun): CommandAction => ({
   id: run.actionId,
   name: run.actionName,

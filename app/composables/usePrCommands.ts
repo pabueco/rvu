@@ -119,6 +119,8 @@ export function usePrCommands() {
   const attempt = useAttempt()
   const editor = useEditor()
   const { confirm } = useAppDialogs()
+  // Taken here, as it injects, which a key press or a click can't.
+  const prActions = usePrActions()
 
   function copyPath({ withLines }: { withLines: boolean }) {
     const location = shownLocation.value
@@ -154,7 +156,7 @@ export function usePrCommands() {
   /** Where the PR is checked out, or in `folder`. A shell that's going on the PR is shown instead. */
   function openTerminal(folder?: string) {
     const pr = currentPr.value
-    if (pr) void usePrActions().start(TERMINAL_ACTION, pr, folder ? { folder } : {})
+    if (pr) void prActions.start(TERMINAL_ACTION, pr, folder ? { folder } : {})
   }
 
   async function openFileOnGitHub() {

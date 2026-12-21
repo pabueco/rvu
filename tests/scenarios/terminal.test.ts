@@ -53,13 +53,22 @@ describe('a terminal on the PR', () => {
     expect(started(world)).toEqual([{ command: SHELL, cwd: TEMP_FOLDER }])
   })
 
-  it('asks to check the PR out first when it is checked out nowhere', async () => {
+  it('asks to check the PR out first when it is checked out nowhere, then opens there', async () => {
     const { app, world } = await openApp([])
 
     await app.command('open terminal', 1)
-
-    expect(app.choiceQuestion()).toMatchObject({ title: 'Check out #1 first' })
+    expect(app.choiceQuestion()).toMatchObject({
+      title: 'Check out #1 first',
+      description: '“Terminal” starts when that’s done.',
+    })
     expect(started(world)).toEqual([])
+
+    await app.choose('New worktree')
+    world.git.setWorktrees(CHECKOUT, [ON_MAIN, ON_BRANCH])
+    world.runs.end(app.runs()[0]!.id, 0)
+    await app.settle()
+
+    expect(started(world).at(-1)).toEqual({ command: SHELL, cwd: BRANCH_FOLDER })
   })
 
   it('shows the shell that is going instead of opening another', async () => {
