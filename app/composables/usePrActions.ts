@@ -4,6 +4,7 @@ import {
   programOf,
   takesItems,
   takesNote,
+  TERMINAL_ACTION,
   type Action,
   type CommandAction,
   type Program,
@@ -65,7 +66,7 @@ interface Given {
 /** Where it works, or for a prompt in the background what it reads: a folder, or without one rvu's copy. */
 type Place = { kind: 'works'; folder: string } | { kind: 'reads'; folder: string | null }
 
-/** The command as it ran, for an action that's deleted or built in, like Terminal. Whether it checked the PR out isn't stored. */
+/** The command as it ran, for an action that's deleted. Whether it checked the PR out isn't stored. */
 const actionOfRun = (run: ActionRun): CommandAction => ({
   id: run.actionId,
   name: run.actionName,
@@ -394,7 +395,8 @@ export function usePrActions() {
   const checkOut = async (checkout: Checkout, pr: PullRequest): Promise<ActionRun | null> =>
     (await mayCheckOut(checkout, pr)) ? startCheckout(checkout, pr) : null
 
-  const definedAction = (run: ActionRun) => actions.value.find(action => action.id === run.actionId)
+  const definedAction = (run: ActionRun) =>
+    [...actions.value, TERMINAL_ACTION].find(action => action.id === run.actionId)
 
   /** A deleted prompt can't: its run only kept the agent's command. */
   const canRunAgain = (run: ActionRun): boolean => definedAction(run) !== undefined || run.agent === null

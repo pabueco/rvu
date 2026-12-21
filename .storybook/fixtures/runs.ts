@@ -68,8 +68,8 @@ export const session: ActionRun = finishedRun('session', minutesAgo(4), {
   readAt: null,
 })
 
-/** A shell opened on the same PR, still open. */
-export const shellRun: ActionRun = finishedRun('shell', minutesAgo(2), {
+/** A terminal opened on the same PR, still open. */
+export const terminalRun: ActionRun = finishedRun('terminal', minutesAgo(2), {
   ...onRateLimit,
   actionId: TERMINAL_ACTION.id,
   actionName: TERMINAL_ACTION.name,

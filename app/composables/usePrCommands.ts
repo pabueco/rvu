@@ -119,7 +119,6 @@ export function usePrCommands() {
   const attempt = useAttempt()
   const editor = useEditor()
   const { confirm } = useAppDialogs()
-  // Taken here, as it injects, which a key press or a click can't.
   const prActions = usePrActions()
 
   function copyPath({ withLines }: { withLines: boolean }) {
