@@ -1,6 +1,6 @@
 # rvu guide
 
-How each part of rvu works. For a short overview, see the [README](../README.md).
+For a short overview, see the [README](../README.md).
 
 - [Setup](#setup)
 - [Inbox and thread states](#inbox-and-thread-states)
@@ -28,9 +28,9 @@ On first launch, rvu checks that `gh` is signed in and suggests repos from your 
 
 To add a repo later, choose **File > Add Repo…** (`Cmd+N`). rvu asks for its local checkout, and you can let the sync finish in the background. You can change the checkout and the provider (GitHub or Graphite) in **Settings > Repos**.
 
-The sidebar lists the folders and your repos. Each repo shows its open PRs under **Mine**, **Reviewing**, **Involved**, and **Other open**. rvu loads threads for PRs you're involved in right away. It loads threads for **Other open** PRs when you select one. When you collapse a repo or group, you can still see whether something inside needs you.
+The sidebar lists the folders and your repos. Each repo shows its open PRs under **Mine**, **Reviewing**, **Involved**, and **Other open**. rvu loads threads for PRs you're involved in right away. It loads threads for **Other open** PRs when you select one. When you collapse a repo or group, you can still see whether you need to respond to any of its PRs.
 
-PR rows show whose move it is, unresolved threads, conflicts, and failing checks. In **Settings > Appearance**, choose **Default** for two lines per PR or **Compact** for one. **Default** also shows the folder the PR is checked out in, with a dot for uncommitted changes.
+Each PR row shows who needs to act, unresolved threads, conflicts, and failing checks. In **Settings > Appearance**, choose **Default** for two lines per PR or **Compact** for one. **Default** also shows the folder the PR is checked out in, with a dot for uncommitted changes.
 
 rvu reopens the last folder, PR, and thread after a restart.
 
@@ -40,7 +40,7 @@ rvu tracks the main PR conversation, submitted reviews, and each code thread. It
 
 | Thread state | Meaning |
 | --- | --- |
-| Needs you | Someone replied, mentioned you, or asked for your review, or your PR needs you to act. |
+| Needs you | Someone replied, mentioned you, or asked for your review. Also when you need to do something on your own PR. |
 | Pending | All the comments in the thread are part of your review, which you haven't submitted yet. |
 | Waiting | Someone else needs to respond. |
 | Addressed? | The code under the comment changed, or the author asked you to review again. |
@@ -119,7 +119,7 @@ Press `?` for the full list.
 
 ## What changed since
 
-Choose a starting point in the menu beside the tabs: **All changes**, **Since you looked**, a review under **Since a review**, or a push under **From a push**. **Conversation** then shows threads with new messages or changes to their code, and **Files** shows what changed. When someone else pushed since your review or your last visit, a button beside the tabs offers to start from there.
+Choose a starting point in the menu beside the tabs: **All changes**, **Since you looked**, a review under **Since a review**, or a push under **From a push**. **Conversation** then shows threads with new messages or changes to their code, and **Files** shows what changed. If someone else has pushed since your review or last visit, click the button beside the tabs to see what changed since then.
 
 In **Files**, rvu lists the files that changed since the starting point first, and shows what changed in each. In a thread, you can see whether each push changed the lines under the comment. If someone rebases or restacks the PR without changing its code, rvu shows no new code.
 
@@ -214,7 +214,7 @@ In **Settings > Agents**, enter the shell commands rvu uses to run your agent. Y
 
 Open the **Agent** tab (`t a`) to read agents' reports on a PR. Only you see them. Each report lists items, such as a problem along with the code that shows it.
 
-Choose **Agree** (`a`), **Done** (`d`), or **Dismiss** (`x`) for each item, and add a note if you like. In the **Run** menu, the items you agreed with start ticked, so an action can fix them. On the **Files** tab, you can read and answer items beside the lines they're about. Choose **Comment on the PR** to draft a comment or reply from an item. You decide when to send it.
+Choose **Agree** (`a`), **Done** (`d`), or **Dismiss** (`x`) for each item, and add a note if you like. In the **Run** menu, rvu selects the items you agreed with by default. On the **Files** tab, you can read and answer items beside the lines they're about. Choose **Comment on the PR** to draft a comment or reply from an item.
 
 Choose **Ask agent** on a thread or on lines in a diff. To ask about an item, type your question below it. Answers stay in rvu. Choose **Use in a reply** or **Use in a comment** to put an answer into a draft. To use another agent, choose **Copy for agent** (`c a`) and paste the thread or item, with its code, into it.
 
@@ -226,9 +226,9 @@ Choose **Inspect** above a PR's description to have an agent describe what the P
 
 - **Behavior.** The agent describes what the PR does.
 - **Problems.** The agent looks for problems and links each one to the behavior it affects.
-- **Check.** For each report, rvu starts a new agent session that checks each item against the code and tries to prove it wrong. It agrees, or it disagrees and says why.
+- **Check.** For each report, rvu starts a new agent session that checks each item against the code and tries to prove it wrong. If the agent disagrees, it explains why.
 
-If the agents disagree, the second explanation shows in an orange box. Read both before you answer the item.
+If the agents disagree, the second explanation shows in an orange box.
 
 The results are at the top of the **Agent** tab, and rvu sends one notification when the inspection finishes. In **Settings > Inspection**, choose which steps run and which action checks the reports. You can use the same agent for every step. [Inspection reference](SPEC.md#inspection)
 
@@ -259,7 +259,7 @@ For example, an action can list the PR's commits.
 git log --oneline "origin/$RVU_BASE_BRANCH..HEAD"
 ```
 
-A command in the background shows its output in a read-only terminal. Run it in a terminal if you need to type. Press `Cmd+J` for the current PR's runs, or open **Actions** (`g a`) for runs across repos. Runs continue when you close the window, and rvu asks before quitting with active runs.
+When you run a command in the background, you can see its output in a read-only terminal. Run it in a terminal if you need to type. Press `Cmd+J` for the current PR's runs, or open **Actions** (`g a`) for runs across repos. Runs continue when you close the window, and rvu asks before quitting with active runs.
 
 Press `o s` to open a shell in the PR's checkout, in the runs panel. You can also click the terminal button in the runs panel, or choose **Open terminal here** from the menu of the checkout badge in the PR header. If a shell is already open for the PR, rvu takes you to it.
 
@@ -289,7 +289,7 @@ Press `?` to see every shortcut. Tooltips show the keys for each control. Two-ke
 | `o` | Open |
 | `c` | Copy |
 
-Press `j` or `k` to move through a list. Press `n` to go to the next thread or agent item that needs you. In **Files**, it goes to the next unseen file, in **Actions** to the next unread run, and in a list of PRs to the next one that's your move.
+Press `j` or `k` to move through a list. Press `n` to go to the next thread or agent item you need to act on. In **Files**, it goes to the next unseen file. In **Actions**, it goes to the next unread run. In a list of PRs, it goes to the next PR you need to act on.
 
 Press `→` or `l` to move from a list into the content beside it. Scroll it with the arrow keys, Space, and the Page keys. Press `←` or `h` to go back to the list. A thin blue line shows which pane the keys act on. Press `Cmd+←` or `Cmd+→`, or use the mouse's side buttons, to go back or forward.
 
@@ -297,7 +297,7 @@ Press `→` or `l` to move from a list into the content beside it. Scroll it wit
 
 Click the menu bar icon to read your inbox from any app. Click a thread to open it in rvu, `Cmd`-click to open it in the browser, or right-click to mark it read, unread, or done in the panel.
 
-rvu notifies you about new **Needs you** threads, review requests, and approved PRs that are ready to merge or need attention. It also notifies you when an action finishes or needs you, and when an agent answers. If more than three threads need you at once, you get one summary.
+rvu notifies you about new **Needs you** threads, review requests, and approved PRs that are ready to merge or need attention. You also get a notification when an action finishes or needs your input, and when an agent answers. If more than three thread notifications come at once, rvu groups them into one.
 
 In **Settings > Notifications**, choose which notifications you get and whether the Dock shows the inbox count. In **Settings > General**, you can hide the menu bar icon or start rvu in the background at login. rvu keeps running when you close the window.
 
