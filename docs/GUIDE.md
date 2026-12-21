@@ -50,7 +50,7 @@ rvu tracks the main PR conversation, submitted reviews, and each code thread. It
 
 **Inbox** (`g i`) shows **Needs you** threads from all your repos. It also shows your approved PRs when they're ready to merge or need you to deal with checks or conflicts. **Waiting** (`g w`) shows threads where you're waiting for someone else to reply.
 
-In either folder, choose **All** (`f a`), **Mine** (`f m`), or **Reviewing** (`f r`). Under **View options**, choose **Group by stack and PR** or **Flat list**, and sort by **Longest waiting**.
+In either folder, choose **All** (`f a`), **Mine** (`f m`), or **Reviewing** (`f r`). Under **View options**, choose **Group by stack and PR** or **Flat list**, and sort by **Longest waiting** or **Newest activity**.
 
 Review requests appear in the PR's main thread. You can see who asked for your review and how big the change is.
 

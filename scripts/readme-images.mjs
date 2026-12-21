@@ -55,7 +55,7 @@ function serve(dir) {
 
 function chromium() {
   const cache = join(homedir(), 'Library/Caches/ms-playwright')
-  const versions = readdirSync(cache)
+  const versions = (existsSync(cache) ? readdirSync(cache) : [])
     .filter(name => name.startsWith('chromium_headless_shell-'))
     .sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]))
   for (const version of versions.reverse()) {
@@ -65,7 +65,7 @@ function chromium() {
     }
   }
   throw new Error(
-    `No chrome-headless-shell in ${cache}. Install it with: pnpm exec playwright install chromium-headless-shell`,
+    `No chrome-headless-shell in ${cache}. Install it with: npx playwright install chromium-headless-shell`,
   )
 }
 
@@ -76,15 +76,23 @@ function checkStories() {
   if (missing.length) throw new Error(`No such stories: ${missing.map(shot => shot.story).join(', ')}`)
 }
 
+// Ctrl-C skips `finally`, and the build is large.
+process.once('SIGINT', () => {
+  rmSync(work, { recursive: true, force: true })
+  process.exit(130)
+})
+
 let server
 try {
+  // Before the build, so a missing browser fails fast.
+  const browser = chromium()
+
   console.log('Building Storybook…')
   execFileSync('pnpm', ['exec', 'storybook', 'build', '--quiet', '-o', build], { cwd: root, stdio: 'pipe' })
   checkStories()
 
   server = await serve(build)
   const { port } = server.address()
-  const browser = chromium()
 
   for (const { story, file } of SHOTS) {
     console.log(`Shooting ${story}`)
