@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { folderName, worktreeSync } from '@core/domain/worktrees'
 import { commitsMark } from '@core/views/localSync'
+import { ACTION_MODES } from '~/lib/actionModes'
 import { shortcutKeys } from '~/lib/shortcuts'
 
 // Where the PR on screen is checked out. Hovering tells how it stands, a click opens it
@@ -14,7 +15,17 @@ const worktree = commands.worktree
 const sync = computed(() => (worktree.value && currentPr.value ? worktreeSync(worktree.value, currentPr.value) : null))
 const commits = computed(() => commitsMark(worktree.value?.counts ?? null, sync.value))
 
-const menu = computed(() => (worktree.value ? menuFor(worktree.value.path, 'openWorktree') : []))
+const menu = computed(() => {
+  if (!worktree.value) return []
+  const { path } = worktree.value
+  const terminal = {
+    label: 'Open terminal here',
+    icon: ACTION_MODES.terminal.icon,
+    shortcut: 'openTerminal' as const,
+    onSelect: () => commands.openTerminal(path),
+  }
+  return [...menuFor(path, 'openWorktree'), [terminal]]
+})
 </script>
 
 <template>

@@ -46,6 +46,7 @@ export type ShortcutId =
   | 'openOnGitHub'
   | 'openInEditor'
   | 'openWorktree'
+  | 'openTerminal'
   | 'copyBranch'
   | 'copyCheckout'
   | 'copyLocalCheckout'
@@ -228,6 +229,7 @@ export const SHORTCUTS: Shortcut[] = [
     label: 'Open the folder the PR is checked out in, in the editor',
     group: 'Open · O',
   },
+  { id: 'openTerminal', keys: ['O', 'S'], label: 'Open a terminal in the PR’s checkout', group: 'Open · O' },
 
   { id: 'copyBranch', keys: ['C', 'B'], label: 'Copy branch name', group: 'Copy · C' },
   { id: 'copyCheckout', keys: ['C', 'C'], label: 'Copy checkout command', group: 'Copy · C' },
@@ -337,6 +339,7 @@ export const PR_COMMANDS: ShortcutId[] = [
   'openThread',
   'openInEditor',
   'openWorktree',
+  'openTerminal',
   'copyBranch',
   'copyCheckout',
   'copyLocalCheckout',

@@ -4,6 +4,7 @@ import {
   programOf,
   takesItems,
   takesNote,
+  TERMINAL_ACTION,
   type Action,
   type CommandAction,
   type Program,
@@ -394,7 +395,8 @@ export function usePrActions() {
   const checkOut = async (checkout: Checkout, pr: PullRequest): Promise<ActionRun | null> =>
     (await mayCheckOut(checkout, pr)) ? startCheckout(checkout, pr) : null
 
-  const definedAction = (run: ActionRun) => actions.value.find(action => action.id === run.actionId)
+  const definedAction = (run: ActionRun) =>
+    [...actions.value, TERMINAL_ACTION].find(action => action.id === run.actionId)
 
   /** A deleted prompt can't: its run only kept the agent's command. */
   const canRunAgain = (run: ActionRun): boolean => definedAction(run) !== undefined || run.agent === null

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { isRunning } from '@core/actions/run'
+import { ACTION_MODES } from '~/lib/actionModes'
 
 const { clearFinished, starting } = useActionRuns()
 const { currentPrRuns, selectedRunId, closePanel } = useRunPanel()
 const { currentPr } = useWorkspace()
+const commands = usePrCommands()
 
 const now = useNow()
 
@@ -59,6 +61,15 @@ function startResize(event: PointerEvent) {
 
     <header class="flex items-center gap-2 px-3 py-1.5 border-b border-default">
       <h2 class="flex-1 font-semibold text-highlighted">Runs on #{{ currentPr?.number }}</h2>
+      <AppTooltip shortcut="openTerminal">
+        <UButton
+          :icon="ACTION_MODES.terminal.icon"
+          variant="ghost"
+          color="neutral"
+          aria-label="Open a terminal"
+          @click="commands.openTerminal()"
+        />
+      </AppTooltip>
       <UButton
         v-if="hasFinished"
         label="Clear finished"

@@ -278,6 +278,7 @@ export function useShortcutActions(): Record<ShortcutId, () => void> {
       else commands.openInEditor()
     },
     openWorktree: commands.openWorktree,
+    openTerminal: () => commands.openTerminal(),
     copyBranch: () => void commands.copyBranch(),
     copyCheckout: forStackOr(stackCommands.copyCheckout, commands.copyCheckout),
     copyLocalCheckout: forStackOr(stackCommands.copyLocalCheckout, commands.copyLocalCheckout),

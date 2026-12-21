@@ -1,4 +1,4 @@
-import type { Action } from '@core/actions/action'
+import { TERMINAL_ACTION, type Action } from '@core/actions/action'
 import type { ActionRun } from '@core/actions/run'
 import type { RunState } from '@core/actions/runState'
 import { commandAction, finishedRun, promptAction } from '@core/testing/builders'
@@ -64,6 +64,17 @@ export const session: ActionRun = finishedRun('session', minutesAgo(4), {
   command: agent!.terminalStartCommand!,
   mode: 'terminal',
   agent: { id: agent!.id, name: agent!.name, sessionId: 'session-1' },
+  end: null,
+  readAt: null,
+})
+
+/** A terminal opened on the same PR, still open. */
+export const terminalRun: ActionRun = finishedRun('terminal', minutesAgo(2), {
+  ...onRateLimit,
+  actionId: TERMINAL_ACTION.id,
+  actionName: TERMINAL_ACTION.name,
+  command: TERMINAL_ACTION.command,
+  mode: 'terminal',
   end: null,
   readAt: null,
 })

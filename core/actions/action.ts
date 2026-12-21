@@ -30,6 +30,17 @@ export interface PromptAction extends ActionBase {
 
 export type Action = CommandAction | PromptAction
 
+/** A plain shell in the PR's checkout, for a quick one-off command. Built in, so it needs no setting up. */
+export const TERMINAL_ACTION: CommandAction = {
+  id: 'terminal',
+  name: 'Terminal',
+  does: 'command',
+  command: 'exec "$SHELL" -l',
+  mode: 'terminal',
+  checksOutPr: false,
+  repos: null,
+}
+
 /** An action saved before prompts: always a command, and a terminal was called `interactive`. */
 interface LegacyAction {
   id: string
