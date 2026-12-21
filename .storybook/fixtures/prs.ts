@@ -1,3 +1,4 @@
+import type { SavedStackName } from '@core/domain/stackNames'
 import { comment, pr, snapshot } from '@core/testing/builders'
 import type {
   Actor,
@@ -224,6 +225,11 @@ const rateCode = codeThread(rateLimit, 'T112a', 'server/export.ts', 11, RATE_HUN
 
 export const prs = { sessionStore, refreshTokens, sessionBanner, settingsLayout, rateLimit, longTitle }
 
+/** The session stack's name, as naming gave it. */
+export const stackNames: Record<string, SavedStackName[]> = {
+  [WEB]: [{ name: 'Session refresh', prKeys: [sessionStore.key, refreshTokens.key, sessionBanner.key], by: 'llm' }],
+}
+
 export const threads = { sessionStoreMain, settingsMain, settingsCode, rateMain, rateCode }
 
 /** Each PR's snapshot by name, for stories that show one PR. */
@@ -264,6 +270,61 @@ export const snapshotOf = {
 }
 
 export const snapshots: PullSnapshot[] = Object.values(snapshotOf)
+
+// More of the open PRs around sam, one for each of the Overview's groups.
+
+const emailDarkMode = prIn(WEB, 51, {
+  title: 'Support dark mode in the email templates',
+  author: sam,
+  headRef: 'sam/email-dark-mode',
+  createdAt: daysAgo(2),
+  updatedAt: hoursAgo(1),
+  stats: { additions: 86, deletions: 12, changedFiles: 4 },
+  signals: signals(passing, { reviewDecision: 'approved' }),
+})
+
+const orgSettingsCache = prIn(API, 118, {
+  title: 'Cache org settings for the length of a request',
+  author: sam,
+  headRef: 'sam/org-settings-cache',
+  createdAt: daysAgo(1),
+  updatedAt: hoursAgo(5),
+  stats: { additions: 54, deletions: 9, changedFiles: 3 },
+  signals: signals(running),
+  reviewRequests: [{ kind: 'user', login: 'lee-wong' }],
+})
+
+const billingQueue = prIn(API, 121, {
+  title: 'Send billing emails from the job queue',
+  author: lee,
+  headRef: 'lee/billing-queue',
+  createdAt: hoursAgo(20),
+  updatedAt: hoursAgo(2),
+  stats: { additions: 212, deletions: 87, changedFiles: 9 },
+  signals: signals(passing),
+  reviewRequests: [{ kind: 'user', login: 'sam' }],
+})
+
+const datePicker = prIn(WEB, 55, {
+  title: 'Try the new date picker on the reports page',
+  author: sam,
+  isDraft: true,
+  headRef: 'sam/date-picker',
+  createdAt: hoursAgo(30),
+  updatedAt: hoursAgo(8),
+  stats: { additions: 140, deletions: 61, changedFiles: 5 },
+  signals: signals(passing),
+})
+
+export const moreOpenPrs: PullSnapshot[] = [
+  snapshot(emailDarkMode, {
+    threads: [mainThread(emailDarkMode)],
+    events: [review(emailDarkMode, lee, hoursAgo(1), 'APPROVED', 'Looks good in Outlook too.')],
+  }),
+  snapshot(orgSettingsCache, { threads: [mainThread(orgSettingsCache)] }),
+  snapshot(billingQueue, { threads: [mainThread(billingQueue)] }),
+  snapshot(datePicker, { threads: [mainThread(datePicker)] }),
+]
 
 /** The same PRs, with sam having merged the rate limit a few minutes ago, threads and all. */
 export const snapshotsWithRateLimitMerged: PullSnapshot[] = snapshots.map(s =>

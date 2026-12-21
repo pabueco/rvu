@@ -26,7 +26,8 @@
     "sandbox:seed": "node scripts/sandbox-seed.mjs",
     "fallow": "fallow",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "readme:images": "node scripts/readme-images.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

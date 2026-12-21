@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Actor } from '@core/domain/types'
+import { avatarUrl } from '~/lib/avatars'
 
 /**
  * `card` is for inside a message card, where no line passes behind, so it needs no ring.
@@ -25,11 +26,9 @@ watch(login, () => {
   failed.value = false
 })
 
-// An app's picture is on its bot account, whose login has the suffix that's stored without.
 const src = computed(() => {
   if (!showAvatars.value || failed.value || !props.actor) return null
-  const account = bot.value ? `${login.value}[bot]` : login.value
-  return `https://avatars.githubusercontent.com/${encodeURIComponent(account)}?s=48`
+  return avatarUrl(props.actor)
 })
 
 /** The same person always gets the same color. */

@@ -10,6 +10,7 @@ import type { MentionableUser } from '@core/compose/editing'
 import type { DocumentComment, DocumentRound } from '@core/documents/comments'
 import type { DocumentEntry } from '@core/documents/documents'
 import type { SeenHeads } from '@core/domain/startingPoint'
+import type { SavedStackName } from '@core/domain/stackNames'
 import type { LocalBranch, PullSnapshot, RepoLabel, Viewer } from '@core/domain/types'
 import type { LocalWorktree } from '@core/domain/worktrees'
 import type { Draft } from '@core/drafts/drafts'
@@ -92,6 +93,8 @@ export interface WorkspaceSeed {
   documentRounds?: DocumentRound[]
   /** What reading a document answers, by its path. A path without one isn't there. */
   documentTexts?: Record<string, string>
+  /** Stack names, as if named before, by repo. */
+  savedStackNames?: Record<string, SavedStackName[]>
   /** Anything else, such as setting a preference or opening a dialog. Runs after the rest. */
   setup?: () => void
 }
@@ -259,6 +262,7 @@ export function seedWorkspace(seed: WorkspaceSeed) {
   if (seed.localBranches) workspace.localBranches.value = seed.localBranches
   if (seed.repoLabels) workspace.repoLabels.value = seed.repoLabels
   if (seed.mentionables) workspace.mentionables.value = seed.mentionables
+  if (seed.savedStackNames) workspace.savedStackNames.value = seed.savedStackNames
   if (seed.drafts) useDrafts().drafts.value = new Map(seed.drafts.map(d => [d.threadKey, d]))
   if (seed.runs) useActionRuns().runs.value = seed.runs
   if (seed.runStates) useActionRuns().states.value = new Map(Object.entries(seed.runStates))
