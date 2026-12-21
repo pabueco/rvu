@@ -86,7 +86,7 @@ On someone else's PR, a code comment can start a pending review or go into an ex
 
 ## Managing pull requests
 
-The PR header shows who has reviewed, which checks fail, and whether the branch has conflicts. The checks menu shows failed GitHub Actions steps when available.
+The PR header shows who has reviewed, which checks fail, and whether the branch has conflicts. Hover over the checks to see which GitHub Actions steps failed, when GitHub provides them.
 
 - Edit the title in place with `e t`, or the description with `e d`.
 - Add or remove labels.
