@@ -20,9 +20,9 @@ const CANDIDATE = /(^|\/)(tauri|runs|agents|avatars)(\.ts)?$/
  * Serves the stand-ins however the real modules are imported: `~/platform/tauri` from the
  * app, and `./tauri` from the other platform modules. An alias would only catch the first.
  */
-export function stubPlatform(): Plugin {
+export function stubModules(): Plugin {
   return {
-    name: 'storybook-stub-platform',
+    name: 'storybook-stub-modules',
     enforce: 'pre',
     async resolveId(source, importer, options) {
       // Only what could name one of them, so the rest never goes through resolving twice.

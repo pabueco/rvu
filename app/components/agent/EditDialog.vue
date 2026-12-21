@@ -51,7 +51,7 @@ const groups: FieldGroup[] = [
       {
         key: 'start',
         label: 'Start',
-        help: 'Starts a conversation, with the prompt on stdin. Runs with your shell in rvu’s worktree for the PR, or in your own checkout for your PRs.',
+        help: 'Starts a conversation, with the prompt on stdin. Runs with your shell in the folder the PR is checked out in, or in rvu’s own worktree for it when it isn’t.',
         variables: runVariables,
         filledIn: undefined,
         rows: 3,
