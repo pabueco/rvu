@@ -18,8 +18,8 @@ const SHOTS = [
 ]
 
 // The size the full-window stories frame the app at.
-const WIDTH = 1440
-const HEIGHT = 900
+const WIDTH = 1680
+const HEIGHT = 1050
 
 const shoot = promisify(execFile)
 
