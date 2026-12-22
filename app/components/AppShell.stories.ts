@@ -42,7 +42,7 @@ import AppShell from './AppShell.vue'
 // The whole window, for reviewing layout as a whole.
 const meta = preview.meta({
   component: AppShell,
-  decorators: [inFrame('w-[1440px] h-[900px]')],
+  decorators: [inFrame('w-[1680px] h-[1050px]')],
   parameters: { layout: 'fullscreen' },
 })
 
