@@ -219,7 +219,7 @@ const longTitle = prIn(API, 108, {
 
 const sessionStoreMain = mainThread(sessionStore)
 const settingsMain = mainThread(settingsLayout)
-const settingsCode = codeThread(settingsLayout, 'T38a', 'app/pages/settings.vue', 14, HUNK)
+const settingsCode = codeThread(settingsLayout, 'T38a', 'app/pages/settings/session.ts', 14, HUNK)
 const rateMain = mainThread(rateLimit)
 const rateCode = codeThread(rateLimit, 'T112a', 'server/export.ts', 11, RATE_HUNK)
 
