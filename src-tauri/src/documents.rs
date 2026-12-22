@@ -1,6 +1,6 @@
 //! Markdown files on disk, for the Documents reader: reading them, the images they
-//! show, and the ones opened with rvu from Finder. Also the images in the comments on
-//! them, which live in rvu's own data folder.
+//! show, and the ones opened with rvu from Finder or dropped on it. Also the images in
+//! the comments on them, which live in rvu's own data folder.
 
 use serde::Serialize;
 use std::fs;
@@ -119,15 +119,46 @@ pub fn documents_take_opened(opened: State<'_, OpenedDocuments>) -> Vec<String> 
     std::mem::take(&mut *opened.0.lock().unwrap())
 }
 
-/// Keeps the markdown files among those opened with rvu, tells the window, and brings it up.
+/// Files opened with rvu from Finder, or dropped on its Dock icon.
 #[cfg(target_os = "macos")]
 pub fn on_opened(app: &tauri::AppHandle, urls: &[tauri::Url]) {
+    // Only `file://` URLs have a file path.
+    open(app, urls.iter().filter_map(|url| url.to_file_path().ok()));
+}
+
+/// Opens the files just dropped on the page, which only learns their names.
+/// Not async, so it runs on the main thread, as AppKit wants.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub fn documents_open_dropped(app: tauri::AppHandle) {
+    open(&app, dropped_files().into_iter());
+}
+
+/// The files of the last drag, which its pasteboard keeps until the next one starts.
+#[cfg(target_os = "macos")]
+fn dropped_files() -> Vec<PathBuf> {
+    use objc2_app_kit::{NSPasteboard, NSPasteboardNameDrag, NSPasteboardTypeFileURL};
+    use objc2_foundation::NSURL;
+
+    // SAFETY: AppKit's own constants, there for the app's life.
+    let (drag, file_url) = unsafe { (NSPasteboardNameDrag, NSPasteboardTypeFileURL) };
+    let items = NSPasteboard::pasteboardWithName(drag).pasteboardItems();
+
+    items
+        .iter()
+        .flatten()
+        .filter_map(|item| NSURL::URLWithString(&*item.stringForType(file_url)?))
+        // Finder can give a file's id in place of its path.
+        .filter_map(|url| url.filePathURL()?.to_file_path())
+        .collect()
+}
+
+/// Keeps the markdown files, tells the window, and brings it up.
+#[cfg(target_os = "macos")]
+fn open(app: &tauri::AppHandle, files: impl Iterator<Item = PathBuf>) {
     use tauri::{Emitter, Manager};
 
-    // Only `file://` URLs have a file path.
-    let paths: Vec<String> = urls
-        .iter()
-        .filter_map(|url| url.to_file_path().ok())
+    let paths: Vec<String> = files
         .filter(|path| has_extension(path, MARKDOWN))
         .map(|path| path.to_string_lossy().into_owned())
         .collect();

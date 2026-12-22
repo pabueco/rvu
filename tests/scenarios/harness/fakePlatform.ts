@@ -90,6 +90,11 @@ export const tauri = {
     documents.commentImages = documents.commentImages.filter(path => !path.startsWith(commentImagesOf(documentId)))
   },
   documentsTakeOpened: async () => currentWorld().documents.opened.splice(0),
+  documentsOpenDropped: async () => {
+    const { documents, eventHandlers } = currentWorld()
+    documents.opened.push(...documents.dragged)
+    eventHandlers.get('documents-opened')?.(null)
+  },
   onDocumentsOpened: handler => listenTo('documents-opened', handler),
   chooseDocument: async () => currentWorld().documents.chosen,
   copyText: async (text: string) => {

@@ -34,5 +34,6 @@ tokio = { version = "1", features = ["net", "sync", "time"] }
 tauri-nspanel = "2.1"
 tauri-plugin-autostart = "2"
 block2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSEvent", "NSResponder", "NSWindow"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSEvent", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
 tauri-plugin-updater = "2"

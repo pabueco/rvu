@@ -3845,6 +3845,7 @@ dependencies = [
  "hyper-util",
  "libc",
  "objc2-app-kit",
+ "objc2-foundation",
  "portable-pty",
  "reqwest",
  "rmcp",

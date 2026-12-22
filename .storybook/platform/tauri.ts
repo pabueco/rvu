@@ -65,6 +65,7 @@ export const saveCommentImage: typeof real.saveCommentImage = async (documentId,
 export const deleteCommentImages: typeof real.deleteCommentImages = async () => {}
 export const deleteAllCommentImages: typeof real.deleteAllCommentImages = async () => {}
 export const documentsTakeOpened: typeof real.documentsTakeOpened = async () => []
+export const documentsOpenDropped: typeof real.documentsOpenDropped = async () => {}
 export const onDocumentsOpened: typeof real.onDocumentsOpened = noUnlisten
 export const chooseDocument: typeof real.chooseDocument = async () => null
 export const EDITOR_NOT_FOUND: typeof real.EDITOR_NOT_FOUND = 'not_found'

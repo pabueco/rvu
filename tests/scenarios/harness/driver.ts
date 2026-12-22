@@ -32,7 +32,7 @@ import type { RepoSuggestion } from '@core/sync/interfaces'
 import { visibleRows } from '@core/views/agentList'
 import { collapseKeys } from '@core/views/collapseKeys'
 import type { CommentFilter, CommentMenu, PathCount } from '@core/views/diffComments'
-import { filesOf } from '@core/views/fileTree'
+import { filesOf, nameOf } from '@core/views/fileTree'
 import type { PrTab, StackTab } from '@core/views/selection'
 import type { WorktreeGroupId } from '@core/views/worktrees'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -617,6 +617,8 @@ export interface App {
   openDocumentByPath(typed: string): Promise<string | null>
   /** Opens files with rvu from Finder while it runs. */
   openWithRvu(paths: string[]): Promise<void>
+  /** Drops files on an element of the page. */
+  dropFiles(paths: string[], target: Element): Promise<void>
   /** Picks Added or History above the Documents list. */
   setDocumentsView(view: DocumentsView): Promise<void>
   /** ⌘-click on a markdown path in a run's terminal: opens it in full view, temporarily. */
@@ -2089,6 +2091,13 @@ export async function boot(world = createWorld(), options: { updates?: boolean }
       const handler = world.eventHandlers.get('documents-opened')
       if (!handler) throw new Error('The app is not listening for opened files')
       handler(null)
+      await settle()
+    },
+    async dropFiles(paths, target) {
+      world.documents.dragged = paths
+      const files = paths.map(path => new File([], nameOf(path)))
+      const drop = new Event('drop', { bubbles: true, cancelable: true, composed: true })
+      target.dispatchEvent(Object.assign(drop, { dataTransfer: { files } }))
       await settle()
     },
     async setDocumentsView(view) {

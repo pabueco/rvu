@@ -443,6 +443,34 @@ describe('opening documents from Finder', () => {
     expect(app.place()).toMatchObject({ kind: 'document' })
     expect(app.shownDocument()?.path).toBe(NOTES)
   })
+
+  it('opens a markdown file dropped on the window', async () => {
+    const app = await boot(await worldWithFiles())
+
+    await app.dropFiles([NOTES], document.body)
+
+    expect(app.place()).toMatchObject({ kind: 'document' })
+    expect(app.shownDocument()?.path).toBe(NOTES)
+    expect(app.documents().map(doc => doc.path)).toEqual([NOTES])
+  })
+
+  it('leaves a markdown file dropped on a text field to the field', async () => {
+    const app = await boot(await worldWithFiles())
+    const field = document.body.appendChild(document.createElement('input'))
+    onTestFinished(() => field.remove())
+
+    await app.dropFiles([NOTES], field)
+
+    expect(app.shownDocument()).toBeNull()
+  })
+
+  it('ignores other files dropped on the window', async () => {
+    const app = await boot(await worldWithFiles())
+
+    await app.dropFiles(['/Users/you/shot.png'], document.body)
+
+    expect(app.shownDocument()).toBeNull()
+  })
 })
 
 describe('removing documents', () => {

@@ -11,12 +11,14 @@ import { documentGroups, isYourTurn } from '@core/documents/yourTurn'
 import { dirOf, nameOf } from '@core/views/fileTree'
 import { renderDocument } from '~/lib/documentMarkdown'
 import { errorText } from '~/lib/errorText'
+import { isStrayDrop } from '~/lib/strayDrops'
 import { nowIso } from '~/lib/time'
 import {
   chooseDocument,
   deleteAllCommentImages,
   DOCUMENT_NOT_FOUND,
   documentRead,
+  documentsOpenDropped,
   documentsTakeOpened,
   homeFolder,
   onDocumentsOpened,
@@ -218,7 +220,9 @@ export async function changeDocument(id: string, change: Partial<Omit<DocumentEn
   await services().store.saveDocument(changed)
 }
 
-/** Files opened with rvu from Finder, or dropped on its Dock icon, open in full view. */
+const hasMarkdown = (data: DataTransfer | null) => [...(data?.files ?? [])].some(file => isMarkdownPath(file.name))
+
+/** Files opened with rvu from Finder, or dropped on its window or Dock icon, open in full view. */
 async function openTaken() {
   for (const path of await documentsTakeOpened()) await openDocument(path, 'full', 'add')
 }
@@ -275,6 +279,10 @@ function init(attempt: Attempt) {
     // Listening before taking, so a file opened in between isn't left waiting.
     await onDocumentsOpened(() => void attempt(openTaken, openFailed))
     await openTaken()
+    // The page only learns a dropped file's name, so the native side finds and opens it.
+    document.addEventListener('drop', event => {
+      if (isStrayDrop(event) && hasMarkdown(event.dataTransfer)) void attempt(documentsOpenDropped, openFailed)
+    })
     readAllSent()
   })
 }
