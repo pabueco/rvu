@@ -383,7 +383,7 @@ describe('opening a draft on a file unchanged since the review', () => {
 })
 
 describe('a file picked while the comparison loads', () => {
-  it('opens the unchanged group on its head, and a new push folds it again', async () => {
+  it('opens the unchanged group, and a push that comes in while the file is open keeps both', async () => {
     const world = createWorld()
     const { theirs, seeded } = reviewedPr(1, 'h1', 'h2')
     world.github.seed(seeded)
@@ -414,7 +414,7 @@ describe('a file picked while the comparison loads', () => {
     await app.passTime(FOCUSED_INTERVAL_MS)
     await app.settle()
 
-    expect(app.files().map(file => file.path)).toEqual(['a.ts'])
-    expect(app.selectedFile()).toBe('a.ts')
+    expect(app.files().map(file => file.path)).toEqual(['a.ts', 'b.ts'])
+    expect(app.selectedFile()).toBe('b.ts')
   })
 })

@@ -75,11 +75,14 @@ function toggleWhole(path: string) {
 }
 interface FilePick {
   path: string
-  /** Opened from a draft, or picked before the list split: the unchanged files open for it. */
+  /** Opened from a draft, picked before the list split, or kept through a push: the unchanged files open for it. */
   opensGroup: boolean
 }
 
-/** The file picked on each PR's head. A new push starts over, as the files it changed come first. */
+/**
+ * The file picked on each PR's head. A new push starts over, as the files it changed come first, unless a file is on
+ * screen when it comes in.
+ */
 const picks = shallowRef<Record<string, FilePick>>({})
 /**
  * The PR heads whose unchanged files were opened for a pick. Only for this session, as the
@@ -219,6 +222,24 @@ const selectedFile = computed<FileChange | null>(() => {
   )
 })
 
+/** The file on screen, and the head it's read at. Null while the Files tab isn't. */
+const openFile = computed(() => {
+  const subject = useWorkspace().currentSubject.value
+  if (!shown.value || !subject) return null
+
+  return { key: subject.key, head: subject.snapshot.pr.headOid, path: selectedFile.value?.path ?? null }
+})
+
+/** A push that comes in while a file is on screen leaves it there, as the viewer may be reading or writing in it. */
+function keepOpenFileThroughPushes() {
+  watch(openFile, (now, before) => {
+    const isPush = now && before && now.key === before.key && now.head !== before.head
+    if (!isPush || !before.path) return
+
+    picks.value = { ...picks.value, [headKey(now.key, now.head)]: { path: before.path, opensGroup: true } }
+  })
+}
+
 function select(path: string) {
   const head = shownHead.value
   if (!head) return
@@ -329,6 +350,7 @@ function init() {
       const head = shownHead.value
       if (unchanged && head && picked?.opensGroup) openedForPick.value = new Set(openedForPick.value).add(head)
     })
+    keepOpenFileThroughPushes()
     // Git alone reads a stack's files and follows items' lines, so neither has to wait for the services.
     loadStackFilesOnScreen()
     followItemsOnScreen()

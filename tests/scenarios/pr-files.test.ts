@@ -271,6 +271,58 @@ describe('the local branch behind GitHub’s head', () => {
   })
 })
 
+describe('a push', () => {
+  /** PR 1's Files tab at `b.ts`, which isn't the first file left to see. */
+  async function openAtB() {
+    const { world, pullRequest } = await worldWithPr()
+    const app = await boot(world)
+    await app.openFiles(1)
+    await app.openFileIn('b.ts', 1)
+
+    async function push(files: FileChange[]) {
+      world.github.push(pullRequest.key, 'h2', files)
+      await app.passTime(FOCUSED_INTERVAL_MS)
+    }
+    return { app, push }
+  }
+
+  it('keeps the open file while the Files tab is on screen', async () => {
+    const { app, push } = await openAtB()
+
+    await push([fileChange('a.ts', { blobSha: 'a2' }), fileChange('b.ts'), fileChange('c.ts')])
+
+    expect(app.selectedFile()).toBe('b.ts')
+  })
+
+  it('goes to the first file left to see when it took the open one out of the PR', async () => {
+    const { app, push } = await openAtB()
+
+    await push([fileChange('a.ts'), fileChange('c.ts')])
+
+    expect(app.selectedFile()).toBe('a.ts')
+  })
+
+  it('starts over at the first file left to see when it came in while the tab was closed', async () => {
+    const { app, push } = await openAtB()
+    await app.showTab('conversation')
+
+    await push([fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')])
+    await app.showTab('files')
+
+    expect(app.selectedFile()).toBe('a.ts')
+  })
+
+  it('starts over when it came in while the viewer was elsewhere', async () => {
+    const { app, push } = await openAtB()
+    await app.select('inbox')
+
+    await push([fileChange('a.ts'), fileChange('b.ts'), fileChange('c.ts')])
+    await app.openFiles(1)
+
+    expect(app.selectedFile()).toBe('a.ts')
+  })
+})
+
 describe('switching PRs', () => {
   it('a slow load for a PR left behind does not overwrite the PR on screen', async () => {
     const world = createWorld()
