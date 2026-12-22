@@ -26,6 +26,9 @@ export default defineConfig({
           environment: 'nuxt',
           environmentOptions: { nuxt: { domEnvironment: 'jsdom' } },
           setupFiles: ['tests/scenarios/harness/setup.ts'],
+          // Each test boots the whole app, and the first to mount a big view pays for importing it:
+          // under a full parallel run on CI's few cores that passes the default 5 s.
+          testTimeout: 20_000,
         },
       }),
     ],
