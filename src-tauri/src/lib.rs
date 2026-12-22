@@ -684,6 +684,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents::document_comment_images_delete,
         documents::document_comment_images_delete_all,
         documents::documents_take_opened,
+        #[cfg(target_os = "macos")]
+        documents::documents_open_dropped,
         path_is_file,
         app_quit,
         app_restart,
@@ -749,6 +751,8 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         documents::document_comment_images_delete,
         documents::document_comment_images_delete_all,
         documents::documents_take_opened,
+        #[cfg(target_os = "macos")]
+        documents::documents_open_dropped,
         path_is_file,
         app_quit,
         app_restart,

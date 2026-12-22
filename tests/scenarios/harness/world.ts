@@ -54,6 +54,8 @@ export interface World {
     editedAt: Record<string, number>
     /** Files opened with rvu from Finder that the app hasn't taken yet. */
     opened: string[]
+    /** What the last drag carried, which only the native side can see. */
+    dragged: string[]
     /** What the native file picker returns, or null when it is cancelled. */
     chosen: string | null
     /** The images of comments in rvu's data folder, by path. */
@@ -105,7 +107,7 @@ export function createWorld(): World {
     toasts: [],
     opened: [],
     chosenFolder: null,
-    documents: { files: {}, editedAt: {}, opened: [], chosen: null, commentImages: [] },
+    documents: { files: {}, editedAt: {}, opened: [], dragged: [], chosen: null, commentImages: [] },
     copied: [],
     copyError: null,
     editorLaunches: [],

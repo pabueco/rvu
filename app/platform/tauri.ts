@@ -207,6 +207,11 @@ export function documentsTakeOpened(): Promise<string[]> {
   return invoke<string[]>('documents_take_opened')
 }
 
+/** Opens the markdown files just dropped on the page, as if they were opened with rvu. */
+export function documentsOpenDropped(): Promise<void> {
+  return invoke('documents_open_dropped')
+}
+
 /** Files were opened with rvu: `documentsTakeOpened` has them. */
 export const onDocumentsOpened = (handler: () => void): Promise<() => void> => listenTo('documents-opened', handler)
 

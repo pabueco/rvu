@@ -190,7 +190,7 @@ To see the full history of a PR or stack, hover over its entry and choose **Show
 
 **Documents** (`g r`) lets you read and comment on Markdown files on your Mac, such as the plans and specs an agent writes.
 
-Choose **Open > File…** or **Open > Path…**. You can also open a file from Finder, drop it on the Dock icon, follow a link in another document, or `Cmd`-click its path in a terminal. Choose **Add to Documents** to keep a file under **Added**. Files you opened recently are under **History**.
+Choose **Open > File…** or **Open > Path…**. You can also open a file from Finder, drop it on the window or the Dock icon, follow a link in another document, or `Cmd`-click its path in a terminal. Choose **Add to Documents** to keep a file under **Added**. Files you opened recently are under **History**.
 
 Select text to comment on it, or add the selection to an existing comment. You can attach images to comments. Comments appear beside the text or between paragraphs.
 

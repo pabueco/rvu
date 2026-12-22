@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { HotkeysProvider } from '@tanstack/vue-hotkeys'
 import { errorText } from '~/lib/errorText'
+import { refuseStrayDrop } from '~/lib/strayDrops'
 import { ghStatus, insideMenuBarPanel, insideTauri, openExternal, type GhStatus } from '~/platform/tauri'
 
 const { phase, failure, start } = useWorkspace()
@@ -74,6 +75,9 @@ function onDocumentClick(event: MouseEvent) {
 
 onMounted(() => {
   document.addEventListener('click', onDocumentClick)
+  // On the window, so everything on the page gets to take a drop first.
+  window.addEventListener('dragover', refuseStrayDrop)
+  window.addEventListener('drop', refuseStrayDrop)
   if (isPanel) return
   if (insideTauri()) void check()
   else error.value = 'rvu needs the desktop shell. Start it with `pnpm dev`.'
